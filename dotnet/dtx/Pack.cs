@@ -61,9 +61,14 @@ public static class Pack
     public readonly record struct Packed(int Ring, int Unit, bool Copies,
             bool Replayed, int Live, int[] At);
 
-    /// <summary>Whether variant packs its columns, DTX2 or DTX3.</summary>
+    /// <summary>Whether variant packs its columns, DTX2, DTX3 or DTX4.</summary>
     public static bool Packs(int variant) =>
-            variant == Format.Dtx2 || variant == Format.Dtx3;
+            variant == Format.Dtx2 || variant == Format.Dtx3 || variant == Format.Dtx4;
+
+    /// <summary>Whether variant reads its live columns by slot, DTX3 or
+    /// DTX4.</summary>
+    public static bool Slots(int variant) =>
+            variant == Format.Dtx3 || variant == Format.Dtx4;
 
     /// <summary>What the payload of a table of any variant defines.</summary>
     public static Packed Given(byte[] file, Header header)
@@ -77,6 +82,12 @@ public static class Pack
             Dtx3.Payload payload = Dtx3.ReadPayload(file, header);
             return new Packed(payload.Ring, payload.Unit, payload.Copies,
                     payload.Replayed, payload.Live, Array.Empty<int>());
+        }
+        if (header.Variant == Format.Dtx4)
+        {
+            Dtx4.Payload payload = Dtx4.ReadPayload(file, header);
+            return new Packed(payload.Ring, payload.Unit, false, payload.Replayed,
+                    payload.Live, Array.Empty<int>());
         }
         return new Packed(0, 0, false, false, 0, Array.Empty<int>());
     }
@@ -130,7 +141,7 @@ public static class Pack
     public static int Ring(Header header, Packed given)
     {
         int period = Period(header, given);
-        return Decoders() + State * (header.Variant == Format.Dtx3
+        return Decoders() + State * (Slots(header.Variant)
                 ? given.Live + 1 : period);
     }
 
@@ -143,11 +154,11 @@ public static class Pack
     public static int StateBytes(Header header) => Plain;
 
     /// <summary>
-    /// The state block a packaged DTX2 or DTX3 reader needs, in bytes. A
-    /// replayed payload adds a copy of the registers a column with a ring
-    /// behind the rings, where the reader puts them at the row its loop
-    /// begins (abi.md 4). DTX2 has a ring for every column; DTX3 for its
-    /// live columns alone.
+    /// The state block a packaged DTX2, DTX3 or DTX4 reader needs, in
+    /// bytes. A replayed payload adds a copy of the registers a column with
+    /// a ring behind the rings, where the reader puts them at the row its
+    /// loop begins (abi.md 4). DTX2 has a ring for every column; DTX3 and
+    /// DTX4 for their live columns alone.
     /// </summary>
     public static int PackedStateBytes(Header header, Packed given) =>
             Ring(header, given) + given.Ring * given.Live
@@ -179,13 +190,19 @@ public static class Pack
     /// of doc/abi.md 4.
     /// </summary>
     /// <exception cref="ArgumentException">naming the rule none meets</exception>
-    public static int Period(Header header, Packed given)
+    public static int Period(Header header, Packed given) =>
+            Period(header.Rows, header.Repeat, header.Columns, header.Width,
+                    given.Ring, given.Unit, given.Replayed);
+
+    /// <summary>
+    /// The same, of the figures a table and its payload define: a writer
+    /// that caps the tokens of a refill works out the period before the
+    /// payload exists.
+    /// </summary>
+    /// <exception cref="ArgumentException">naming the rule none meets</exception>
+    public static int Period(int rows, int repeat, int columns, int width, int n,
+            int k, bool replayed)
     {
-        int rows = header.Rows;
-        int width = header.Width;
-        int n = given.Ring;
-        int k = given.Unit;
-        int columns = header.Columns;
         if ((long)rows * width % k != 0)
         {
             throw new ArgumentException($"a column is {rows} times {width}"
@@ -207,8 +224,8 @@ public static class Pack
             {
                 // A refill meets one mark at most, so a replayed loop is a
                 // period long at least (abi.md 4).
-                int loop = rows - header.Repeat;
-                if (given.Replayed && loop < p)
+                int loop = rows - repeat;
+                if (replayed && loop < p)
                 {
                     throw new ArgumentException($"a replayed loop of {loop} rows is under"
                             + $" the period of {p}: a refill meets one mark at most");
@@ -390,11 +407,12 @@ public static class Pack
     }
 
     /// <summary>
-    /// One image defines the variant, the width, the unit and, under DTX2
-    /// and DTX3, P once, and under DTX2 N and the copies flag (doc/abi.md
-    /// 1), so every table past the first meets what the first defines.
-    /// Under DTX3 each table defines its ring, and a table without copies
-    /// reads through the copy code.
+    /// One image defines the variant, the width, the unit and, under DTX2,
+    /// DTX3 and DTX4, P once, and under DTX2 N and the copies flag
+    /// (doc/abi.md 1), so every table past the first meets what the first
+    /// defines.
+    /// Under DTX3 and DTX4 each table defines its ring, and under DTX3 a
+    /// table without copies reads through the copy code.
     /// </summary>
     private static void Same(Header first, Packed given, byte[] file,
             Header header)
@@ -431,10 +449,10 @@ public static class Pack
     /// <summary>
     /// The image for this table, from the code this build contains.
     ///
-    /// <para>Which of the forty it needs is the file's to define: the
-    /// variant, the width every value is written in, and under DTX2 and DTX3
-    /// the unit its data sets are packed at and whether they contain copies
-    /// from the literal stream (R5.10, R8.7). No word from a caller enters
+    /// <para>Which of the forty-nine it needs is the file's to define: the
+    /// variant, the width every value is written in, under DTX2 to DTX4 the
+    /// unit its columns are packed at, and under DTX2 and DTX3 whether they
+    /// contain copies from the literal stream (R5.10, R8.7). No word from a caller enters
     /// it, so no word can differ from the bytes.</para>
     /// </summary>
     public static byte[] Image(byte[] file) =>
@@ -489,7 +507,7 @@ public static class Pack
         if (variant != Format.Dtx0 && variant != Format.Dtx1 && !Packs(variant))
         {
             throw new ArgumentException(
-                    $"the variant is 0, 1, 2 or 3, not {variant}");
+                    $"the variant is 0 to 4, not {variant}");
         }
         Packed given = new(0, 0, false, false, 0, Array.Empty<int>());
         int period = 1;
@@ -516,12 +534,16 @@ public static class Pack
         {
             // Nothing parks a6 under the plain variants, so the payload
             // init was seeded on is in that long instead, which a jump
-            // reaches (abi.md 3). Under DTX2 and DTX3 the template names it.
+            // reaches (abi.md 3). Under DTX2 to DTX4 the template names it.
             out_.Append(Equ("DTX_PAYLOAD", Park));
         }
         out_.Append("\n; What the code reads at assembly time.\n")
                 .Append(Equ("DTX_WIDTH", header.Width));
-        if (Packs(variant))
+        if (variant == Format.Dtx4)
+        {
+            out_.Append(Equ("MAAT_UNIT", given.Unit));
+        }
+        else if (Packs(variant))
         {
             out_.Append(Equ("ST4_UNIT", given.Unit));
         }

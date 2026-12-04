@@ -15,6 +15,7 @@ const (
 	DTX2 = 2 // laid out column by column and packed
 	DTX3 = 3 // column by column, a constant column as its value and
 	// every other packed
+	DTX4 = 4 // DTX3's layout, every live column a MAAT stream
 )
 
 // Magic is the three bytes a file opens with.

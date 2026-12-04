@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
  * The three trees against each other, byte for byte.
  *
  * <p>One input has one output. Java, Go and C# write the same DTX files,
- * rewrite them the same way, build the same forty images and combine the
+ * rewrite them the same way, build the same forty-nine images and combine the
  * same packages, so a caller who runs any one of them has the same bytes
  * at every step.
  *

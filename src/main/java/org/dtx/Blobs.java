@@ -16,11 +16,12 @@ import org.st4.St4Format;
  * appends the column table and the table's bytes. This writes those files,
  * and it is the one step rmac is needed for.
  *
- * <p>Forty of them. DTX0 reads a row as one run of bytes, so its code
+ * <p>Forty-nine of them. DTX0 reads a row as one run of bytes, so its code
  * does not move with the width and one file is every DTX0 table's. DTX1
  * moves a value a column, so it has one a width. DTX2 and DTX3 each have one
  * a width and a build of the decoder built into it, a unit of 1, 2 or 4 with
- * the copy code and without.
+ * the copy code and without. DTX4 has one a width and a unit: MAAT has one
+ * build a unit.
  *
  * <p>The table each is assembled from fixes only the figures the assembler
  * reads, so it is made here rather than read: the columns do not contain
@@ -59,6 +60,12 @@ public final class Blobs {
                 }
             }
         }
+        // MAAT has one decoder a unit: every build decodes copies.
+        for (int width : new int[] {1, 2, 4}) {
+            for (int unit : new int[] {1, 2, 4}) {
+                out.add(new Build(Dtx.DTX4, width, unit, false));
+            }
+        }
         return out;
     }
 
@@ -75,7 +82,7 @@ public final class Blobs {
         byte[][] column = new byte[columns][];
         for (int i = 0; i < columns; i++) {
             column[i] = new byte[rows * build.width()];
-            for (int r = 0; build.variant() == Dtx.DTX3 && r < rows; r++) {
+            for (int r = 0; Packager.slots(build.variant()) && r < rows; r++) {
                 column[i][r * build.width()] = (byte) r;
             }
         }
@@ -87,8 +94,9 @@ public final class Blobs {
             // what fixes which decoder the template is assembled with.
             case Dtx.DTX2 -> Dtx2.write(table, new Plain(build.copies()),
                     build.unit(), 960);
-            default -> Dtx3.write(table, new Plain(build.copies()),
+            case Dtx.DTX3 -> Dtx3.write(table, new Plain(build.copies()),
                     build.unit(), 960);
+            default -> Dtx4.write(table, build.unit(), 960, 0);
         };
     }
 

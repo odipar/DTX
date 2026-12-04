@@ -209,8 +209,8 @@ final class ConsistencyTest {
                 String before = open >= 0 && cited.start() - open <= 120
                         ? said.substring(open, cited.start())
                         : said.substring(Math.max(0, cited.start() - 20), cited.start());
-                if (before.contains("ST4") || before.contains("YMXS")
-                        || before.contains("YMXR")) {
+                if (before.contains("ST4") || before.contains("MAAT")
+                        || before.contains("YMXS") || before.contains("YMXR")) {
                     continue;
                 }
                 Path in = Path.of("doc", cited.group(1) + ".md");

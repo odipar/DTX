@@ -46,6 +46,18 @@ Attribution
   odipar/ST4@02f3cc0, so a packaged DTX2 reader contains a decoder. ST4's
   license permits a decompressor to be used freely, on the one condition
   that your documentation indicates that you have used ZX1, via ST4.
+* MAAT, the coding a DTX4 column is packed with, is a separate format
+  specified at https://github.com/odipar/MAAT and Copyright (c) 2026
+  Robbert van Dalen.
+* src/main/java/org/maat and dotnet/maat are carried copies of that
+  repository's Java and C# trees, at odipar/MAAT@ac170c8 and not edited
+  here, so a DTX4 file is written with no packer beside this one. MAAT's
+  license puts its packer under the BSD 3-Clause License, whose terms are
+  below, and its decoder in free use.
+* 68k/MAAT_wrap.S is a carried copy of that repository's file, at
+  odipar/MAAT@ac170c8, so a packaged DTX4 reader contains a decoder.
+  MAAT's license permits a decoder to be used freely, on the one condition
+  that your documentation indicates that you have used MAAT.
 
 BSD 3-Clause License (the carried ST4 compressor)
 ------------------------------------------------
@@ -53,7 +65,8 @@ BSD 3-Clause License (the carried ST4 compressor)
 Copyright (c) 2026 Robbert van Dalen, and (c) 2021 Einar Saukas, from whose
 ZX1 compressor ST4's is derived through ST1. This covers
 src/main/java/org/st4, go/internal/st4 and dotnet/nt4, and nothing else
-here.
+here. The same terms, under Copyright (c) 2026 Robbert van Dalen alone,
+cover the packers of src/main/java/org/maat and dotnet/maat.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:

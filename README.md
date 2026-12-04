@@ -35,7 +35,7 @@ column means is left to the program, or to a format built on DTX.
 
 The tools come as executables for Windows, macOS and Linux, on x64 and
 arm64, from the [releases](https://github.com/odipar/DTX/releases). Each
-one contains the forty 68000 images, and runs with no assembler,
+one contains the forty-nine 68000 images, and runs with no assembler,
 packer or runtime beside it.
 
 A table starts as text: one row a line and one value a column. A value is
@@ -77,7 +77,7 @@ each. `-help` on any of them prints its usage and examples.
 |---|---|
 | `dtx-write` | text or a DTX file in, a DTX file or text out |
 | `dtx-package` | a DTX file into a standalone 68000 image |
-| `dtx-blobs` | the forty images, one file a build |
+| `dtx-blobs` | the forty-nine images, one file a build |
 
 ## Reading a table on a 68000
 
@@ -102,14 +102,14 @@ convention and [performance.md](doc/performance.md) has what every call
 costs, measured.
 
 One width a table, so the code is built for the width and no call tests it:
-forty builds, one for DTX0, which reads a row as one run of bytes at any
-width, three for DTX1, and eighteen each for DTX2 and DTX3, three widths by
+forty-nine builds, one for DTX0, which reads a row as one run of bytes at
+any width, three for DTX1, eighteen each for DTX2 and DTX3, three widths by
 the three units their columns are packed at, with the copy code and
-without.
+without, and nine for DTX4, three widths by three units.
 
-## The four variants
+## The five variants
 
-A file declares which of four variants lays its table out:
+A file declares which of five variants lays its table out:
 
 | variant | the payload | for |
 |---|---|---|
@@ -117,6 +117,7 @@ A file declares which of four variants lays its table out:
 | DTX1 | column by column | a reader that reads one column of many |
 | DTX2 | column by column, each packed as an ST4 data set | a table too large to keep unpacked |
 | DTX3 | column by column, a constant column as its value and each other packed as ST4 streams | a packed table with columns that do not change, read in less memory |
+| DTX4 | DTX3's layout, each live column a MAAT stream | a packed table whose refills read a few whole-byte tokens each, at most a cap of them |
 
 Every one is the same table ([requirements.md](doc/requirements.md) R1.3),
 so a file converts between them without loss. [SPEC.md](doc/SPEC.md)
@@ -124,7 +125,9 @@ defines the bytes. DTX2 packs each column with
 [ST4](https://github.com/odipar/ST4), and a reader of it unpacks a column a
 part at a time, through a ring of `N` bytes. DTX3 does the same for the
 columns whose values change, and has each other column as its value, with
-neither ring nor decoder.
+neither ring nor decoder. DTX4 is DTX3 with each live column packed by
+[MAAT](https://github.com/odipar/MAAT), a coding of whole-byte tokens whose
+refills cost close to their mean.
 
 ## Words used here
 
@@ -196,7 +199,7 @@ written until it defines what DTX has to do.
 | [performance.md](doc/performance.md) | what each call costs, in 68000 cycles, measured |
 | [experiments.md](doc/experiments.md) | what was measured against real tables, and what came out |
 | [research.md](doc/research.md) | a coding for DTX4 beside ST4: what other packers do, and what a candidate, MAAT, measures on twelve tunes |
-| [BINARIES.md](doc/BINARIES.md) | the forty 68000 images, and how a tool combines one with a table |
+| [BINARIES.md](doc/BINARIES.md) | the forty-nine 68000 images, and how a tool combines one with a table |
 | [RELEASES.md](doc/RELEASES.md) | what a release contains, and what changed in each |
 | [doc/conformance/](doc/conformance) | the kit an independent reader is written against |
 
