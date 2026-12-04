@@ -50,12 +50,12 @@ Attribution
   specified at https://github.com/odipar/MAAT and Copyright (c) 2026
   Robbert van Dalen.
 * src/main/java/org/maat and dotnet/maat are carried copies of that
-  repository's Java and C# trees, at odipar/MAAT@ac170c8 and not edited
+  repository's Java and C# trees, at odipar/MAAT@5a39c87 and not edited
   here, so a DTX4 file is written with no packer beside this one. MAAT's
   license puts its packer under the BSD 3-Clause License, whose terms are
   below, and its decoder in free use.
 * 68k/MAAT_wrap.S is a carried copy of that repository's file, at
-  odipar/MAAT@ac170c8, so a packaged DTX4 reader contains a decoder.
+  odipar/MAAT@5a39c87, so a packaged DTX4 reader contains a decoder.
   MAAT's license permits a decoder to be used freely, on the one condition
   that your documentation indicates that you have used MAAT.
 
