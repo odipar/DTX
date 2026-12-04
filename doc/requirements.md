@@ -46,9 +46,9 @@ before what it describes, and what things are called comes before both.
 
 - **R2.1** A **variant** is one way of laying the rows out, and the only
   thing two layouts of one table differ in (R1.3).
-- **R2.2** **DTX0**, **DTX1**, **DTX2** and **DTX3** are the variants this
-  specification defines, in R3, R4, R5 and R8. A later variant gets the next
-  number, and **DTXN** names one of those.
+- **R2.2** **DTX0**, **DTX1**, **DTX2**, **DTX3** and **DTX4** are the
+  variants this specification defines, in R3, R4, R5, R8 and R9. A later
+  variant gets the next number, and **DTXN** names one of those.
 - **R2.3** A table defines which variant it is, and a reader which variants
   it reads. Where either defines it is SPEC.md's.
 - **R2.4** A variant's number is fixed once assigned, and a later
@@ -139,9 +139,9 @@ otherwise.
 
 ## R7. Not yet required
 
-What R1 to R6 and R8 do not yet define. Each is open, and none of it is
-fixed by [doc/SPEC.md](SPEC.md), which defines the format R1 to R6 and R8
-require.
+What R1 to R6, R8 and R9 do not yet define. Each is open, and none of it
+is fixed by [doc/SPEC.md](SPEC.md), which defines the format R1 to R6, R8
+and R9 require.
 
 - Whether a table defines its length, and whether a reader needs one to
   read it.
@@ -191,3 +191,26 @@ require.
   in less memory: a constant column costs its value and a byte of the map,
   where under DTX2 it is a data set with a ring and a decoder state, which
   DTX3 is for.
+
+## R9. DTX4
+
+- **R9.1** DTX3's layout (R8.1, R8.4, R8.5): a constant column written
+  once, and every live column at its slot. A live column is packed with
+  MAAT in place of ST4.
+- **R9.2** One unit `k` for a payload, and one MAAT decoder in a reader,
+  built for that `k`, which runs every live column. MAAT has one build a
+  unit, and it decodes copies of the stream and calls of earlier tokens.
+- **R9.3** A live column is the stream of a MAAT file, without its header:
+  the table and the payload define that header's fields once for every
+  live column. `N` is at most 32768, the furthest a MAAT match reaches, so
+  `M` is `N` over `k` at every unit.
+- **R9.4** One ring size `N` for a payload's live columns (R8.3).
+- **R9.5** The payload may set a cap: where it does, every refill of `P`
+  rows of the first pass reads at most the cap of tokens, at the period
+  `P` a reader runs the table at (abi.md 4). A refill's cost then stays
+  close to its mean.
+- **R9.6** The payload defines the form of its loop: MAAT's loop token
+  where the loop fits the ring, and a loop a reader replays where it does
+  not (R8.8). Every live column has one loop and one length, so one form.
+- **R9.7** `R` times the width divides by `k`, and so does `RR` times the
+  width where `RR` is below `R` (R8.9).

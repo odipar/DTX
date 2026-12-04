@@ -1,0 +1,344 @@
+namespace Dtx;
+
+using Maat;
+
+/// <summary>
+/// DTX4, DTX3's layout with every live column a MAAT stream: a column map,
+/// the constant values, a stream record a live column, then the live
+/// columns' streams.
+///
+/// <para>A live column is a MAAT file without its twenty-byte header, whose
+/// fields the table and the payload define once (R9.3). A cap, where the
+/// payload sets one, bounds the tokens a refill of P rows reads, at the
+/// period abi.md 4 defines (R9.5).</para>
+/// </summary>
+public static class Dtx4
+{
+    /// <summary>
+    /// The largest ring a payload can define, in bytes: the furthest a MAAT
+    /// match reaches, so that M is N over k at every unit (R9.3).
+    /// </summary>
+    public const int MaxRing = MaatFormat.FarMost;
+
+    /// <summary>The flags bit that marks a payload whose loop is replayed
+    /// at RR (R9.6).</summary>
+    public const int ReplayedFlag = 2;
+
+    /// <summary>Where the column map begins in the payload.</summary>
+    internal const int MapAt = 8;
+
+    /// <summary>What one stream record runs to: where the slot's stream
+    /// begins.</summary>
+    internal const int Record = 4;
+
+    /// <summary>
+    /// table as a DTX4 file, every live column packed by MAAT at unit
+    /// through a ring of ring bytes, with cap the most tokens a refill of P
+    /// rows reads, or 0 for no cap.
+    /// </summary>
+    /// <exception cref="ArgumentException">where unit, ring or cap is
+    /// outside what the payload can define, a column's bytes do not divide
+    /// by unit, the table repeats at a row whose first byte is not a unit of
+    /// the column, a cap is set where no period meets the rules of abi.md 4,
+    /// or no parse keeps the cap</exception>
+    public static byte[] Write(Table table, int unit, int ring, int cap)
+    {
+        if (unit != 1 && unit != 2 && unit != 4)
+        {
+            throw new ArgumentException($"k is 1, 2 or 4, not {unit}");
+        }
+        if (ring < unit || ring > MaxRing || ring % unit != 0)
+        {
+            throw new ArgumentException($"N is a multiple of k from {unit} to"
+                    + $" {MaxRing}, not {ring}");
+        }
+        if (cap < 0 || cap > 65535)
+        {
+            throw new ArgumentException($"the cap is 0 to 65535, not {cap}");
+        }
+        int width = table.Width;
+        int bytes = table.Rows * width;
+        if (bytes % unit != 0)
+        {
+            throw new ArgumentException($"a column is {table.Rows} times"
+                    + $" {width} bytes, which does not divide by k of {unit}");
+        }
+        int loop = Variants.Loop(table, unit);
+        int reach = ring / unit;
+        bool replayed = loop >= 0 && bytes / unit - loop > reach;
+        MaatPacker.Options options = MaatPacker.Options.Of(unit).WithReach(reach)
+                .WithLoop(loop);
+        if (cap > 0)
+        {
+            int period = Pack.Period(table.Rows, table.Repeat, table.Columns, width,
+                    ring, unit, replayed);
+            options = options.WithCap(period * width / unit, cap);
+        }
+
+        int columns = table.Columns;
+        bool[] live = new bool[columns];
+        int count = 0;
+        for (int i = 0; i < columns; i++)
+        {
+            live[i] = !Dtx3.IsConstant(table.Column(i), width);
+            count += live[i] ? 1 : 0;
+        }
+        int[] column = new int[count];
+        for (int i = 0, slot = 0; i < columns; i++)
+        {
+            if (live[i])
+            {
+                column[slot++] = i;
+            }
+        }
+        // A column packs apart from every other, so the columns pack at once
+        // and the bytes are the same.
+        byte[][] stream = new byte[count][];
+        try
+        {
+            Parallel.For(0, count, j =>
+            {
+                byte[] file = MaatPacker.Pack(table.Column(column[j]), options).File;
+                stream[j] = file[MaatFormat.HeaderSize..];
+            });
+        }
+        catch (AggregateException failed) when (failed.InnerExceptions.Count > 0)
+        {
+            // A packer's error reaches the caller as the packer raised it.
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo
+                    .Capture(failed.InnerExceptions[0]).Throw();
+        }
+
+        // SPEC.md 2.5: N, k, the flags, L, the cap, the map, the constant
+        // values up to a long, a record a slot, then each slot's stream on a
+        // long.
+        int records = Format.Align(MapAt + columns + width * (columns - count), 4);
+        int[] at = new int[count];
+        int next = records + Record * count;
+        for (int j = 0; j < count; j++)
+        {
+            next = Format.Align(next, 4);
+            at[j] = next;
+            next += stream[j].Length;
+        }
+        byte[] head = table.Header(Format.Dtx4);
+        int p = head.Length;
+        byte[] out_ = new byte[p + next];
+        head.CopyTo(out_, 0);
+        Format.PutWord(out_, p, ring);
+        out_[p + 2] = (byte)unit;
+        out_[p + 3] = (byte)(replayed ? ReplayedFlag : 0);
+        Format.PutWord(out_, p + 4, count);
+        Format.PutWord(out_, p + 6, cap);
+        int value = p + MapAt + columns;
+        for (int i = 0, slot = 0; i < columns; i++)
+        {
+            if (live[i])
+            {
+                out_[p + MapAt + i] = (byte)slot++;
+            }
+            else
+            {
+                out_[p + MapAt + i] = Dtx3.Constant;
+                Array.Copy(table.Column(i), 0, out_, value, width);
+                value += width;
+            }
+        }
+        for (int j = 0; j < count; j++)
+        {
+            Format.PutLong(out_, p + records + Record * j, at[j]);
+            stream[j].CopyTo(out_, p + at[j]);
+        }
+        return out_;
+    }
+
+    /// <summary>
+    /// What a DTX4 payload defines, SPEC.md 2.5: the ring, the unit, the
+    /// replayed flag, the cap, the column map, a constant column's value in
+    /// its column, and where slot j's stream begins, from the payload's
+    /// first byte.
+    /// </summary>
+    public sealed record Payload(int Ring, int Unit, bool Replayed, int Cap,
+            int[] Map, long[] Constants, int[] Records)
+    {
+        /// <summary>L, the live columns.</summary>
+        public int Live => Records.Length;
+
+        /// <summary>Whether column i is live.</summary>
+        public bool IsLive(int i) => Map[i] != Dtx3.Constant || Records.Length == 256;
+
+        /// <summary>The bytes of slot j's stream in a payload of payload
+        /// bytes: to the next slot's stream, or to the payload's end.</summary>
+        public int Bytes(int j, int payload) =>
+                (j + 1 < Records.Length ? Records[j + 1] : payload) - Records[j];
+    }
+
+    /// <summary>
+    /// What a DTX4 payload defines, checked against the rules SPEC.md 2.5
+    /// lays down for it: L at most C, the slots of the live columns 0 to L
+    /// minus one in column order, and every stream inside the file, in
+    /// order, on a long.
+    /// </summary>
+    /// <exception cref="ArgumentException">naming the rule the payload
+    /// breaks</exception>
+    public static Payload ReadPayload(byte[] file, Header header)
+    {
+        int p = header.Length;
+        int columns = header.Columns;
+        int width = header.Width;
+        if (file.Length < p + MapAt + columns)
+        {
+            throw new ArgumentException($"a DTX4 payload of {columns} columns"
+                    + $" has {MapAt + columns} bytes before its values, and the"
+                    + $" file ends at {file.Length - p}");
+        }
+        int ring = Format.GetWord(file, p);
+        int unit = file[p + 2];
+        int flags = file[p + 3];
+        int live = Format.GetWord(file, p + 4);
+        int cap = Format.GetWord(file, p + 6);
+        if (live > columns)
+        {
+            throw new ArgumentException($"L is 0 to C of {columns}, not {live}");
+        }
+        int[] map = new int[columns];
+        long[] constants = new long[columns];
+        int value = p + MapAt + columns;
+        int slot = 0;
+        for (int i = 0; i < columns; i++)
+        {
+            map[i] = file[p + MapAt + i];
+            if (map[i] == Dtx3.Constant && live < 256)
+            {
+                if (value + width > file.Length)
+                {
+                    throw new ArgumentException($"column {i}'s value is past"
+                            + " the file's end");
+                }
+                long v = 0;
+                for (int b = 0; b < width; b++)
+                {
+                    v = v << 8 | file[value + b];
+                }
+                constants[i] = v;
+                value += width;
+            }
+            else if (map[i] != slot++)
+            {
+                throw new ArgumentException($"column {i} maps to slot {map[i]},"
+                        + " and the live columns' slots are 0 to L minus one in"
+                        + " column order");
+            }
+        }
+        if (slot != live)
+        {
+            throw new ArgumentException($"the map has {slot} live columns, and"
+                    + $" L is {live}");
+        }
+        int records = Format.Align(MapAt + columns + width * (columns - live), 4);
+        int[] record = new int[live];
+        int last = records + Record * live;
+        for (int j = 0; j < live; j++)
+        {
+            int at = p + records + Record * j;
+            if (at + 4 > file.Length)
+            {
+                throw new ArgumentException($"slot {j}'s record is past the"
+                        + " file's end");
+            }
+            record[j] = Format.GetLong(file, at);
+            if (record[j] < last || p + (long)record[j] > file.Length)
+            {
+                throw new ArgumentException($"slot {j}'s stream is at"
+                        + $" {record[j]}, out of order or outside the payload");
+            }
+            if (record[j] % 4 != 0)
+            {
+                throw new ArgumentException($"slot {j}'s stream begins on a"
+                        + $" long, and it is at {record[j]}");
+            }
+            last = record[j];
+        }
+        return new Payload(ring, unit, (flags & ReplayedFlag) != 0, cap, map,
+                constants, record);
+    }
+
+    /// <summary>
+    /// The table in a DTX4 file: each constant column its value R times,
+    /// and each live column decoded with the copy of MAAT in this
+    /// repository. A slot's stream runs to the next slot's, or to the end
+    /// of the file.
+    /// </summary>
+    /// <exception cref="ArgumentException">where the file is not DTX4,
+    /// breaks a rule of its payload, or a stream does not decode to R times
+    /// the width</exception>
+    public static Table Read(byte[] file)
+    {
+        Header header = Format.ReadHeader(file);
+        if (header.Variant != Format.Dtx4)
+        {
+            throw new ArgumentException($"variant {header.Variant} is not DTX4");
+        }
+        Payload payload = ReadPayload(file, header);
+        int p = header.Length;
+        int width = header.Width;
+        int bytes = header.Rows * width;
+        int unit = payload.Unit;
+        if (unit != 1 && unit != 2 && unit != 4)
+        {
+            throw new ArgumentException($"k is 1, 2 or 4, not {unit}");
+        }
+        int ring = payload.Ring;
+        if (ring < unit || ring > MaxRing || ring % unit != 0)
+        {
+            throw new ArgumentException($"N is a multiple of k from {unit} to"
+                    + $" {MaxRing}, not {ring}");
+        }
+        if (bytes % unit != 0)
+        {
+            throw new ArgumentException($"a column is {header.Rows} times"
+                    + $" {width} bytes, which does not divide by k of {unit}");
+        }
+        byte[][] column = new byte[header.Columns][];
+        for (int i = 0; i < column.Length; i++)
+        {
+            column[i] = new byte[bytes];
+            if (!payload.IsLive(i))
+            {
+                for (int at = 0; at < bytes; at += width)
+                {
+                    for (int b = 0; b < width; b++)
+                    {
+                        column[i][at + b] = (byte)(payload.Constants[i]
+                                >> 8 * (width - 1 - b));
+                    }
+                }
+                continue;
+            }
+            int j = payload.Map[i];
+            int from = p + payload.Records[j];
+            byte[] stream = file[from..(from + payload.Bytes(j, file.Length - p))];
+            MaatFormat.File set = new(unit, bytes,
+                    payload.Replayed ? header.Repeat * width : MaatFormat.NoRewind,
+                    ring / unit, 0, 0, stream);
+            byte[] out_;
+            try
+            {
+                out_ = MaatDecoder.Decode(set, 1);
+            }
+            catch (InvalidDataException broken)
+            {
+                throw new ArgumentException($"column {i}'s stream does not"
+                        + $" decode: {broken.Message}", broken);
+            }
+            if (out_.Length != bytes)
+            {
+                throw new ArgumentException($"column {i} decodes to"
+                        + $" {out_.Length} bytes, not the {bytes} of R rows at"
+                        + " its width");
+            }
+            column[i] = out_;
+        }
+        return Table.Of(header.Rows, header.Repeat, width, column);
+    }
+}

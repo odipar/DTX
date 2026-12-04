@@ -51,8 +51,9 @@ class BlobTest {
                     code[Packager.FORMAT_AT + Packager.WIDTH_AT] & 0xFF,
                     build.name() + "'s width");
         }
-        assertEquals(40, name.size(),
-                "DTX0, three DTX1, eighteen DTX2 and eighteen DTX3");
+        assertEquals(49, name.size(),
+                "DTX0, three DTX1, eighteen DTX2, eighteen DTX3 and nine"
+                        + " DTX4");
     }
 
     @Test
@@ -122,7 +123,7 @@ class BlobTest {
      */
     @Test
     void theImagesMeasureWhatBinariesRecords() throws Exception {
-        int[][] span = new int[4][];
+        int[][] span = new int[5][];
         for (Blobs.Build build : Blobs.all()) {
             int bytes = Packager.carriedCode(build.variant(), build.width(),
                     build.unit(), build.copies()).length;
@@ -134,8 +135,9 @@ class BlobTest {
                 .replaceAll("\\s+", " ");
         java.util.regex.Matcher m = java.util.regex.Pattern.compile(
                 "no table behind it: (\\d+) bytes for DTX0, (\\d+) for a DTX1"
-                + " image, (\\d+) to (\\d+) for a DTX2 image and (\\d+) to"
-                + " (\\d+) for a DTX3 image").matcher(said);
+                + " image, (\\d+) to (\\d+) for a DTX2 image, (\\d+) to"
+                + " (\\d+) for a DTX3 image and (\\d+) to (\\d+) for a DTX4"
+                + " image").matcher(said);
         assertTrue(m.find(), "doc/BINARIES.md no longer records the images'"
                 + " bytes");
         assertEquals(span[Dtx.DTX0][0], Integer.parseInt(m.group(1)), "DTX0");
@@ -146,6 +148,8 @@ class BlobTest {
         assertEquals(span[Dtx.DTX2][1], Integer.parseInt(m.group(4)), "DTX2, the most");
         assertEquals(span[Dtx.DTX3][0], Integer.parseInt(m.group(5)), "DTX3, the least");
         assertEquals(span[Dtx.DTX3][1], Integer.parseInt(m.group(6)), "DTX3, the most");
+        assertEquals(span[Dtx.DTX4][0], Integer.parseInt(m.group(7)), "DTX4, the least");
+        assertEquals(span[Dtx.DTX4][1], Integer.parseInt(m.group(8)), "DTX4, the most");
     }
 
     @Test

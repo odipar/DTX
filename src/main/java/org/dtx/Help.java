@@ -38,21 +38,23 @@ final class Help {
     }
 
     static final String WRITE = """
-            dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-pPACKER] [-copies[S]] [-text]
+            dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-pPACKER] [-copies[S]] [-text]
 
             Writes the table on standard input to standard output. The input is a DTX
             file of any variant, or comma separated text; the output is a DTX file of
             variant V, or comma separated text under -text.
 
-              -vV          the variant to write, 0, 1, 2 or 3 (the one read, or 0
-                           for text)
+              -vV          the variant to write, 0 to 4 (the one read, or 0 for
+                           text)
               -wW          text: the bytes of every value, 1, 2 or 4 (what the
                            text's first comment declares, or else the narrowest
                            that fits every value)
               -rRR         the repeat: the row an advance past the last steps to, R for
                            none (what the file or the text's first comment declares, or R)
-              -kK          DTX2 and DTX3: the unit, 1, 2 or 4 (1)
-              -mN          DTX2 and DTX3: the ring, in bytes (960)
+              -kK          DTX2 to DTX4: the unit, 1, 2 or 4 (1)
+              -mN          DTX2 to DTX4: the ring, in bytes (960)
+              -tT          DTX4: the cap, the most tokens a refill of P rows reads
+                           (0, no cap)
               -pPACKER     DTX2 and DTX3: an ST4 executable to pack with (the copy
                            carried here)
               -copies[S]   copies from the literal stream, with S seconds of search
@@ -90,6 +92,10 @@ final class Help {
                   text into a DTX3 file: a constant column as its value, and
                   each other through a ring of 240 bytes, with copies where
                   they pack it smaller
+              dtx-write -v4 -m240 -t3 < t.csv > t.dtx
+                  text into a DTX4 file: DTX3's layout with each live column
+                  packed by MAAT, a refill of P rows reading three tokens at
+                  most
 
             doc/tools.md, Write.
             """;
@@ -98,7 +104,7 @@ final class Help {
             dtx-package [in.dtx...] [-aRMAC] [-s] < in.dtx > out.bin
 
             Packages one DTX file or several as a 68000 image, on standard output:
-            the code for their variant and, under DTX1, DTX2 and DTX3, their width,
+            the code for their variant and, under DTX1 to DTX4, their width,
             then for each a file, behind its column table under DTX2. One table comes
             in on standard input, and several are named. doc/abi.md defines the four
             calls into the image.
@@ -129,9 +135,10 @@ final class Help {
     static final String BLOBS = """
             dtx-blobs DIR [DIR..] [-aRMAC] [-tTEMPLATES]
 
-            Builds the forty images from the 68k/ templates with rmac and writes them
-            into each DIR: DTX0, DTX1 at each width, and DTX2 and DTX3 at each width
-            and a unit of 1, 2 and 4, with the copy code and without.
+            Builds the forty-nine images from the 68k/ templates with rmac and writes
+            them into each DIR: DTX0, DTX1 at each width, DTX2 and DTX3 at each width
+            and a unit of 1, 2 and 4, with the copy code and without, and DTX4 at each
+            width and unit.
 
               -aRMAC       the assembler (rmac, on the path)
               -tTEMPLATES  the directory the templates are read from (68k, or what
@@ -141,7 +148,7 @@ final class Help {
             Examples
 
               dtx-blobs build/68k
-                  the forty images into build/68k, with the rmac on the path
+                  the forty-nine images into build/68k, with the rmac on the path
               dtx-blobs build/68k go/image/data -a/usr/local/bin/rmac
                   into two directories, with that rmac
               dtx-blobs -t/src/dtx/68k build/68k

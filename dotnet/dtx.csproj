@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The C# tree: DTX's code under dtx/, and under nt4/ a carried copy
-       of ST4's C# packer, so a DTX2 file is written with no packer beside
-       this one. doc/tools.md defines the tools; LICENSE names the copy. -->
+  <!-- The C# tree: DTX's code under dtx/, under nt4/ a carried copy of
+       ST4's C# packer, so a DTX2 file is written with no packer beside
+       this one, and under maat/ a carried copy of MAAT's C# packer, for
+       DTX4. doc/tools.md defines the tools; LICENSE names the copies. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -16,7 +17,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The forty 68000 images, as go:embed embeds them in the Go
+    <!-- The forty-nine 68000 images, as go:embed embeds them in the Go
          tree. A tree whose build has not run does not contain one, and
          Images.Read then returns null. -->
     <EmbeddedResource Include="../build/68k/*.bin" Condition="Exists('../build/68k')" />

@@ -40,11 +40,15 @@ public final class Write {
         int ring = 960;
         String packer = "";
         String copies = "";
+        int cap = 0;
         boolean toText = false;
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             if (arg.equals("-text")) {
                 toText = true;
+            } else if (arg.startsWith("-t")) {
+                // DTX4: the most tokens a refill of P rows reads
+                cap = number(arg);
             } else if (arg.startsWith("-v")) {
                 variant = number(arg);
             } else if (arg.startsWith("-w")) {
@@ -113,8 +117,9 @@ public final class Write {
                         ? List.of(packer(packer, ""))
                         : List.of(packer(packer, ""), packer(packer, copies)),
                         unit, ring);
+                case Dtx.DTX4 -> Dtx4.write(table, unit, ring, cap);
                 default -> throw new IllegalArgumentException(
-                        "the variant is 0, 1, 2 or 3, not " + variant);
+                        "the variant is 0 to 4, not " + variant);
             };
         }
         System.out.write(out);
@@ -128,8 +133,10 @@ public final class Write {
                 + " width %d, RR=%d%s%n",
                 toText ? "text" : "DTX" + variant, out.length,
                 table.rows(), table.columns(), table.width(), table.repeat(),
-                !toText && Packager.packs(variant)
-                        ? ", k=" + unit + ", N=" + ring : "");
+                (!toText && Packager.packs(variant)
+                        ? ", k=" + unit + ", N=" + ring : "")
+                + (!toText && variant == Dtx.DTX4 && cap > 0
+                        ? ", cap=" + cap : ""));
     }
 
     /** Whether {@code file} opens with {@code DTX}. */

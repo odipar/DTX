@@ -72,9 +72,15 @@ func ReadPacked(file []byte, header dtx.Header) (Packed, error) {
 	return dtx.ReadPacked(file, header)
 }
 
-// Packs reports whether variant packs its columns, DTX2 or DTX3.
+// Packs reports whether variant packs its columns, DTX2, DTX3 or DTX4.
 func Packs(variant int) bool {
-	return variant == dtx.DTX2 || variant == dtx.DTX3
+	return variant == dtx.DTX2 || variant == dtx.DTX3 || variant == dtx.DTX4
+}
+
+// Slots reports whether variant reads its live columns by slot, DTX3 or
+// DTX4.
+func Slots(variant int) bool {
+	return variant == dtx.DTX3 || variant == dtx.DTX4
 }
 
 // PayloadOf returns what the payload of a table of any variant defines: a
@@ -92,6 +98,13 @@ func PayloadOf(file []byte, header dtx.Header) (Packed, error) {
 		return Packed{Ring: payload.Ring, Unit: payload.Unit,
 			Copies: payload.Copies, Replayed: payload.Replayed,
 			Live: payload.Live()}, nil
+	case dtx.DTX4:
+		payload, err := dtx.ReadPayload4(file, header)
+		if err != nil {
+			return Packed{}, err
+		}
+		return Packed{Ring: payload.Ring, Unit: payload.Unit,
+			Replayed: payload.Replayed, Live: payload.Live()}, nil
 	default:
 		return Packed{}, nil
 	}
@@ -111,7 +124,7 @@ func Ring(header dtx.Header, given Packed) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if header.Variant == dtx.DTX3 {
+	if Slots(header.Variant) {
 		return Decoders() + State*(given.Live+1), nil
 	}
 	return Decoders() + State*period, nil
@@ -125,11 +138,11 @@ func StateBytes() int {
 	return Plain
 }
 
-// PackedStateBytes returns the state block a packaged DTX2 or DTX3 reader
-// needs. A replayed payload adds a copy of the registers a column with a
-// ring behind the rings, where the reader puts them at the row its loop
-// begins (abi.md 4). DTX2 has a ring for every column; DTX3 for its live
-// columns alone.
+// PackedStateBytes returns the state block a packaged DTX2, DTX3 or DTX4
+// reader needs. A replayed payload adds a copy of the registers a column
+// with a ring behind the rings, where the reader puts them at the row its
+// loop begins (abi.md 4). DTX2 has a ring for every column; DTX3 and DTX4
+// for their live columns alone.
 func PackedStateBytes(header dtx.Header, given Packed) (int, error) {
 	ring, err := Ring(header, given)
 	if err != nil {
@@ -175,38 +188,8 @@ func Stride(header dtx.Header, given Packed) int {
 // Period returns the period a table of these needs, the smallest that meets
 // every rule of doc/abi.md 4, or an error listing the rules and the figures.
 func Period(header dtx.Header, given Packed) (int, error) {
-	rows := header.Rows
-	width := header.Width
-	n := given.Ring
-	k := given.Unit
-	columns := header.Columns
-	if k == 0 || rows*width%k != 0 {
-		return 0, fmt.Errorf("a column is %d times %d bytes, which does not"+
-			" divide by k of %d", rows, width, k)
-	}
-	// A table shorter than a period needs the period all the same: where
-	// its sets end the reader seeds its rows and the first period's budget
-	// is 0, and where they loop it seeds a period's rows round the loop
-	// (abi.md 4).
-	for p := columns; ; p++ {
-		budget := p * width / k
-		if n < 2*p*width {
-			break
-		}
-		if n%(p*width) == 0 && p*width%k == 0 &&
-			budget >= 1 && budget <= 65535 {
-			// A refill meets one mark at most, so a replayed loop is a period
-			// long at least (abi.md 4).
-			if loop := rows - header.Repeat; given.Replayed && loop < p {
-				return 0, fmt.Errorf("a replayed loop of %d rows is under the period"+
-					" of %d: a refill meets one mark at most", loop, p)
-			}
-			return p, nil
-		}
-	}
-	return 0, fmt.Errorf("no period from C of %d up meets N of %d and k of %d:"+
-		" N divides by P times the width, is at least twice that, and the"+
-		" budget is a whole number of units", columns, n, k)
+	return dtx.PeriodOf(header.Rows, header.Repeat, header.Columns,
+		header.Width, given.Ring, given.Unit, given.Replayed)
 }
 
 // ColumnTable returns the table behind the image's code: one stream record a
@@ -256,7 +239,7 @@ func Combine(code, file []byte, header dtx.Header) ([]byte, error) {
 //
 // The first file names the code and every other meets it on what an image
 // defines once (doc/abi.md 1): the variant, the width, the unit and, under
-// DTX2 and DTX3, the period, and under DTX2 the ring and the copies flag.
+// DTX2 to DTX4, the period, and under DTX2 the ring and the copies flag.
 // The code has the copy code where the first table has copies.
 func CombineMany(code []byte, files [][]byte, header dtx.Header) ([]byte, []int, error) {
 	if len(files) == 0 {
@@ -439,10 +422,10 @@ func boolAsInt(of bool) int {
 
 // Image returns the image for this table, from the code this build contains.
 //
-// The file defines which of the forty it needs: the variant, the width
-// every value is written in, and under DTX2 and DTX3 the unit its sets are
-// packed at and whether they contain copies from the literal stream (R5.10,
-// R8.7). No word from a caller enters it, so no word can differ from the
+// The file defines which of the forty-nine it needs: the variant, the
+// width every value is written in, under DTX2 to DTX4 the unit its columns
+// are packed at, and under DTX2 and DTX3 whether they contain copies from
+// the literal stream (R5.10, R8.7). No word from a caller enters it, so no word can differ from the
 // bytes.
 func Image(file []byte) ([]byte, error) {
 	out, _, err := Images([][]byte{file})
@@ -500,8 +483,8 @@ func equ(name string, value int) string {
 // Figures returns the figures of one table, as a template reads them: the
 // equates, and no instruction. R, C and RR reach the code at run time
 // instead, out of the table's header, and what is left is the width, the
-// row's bytes and the state block, and under DTX2 and DTX3 the period, N,
-// the unit and the copy code (doc/tools.md).
+// row's bytes and the state block, and under DTX2 to DTX4 the period, N
+// and the unit, and under DTX2 and DTX3 the copy code (doc/tools.md).
 func Figures(file []byte) (string, error) {
 	header, err := dtx.ReadHeader(file)
 	if err != nil {
@@ -509,7 +492,7 @@ func Figures(file []byte) (string, error) {
 	}
 	variant := header.Variant
 	if variant != dtx.DTX0 && variant != dtx.DTX1 && !Packs(variant) {
-		return "", fmt.Errorf("the variant is 0, 1, 2 or 3, not %d", variant)
+		return "", fmt.Errorf("the variant is 0 to 4, not %d", variant)
 	}
 	var given Packed
 	period, state := 1, StateBytes()
@@ -537,12 +520,14 @@ func Figures(file []byte) (string, error) {
 	if !Packs(variant) {
 		// Nothing parks a6 under the plain variants, so the payload
 		// init was seeded on is in that long instead, which a jump
-		// reaches (abi.md 3). Under DTX2 and DTX3 the template names it.
+		// reaches (abi.md 3). Under DTX2 to DTX4 the template names it.
 		out.WriteString(equ("DTX_PAYLOAD", Park))
 	}
 	out.WriteString("\n; What the code reads at assembly time.\n")
 	out.WriteString(equ("DTX_WIDTH", header.Width))
-	if Packs(variant) {
+	if variant == dtx.DTX4 {
+		out.WriteString(equ("MAAT_UNIT", given.Unit))
+	} else if Packs(variant) {
 		out.WriteString(equ("ST4_UNIT", given.Unit))
 	}
 	out.WriteString("\n; The rest of the table's figures. A combine writes" +

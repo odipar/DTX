@@ -98,12 +98,14 @@ public static class Tools
             Console.Write(Help.Write);
             return 0;
         }
-        int variant = -1, repeat = -1, unit = 1, ring = 960;
+        int variant = -1, repeat = -1, unit = 1, ring = 960, cap = 0;
         string width = "", packer = "", copies = "";
         bool toText = false;
         foreach (string arg in args)
         {
             if (arg == "-text") toText = true;
+            // DTX4: the most tokens a refill of P rows reads
+            else if (arg.StartsWith("-t", StringComparison.Ordinal)) cap = Number(arg);
             else if (arg.StartsWith("-v", StringComparison.Ordinal)) variant = Number(arg);
             else if (arg.StartsWith("-w", StringComparison.Ordinal)) width = arg;
             else if (arg.StartsWith("-r", StringComparison.Ordinal)) repeat = Number(arg);
@@ -171,12 +173,14 @@ public static class Tools
                     ? new[] { Packer(packer, "") }
                     : new[] { Packer(packer, ""), Packer(packer, copies) },
                     unit, ring),
+            Format.Dtx4 => Dtx4.Write(table, unit, ring, cap),
             _ => throw new ArgumentException(
-                    $"the variant is 0, 1, 2 or 3, not {variant}"),
+                    $"the variant is 0 to 4, not {variant}"),
         };
         Write(out_);
-        string packing = !toText && Pack.Packs(variant)
-                ? $", k={unit}, N={ring}" : "";
+        string packing = (!toText && Pack.Packs(variant)
+                ? $", k={unit}, N={ring}" : "")
+                + (!toText && variant == Format.Dtx4 && cap > 0 ? $", cap={cap}" : "");
         Console.Error.WriteLine($"{(toText ? "text" : $"DTX{variant}")}"
                 + $" {out_.Length} bytes, {table.Rows} rows, {table.Columns}"
                 + $" columns, width {table.Width}, RR={table.Repeat}{packing}");
@@ -319,7 +323,7 @@ public static class Tools
             Pack.AnyStateBytes(file, header);
 
     /// <summary>
-    /// The forty 68000 images the packager combines from, one file a
+    /// The forty-nine 68000 images the packager combines from, one file a
     /// build.
     ///
     /// <para>The table each is assembled from is made here rather than read:
@@ -375,9 +379,9 @@ public static class Tools
     /// A table that fixes the figures one build's assembly reads. Any
     /// table of the kind does, since the code does not move with it: this
     /// one is 64 rows of two columns, at the build's width, and at a ring of
-    /// 960 where it is packed. Under DTX3 a column whose values are equal
-    /// is written as its value, so the seed's two columns count up and both
-    /// are packed.
+    /// 960 where it is packed. Under DTX3 and DTX4 a column whose values are
+    /// equal is written as its value, so the seed's two columns count up and
+    /// both are packed.
     /// </summary>
     private static byte[] Seed(Images.Build build)
     {
@@ -387,7 +391,7 @@ public static class Tools
         for (int i = 0; i < columns; i++)
         {
             column[i] = new byte[rows * build.Width];
-            for (int r = 0; build.Variant == Format.Dtx3 && r < rows; r++)
+            for (int r = 0; Pack.Slots(build.Variant) && r < rows; r++)
             {
                 column[i][r * build.Width] = (byte)r;
             }
@@ -401,8 +405,9 @@ public static class Tools
             // which decoder the template is assembled with.
             Format.Dtx2 => Variants.WriteDtx2(table, new Plain(build.Copies),
                     build.Unit, 960),
-            _ => Dtx3.Write(table, new IPacker[] { new Plain(build.Copies) },
+            Format.Dtx3 => Dtx3.Write(table, new IPacker[] { new Plain(build.Copies) },
                     build.Unit, 960),
+            _ => Dtx4.Write(table, build.Unit, 960, 0),
         };
     }
 

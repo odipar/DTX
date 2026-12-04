@@ -15,7 +15,7 @@ by 2, and on a long where it divides by 4.
 | offset | bytes | contains |
 |---|---|---|
 | 0 | 3 | `DTX` |
-| 3 | 1 | the variant: 0, 1, 2, 3, or a number a later specification assigns |
+| 3 | 1 | the variant: 0 to 4, or a number a later specification assigns |
 | 4 | 4 | `R`, the row count, 1 upward |
 | 8 | 2 | `C`, the column count, 1 to 256 |
 | 10 | 4 | `RR`, the row the table repeats to |
@@ -54,14 +54,14 @@ header, and the pictures below lay out that same table:
 
 `W` is the width from the header, the bytes every value is written in. The
 payload begins on a long. Inside it DTX0 does not pad, DTX1 pads before each
-column to a word, DTX2 pads before each data set to a long, and DTX3 before
-its stream records and each slot's streams to a long: each variant's
-section defines where. A pad byte is zero.
+column to a word, DTX2 pads before each data set to a long, and DTX3 and
+DTX4 before their stream records and each slot's streams to a long: each
+variant's section defines where. A pad byte is zero.
 
 In DTX0 and DTX1 an offset is arithmetic on `R`, `C` and `W` (R3.3, R4.2),
-and DTX1's pad enters that arithmetic as a fixed term. DTX2 and DTX3
+and DTX1's pad enters that arithmetic as a fixed term. DTX2 to DTX4
 differ: the payload defines at what offset each packed column begins, and a
-value within a packed column is found by unpacking (2.3, 2.4).
+value within a packed column is found by unpacking (2.3 to 2.5).
 
 ### 2.1 DTX0, row by row
 
@@ -303,6 +303,81 @@ divides by `k` as well, as under DTX2 (R8.9).
   | N  |k |f | 2  | 0  |0 |FF|1 | v1 | rec0 | rec1 | slot | slot |
   +----+--+--+----+----+--+--+--+----+------+------+======+======+
      2  1  1   2    2   \  map /  W    16     16     0's    1's
+                                \ up to a long /     on a long each
+```
+
+### 2.5 DTX4, DTX3's layout with every live column a MAAT stream
+
+DTX3's constant columns, live columns, slots and `L` (2.4), with every live
+column packed by [MAAT](https://github.com/odipar/MAAT) in place of ST4.
+
+| offset | bytes | contains |
+|---|---|---|
+| 0 | 2 | `N`, the bytes of the ring a live column decodes through: a multiple of `k`, from `k` to 32768 |
+| 2 | 1 | `k`, the unit every live column is packed at: 1, 2 or 4 |
+| 3 | 1 | the flags: bit 1 marks a payload whose loop is replayed. The other bits are zero |
+| 4 | 2 | `L` |
+| 6 | 2 | the **cap**: the most tokens a refill of `P` rows reads, or 0 for none |
+| 8 | `C` | the column map, as 2.4 defines it |
+| 8 + `C` | `W` times `C` less `L` | the constant columns' values, in column order, each `W` bytes |
+| .. | 4`L` | a stream record a slot, slot 0 first, beginning on a long |
+| .. | .. | each slot's stream, slot 0's first, each beginning on a long |
+
+The map, the slots and the constant values are DTX3's, and a reader reads
+a row as 2.4 defines: slot `j`'s value is `j` rings past slot 0's.
+
+A stream record is one long, where its slot's stream begins, counted from
+the payload's first byte. The stream is that of a MAAT file of format
+version 1, without its twenty-byte header (MAAT, SPEC.md 2). That header's
+fields are the table's and the payload's once for every live column:
+
+| MAAT header field | in DTX4 |
+|---|---|
+| the signature | `M`, `A`, the version 1, and the payload's `k` |
+| O, the output in bytes | `R` times `W` |
+| the rewind point | `RR` times `W` where bit 1 is set, and `$FFFFFFFF` where it is clear |
+| M, the reach in units | `N` over `k` |
+| P, the period in units | `P` times `W` over `k`, where the cap is above 0, and 0 where it is 0 |
+| the cap | the payload's cap |
+
+`P` is the period abi.md 4 defines for the table, the smallest that meets
+its five rules, which a writer works out from `R`, `RR`, `C`, `W`, `N`
+and `k`. `N` at most 32768 keeps `M` exactly `N` over `k` at every unit:
+32768 bytes is the furthest a MAAT match reaches (MAAT, SPEC.md 3.3).
+
+A slot's stream runs to the next slot's stream, or for the last slot to the
+end of the payload. A reader stops at `R` rows, or loops, and every stream
+begins on a long, so at a `k` of 2 and 4 every token begins on an even
+address (MAAT, SPEC.md 3).
+
+**The cap.** Where the cap is above 0, at most the cap of tokens begin in
+every period of `P` rows of the first pass, calls counted, and the loop
+token counted in the period the pass ends in (MAAT, SPEC.md 6). A reader
+refills a slot `P` rows at a time on the periods of that pass, and its
+decoder reads a token only where the refill's budget is left, so a refill of
+the first pass reads at most the cap. A replayed pass begins at `RR`, inside
+a period, so a refill of it reads at most twice the cap, and the refill the
+end of a pass falls inside at most three times the cap. The cap bounds what
+a refill costs, at some bytes of stream.
+
+**The flags byte.** Bit 1 marks the form of the loop, as under DTX3: set
+where the loop is longer than `N` bytes and a reader replays it, saving a
+slot's decoder at `RR` and restoring it at `R`; clear where the streams end
+with MAAT's loop token or the table does not repeat (MAAT, SPEC.md 7).
+Bit 0 is zero: MAAT has one decoder a unit, and that decoder reads copies
+and calls.
+
+`R` times `W` divides by `k`, and where the table repeats `RR` times `W`
+divides by `k` as well, as under DTX3 (R9.7).
+
+```
+   C = 3, column 1 constant: N, k and the flags, L, the cap, the map, the
+   value, a record a slot, then each slot's stream
+
+  +----+--+--+----+----+--+--+--+----+------+------+======+======+
+  | N  |k |f | 2  |cap |0 |FF|1 | v1 | ->s0 | ->s1 | slot | slot |
+  +----+--+--+----+----+--+--+--+----+------+------+======+======+
+     2  1  1   2    2   \  map /  W     4      4     0's    1's
                                 \ up to a long /     on a long each
 ```
 

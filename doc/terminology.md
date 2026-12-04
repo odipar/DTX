@@ -41,10 +41,11 @@ in both directions (requirements.md, R1.3).
 A **variant** is one way of laying a table's rows out in bytes. The table
 is the same under all of them, and the variant is the whole of the
 difference: DTX0 lays the rows out row by row, DTX1 column by column, DTX2
-column by column with each column packed, and DTX3 column by column with a
-constant column as its value and each other column packed.
+column by column with each column packed, DTX3 column by column with a
+constant column as its value and each other column packed, and DTX4 as
+DTX3 with each live column packed by MAAT.
 
-The four are for two things. DTX0 and DTX1 are for reading and writing
+The five are for two things. DTX0 and DTX1 are for reading and writing
 plainly: the bytes are the rows, so a reader finds a value by arithmetic
 and reads it, and a writer puts a row down as it is. Row by row a whole
 row is one run of bytes; column by column a column's values lie together,
@@ -76,6 +77,12 @@ packs one. A live column's **slot** is its rank among the live columns, and
 the rings are at one stride by slot rather than by column, so a reader
 reads the **column map** to find a column: a live column's slot, or the
 mark of a constant one (requirements.md, R8).
+
+DTX4 is DTX3 with every live column packed by **MAAT** in place of ST4.
+MAAT's tokens are whole bytes, so a refill reads a few instructions a
+token, and a payload may set a **cap** on the tokens a refill of `P` rows
+reads, which keeps the cost of a refill close to its mean (requirements.md,
+R9).
 
 ---
 
