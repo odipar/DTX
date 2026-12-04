@@ -1,10 +1,10 @@
 decoder	ring	bytes
-bytelz	32	228
-bytelz	64	228
-bytelz	128	228
-bytelz	256	228
-bytelz	512	228
-bytelz	1024	228
+maat	32	228
+maat	64	228
+maat	128	228
+maat	256	228
+maat	512	228
+maat	1024	228
 minyfill	32	190
 minyfill	64	190
 minyfill	128	190

@@ -12,8 +12,8 @@ of this repository, and every row is read through DTX_advance and compared
 with the table. An advance is counted whole, and the cycles of it inside
 the carried decoder apart, by the addresses of its instructions.
 
-The byte-coded LZ of research/bytelz.py, by the decoder of research/bytelz.S
-alone: a call a refill, the state in the registers a reader would load. And
+MAAT, of research/maat.py, by the decoder of research/MAAT.S alone: a
+call a refill, the state in the registers a reader would load. And
 MinYMiser's tokens by the decoder of research/minyfill.S, the same way: one
 stream a column and one column a call.
 
@@ -38,7 +38,8 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "68k", "test", "emu"))
 
 import test_dtx as dtx                                      # noqa: E402
-from unicorn import Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN    # noqa: E402
+from unicorn import (                                       # noqa: E402
+    Uc, UC_ARCH_M68K, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MODE_BIG_ENDIAN)
 from unicorn.m68k_const import (                            # noqa: E402
     UC_CPU_M68K_M68000, UC_M68K_REG_A0, UC_M68K_REG_A1, UC_M68K_REG_A2,
     UC_M68K_REG_A4, UC_M68K_REG_A5, UC_M68K_REG_A7, UC_M68K_REG_D0,
@@ -109,6 +110,14 @@ class Bare:
             self.mu.mem_map(at, size)
         self.mu.mem_write(CODE, code)
         self.meter = Meter(self)
+        # A 68000 faults on a word or a long at an odd address and Unicorn
+        # reads it, so every access is watched here, as 68k/test/emu does.
+        self.odd = []
+        self.mu.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, self._aligned)
+
+    def _aligned(self, mu, access, address, size, value, data):
+        if size > 1 and address & 1:
+            self.odd.append((address, size))
 
     def call(self, at):
         """One call of the code at `at`, and its cycles."""
@@ -119,27 +128,32 @@ class Bare:
         before = self.meter.cycles
         mu.emu_start(CODE + at, DONE, count=1_000_000)
         self.meter._settle(None)
+        assert not self.odd, "a word or a long at an odd address: %s" \
+            % self.odd[:4]
         return self.meter.cycles - before
 
 
 # --------------------------------------------------------------------------
-# research/bytelz.S
+# research/MAAT.S
 
 class Refill:
     """A decoder that a call refills a ring with, built for one ring: the
     source `name`.S of this directory, its ring in the symbol `prefix`_RING
     and its entry at `prefix`_resume."""
 
-    def __init__(self, name, prefix, ring):
-        code, at = assemble("%s_RING equ %d\n\tinclude \"%s.S\"\n"
-                            % (prefix, ring, name), [HERE])
+    def __init__(self, name, prefix, ring, unit=1):
+        code, at = assemble("%s_RING equ %d\n%s_UNIT equ %d\n"
+                            "\tinclude \"%s.S\"\n"
+                            % (prefix, ring, prefix, unit, name), [HERE])
         self.ring = ring
+        self.unit = unit
         self.bytes = len(code)
         self.resume = at[prefix + "_resume"]
         self.machine = Bare(code)
 
     def column(self, stream, size, period):
-        """The column in `stream` and the cycles of each refill."""
+        """The `size` bytes of the column in `stream`, `period` units a
+        refill, and the cycles of each refill."""
         mu = self.machine.mu
         assert len(stream) < 0x40000
         mu.mem_write(STREAM, stream)
@@ -154,21 +168,22 @@ class Refill:
         cycles = []
         write = RING
         while len(out) < size:
-            budget = min(period, size - len(out))
+            budget = min(period, (size - len(out)) // self.unit)
             mu.reg_write(UC_M68K_REG_D3, budget)
             cycles.append(self.machine.call(self.resume))
-            assert mu.reg_read(UC_M68K_REG_A1) == write + budget
-            out += mu.mem_read(write, budget)
-            write += budget
+            wrote = budget * self.unit
+            assert mu.reg_read(UC_M68K_REG_A1) == write + wrote
+            out += mu.mem_read(write, wrote)
+            write += wrote
             if write == RING + self.ring:
                 write = RING
                 mu.reg_write(UC_M68K_REG_A1, write)
         return bytes(out), cycles
 
 
-def ByteLz(ring):
-    """The decoder of research/bytelz.S."""
-    return Refill("bytelz", "BLZ", ring)
+def Maat(ring, unit=1):
+    """The decoder of research/MAAT.S, built for one ring and one unit."""
+    return Refill("maat", "MAAT", ring, unit)
 
 
 def MinyFill(ring):
@@ -180,15 +195,36 @@ def MinyFill(ring):
 # --------------------------------------------------------------------------
 # ST4 in the DTX3 reader.
 
+# 68k/test/emu maps 64 KB for an image and puts the state block, the stack
+# and the return address behind them. A table of longs at a ring of 32
+# bytes packages to more, so this rig moves the three up and maps the rest
+# of the image itself.
+ROOM = 0x200000
+dtx.STATE = dtx.IMAGE + ROOM
+dtx.STACK = dtx.STATE + 0x10000
+dtx.DONE = dtx.STACK + 0x10000
+
+
+def machine(image, state):
+    """The machine of 68k/test/emu with `image` in it."""
+    assert len(image) <= ROOM, "an image of %d bytes" % len(image)
+    made = dtx.Machine(image[:0x10000], state)
+    if len(image) > 0x10000:
+        made.mu.mem_map(dtx.IMAGE + 0x10000, ROOM - 0x10000)
+        made.mu.mem_write(dtx.IMAGE + 0x10000, image[0x10000:])
+    return made
+
+
 def table_text(columns, rows=None):
-    """The text of a table of one byte a value: a row a line."""
+    """The text of a table: a row a line, a value a column."""
     rows = len(columns[0]) if rows is None else rows
     return "\n".join(",".join(str(column[r]) for column in columns)
                      for r in range(rows)) + "\n"
 
 
-def st4(columns, ring, copies=False, rows=None):
-    """The DTX3 file of a table and what reading every row of it costs.
+def st4(columns, ring, copies=False, rows=None, width=1):
+    """The DTX3 file of a table and what reading every row of it costs. A
+    value is `width` bytes, and ST4 packs at a unit of `width`.
 
     Returns the sizes of the file, of the packaged image and of the state
     block, the period, the live columns, the bytes of ST4_resume without
@@ -197,8 +233,8 @@ def st4(columns, ring, copies=False, rows=None):
     """
     rows = len(columns[0]) if rows is None else rows
     began = time.time()
-    blob = dtx.write_table(table_text(columns, rows), 3, 1, None, 1, ring,
-                           copies)
+    blob = dtx.write_table(table_text(columns, rows), 3, width, None, width,
+                           ring, copies)
     seconds = time.time() - began
     image, at = dtx.package(blob)
     header_at = struct.unpack(">I", image[24:28])[0]
@@ -207,21 +243,22 @@ def st4(columns, ring, copies=False, rows=None):
     stride = struct.unpack(">I", fmt[24:28])[0]
     period = struct.unpack(">H", fmt[14:16])[0]
     live = struct.unpack(">H", image[header_at + 20:header_at + 22])[0]
-    machine = dtx.Machine(image, state)
-    meter = Meter(machine, dtx.IMAGE + at["ST4_resume"] - 4,
+    reader = machine(image, state)
+    meter = Meter(reader, dtx.IMAGE + at["ST4_resume"] - 4,
                   dtx.IMAGE + at["_columns"])
-    machine.call("init", a1=dtx.IMAGE + header_at)
+    reader.call("init", a0=dtx.STATE, a1=dtx.IMAGE + header_at)
     meter._settle(None)
     read = dtx.caller(image, header_at, stride)
     whole, inside = [], []
     for r in range(rows):
         before, within = meter.cycles, meter.inside
-        got = machine.call("advance")
+        got = reader.call("advance", a0=dtx.STATE)
         meter._settle(None)
         whole.append(meter.cycles - before)
         inside.append(meter.inside - within)
-        want = bytes(column[r] for column in columns)
-        assert read(machine, got["a1"]) == want, "row %d of the table" % r
+        want = b"".join(column[r].to_bytes(width, "big")
+                        for column in columns)
+        assert read(reader, got["a1"]) == want, "row %d of the table" % r
     return {"file": len(blob), "image": len(image), "state": state,
             "period": period, "live": live, "advance": whole,
             "decoder": inside, "seconds": seconds,
@@ -310,7 +347,7 @@ def spread(cycles):
 
 
 if __name__ == "__main__":
-    import bytelz
+    import maat
     import miny
     import ym
     dtx.cycle_tables()
@@ -323,17 +360,17 @@ if __name__ == "__main__":
         print("ST4 at %4d: file %d, advance %s, decoder %s" % (
             ring, got["file"], "%.0f %d %d %d" % spread(got["advance"]),
             "%.0f %d %d %d" % spread(refills)))
-        decoder = ByteLz(ring)
+        decoder = Maat(ring)
         cycles, size = [], 0
         for column in live:
-            stream, _ = bytelz.pack(column,
-                                    bytelz.tables(column, {ring})[ring],
+            stream, _ = maat.pack(column,
+                                    maat.tables(column, {ring})[ring],
                                     ring, cap=3)
-            back, each = decoder.column(stream, len(column), bytelz.PERIOD)
+            back, each = decoder.column(stream, len(column), maat.PERIOD)
             assert back == bytes(column), "the 68000 read another column"
             cycles += each
             size += len(stream)
-        print("byte LZ at %4d: streams %d, code %d, refill %s" % (
+        print("MAAT at %4d: streams %d, code %d, refill %s" % (
             ring, size, decoder.bytes, "%.0f %d %d %d" % spread(cycles)))
     clone = os.environ.get("MINYMISER")
     if clone:

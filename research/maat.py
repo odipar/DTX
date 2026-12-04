@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""A byte-coded LZ for one column of a register table, read through a ring.
+"""MAAT: an LZ of whole-byte tokens for one column of a register table, read
+through a ring.
 
-The candidate this bench measures against ST4. A column packs to one stream
+The coding this bench measures against ST4. A column packs to one stream
 of tokens, each a whole number of bytes, and a decoder refills a ring from
 it a period at a time, as a DTX reader's turn does (doc/abi.md 4).
+
+At a unit of 1 a column is bytes:
 
     0nnnnnnn b        a match of n bytes, n from 1 to 127, at offset 256 - b
                       of the ring, b from 1 to 255
@@ -19,6 +22,17 @@ it a period at a time, as a DTX reader's turn does (doc/abi.md 4).
                       decoded as tokens, and the stream goes on behind this
                       token
 
+At a unit of 2 or 4 a column is words or longs, a count is in units and
+every token is an even number of bytes, so a 68000 moves every literal
+from an even address:
+
+    0nnnnnnn b        a match of n units at offset 256 - b units
+    0nnnnnnn 0 hh ll  as above: the offset is in bytes, and a copy is of n
+                      units
+    10000000 n ...    n literal units, 1 to 255, which follow
+    00000000 hh ll m  as above
+                      a repeat is the match at an offset of one unit
+
 A copy and a call reach beyond the ring. A copy reads bytes of the stream
 that were literals, which ST4 does from its literal stream (ST4, SPEC.md
 4.4). A call replays tokens and not output. A replayed token is decoded
@@ -33,7 +47,7 @@ with one byte of lookahead, and it writes copies and calls. `greedy` is
 `cap` tokens begin in the span of one refill, so a refill decodes at most
 `cap` tokens and one segment of a token begun before it.
 
-    python3 research/bytelz.py DUMP...     packs each dump, reads it back
+    python3 research/maat.py DUMP...     packs each dump, reads it back
 """
 
 import sys
@@ -41,26 +55,39 @@ import sys
 SHORT = 255     # the longest offset one byte encodes
 MATCH = 127     # the longest match of one token
 RUN = 64        # the longest literal run and the longest repeat of one token
+WIDE_RUN = 255  # the longest literal run at a unit of 2 or 4
 SPAN = 255      # the most packed bytes one call replays
 REACH = 32767   # how far before a call its span begins, at most
 PERIOD = 16     # the rows of one refill, where a caller does not set it
 
 
+def run_most(unit):
+    """The longest literal run of one token, in units."""
+    return RUN if unit == 1 else WIDE_RUN
+
+
+def head(unit):
+    """The bytes of a literal run before its literals."""
+    return 1 if unit == 1 else 2
+
+
 # --------------------------------------------------------------------------
 # What the ring reaches from every position of a column.
 
-def tables(column, rings):
-    """For each ring of `rings`: per position, the run at offset 1, the
-    longest match at an offset of one byte and that offset, and the longest
-    match at an offset up to the ring and that offset."""
+def tables(column, rings, unit=1):
+    """For each ring of `rings`, in bytes: per unit of the column, the run
+    at an offset of one unit, the longest match at an offset one byte
+    encodes and that offset, and the longest match at an offset up to the
+    ring and that offset. Lengths and offsets are in units."""
     import numpy as np
-    data = np.frombuffer(bytes(column), dtype=np.uint8)
+    data = np.frombuffer(bytes(column),
+                         dtype={1: np.uint8, 2: ">u2", 4: ">u4"}[unit])
     size = len(data)
     best = np.zeros(size, np.int32)
     where = np.zeros(size, np.int32)
     run1 = np.zeros(size, np.int32)
     kept = {}
-    for back in range(1, max(rings) + 1):
+    for back in range(1, max(rings) // unit + 1):
         if back < size:
             span = size - back
             same = data[back:] == data[:-back]
@@ -72,12 +99,12 @@ def tables(column, rings):
             longer = run > best[back:]
             best[back:][longer] = run[longer]
             where[back:][longer] = back
-        if back == SHORT or back in rings:
+        if back == SHORT or back * unit in rings:
             kept[back] = (best.tolist(), where.tolist())
     out = {}
     for ring in rings:
-        short = kept[min(ring, SHORT)]
-        far = kept[ring] if ring > SHORT + 1 else short
+        short = kept[min(ring // unit, SHORT)]
+        far = kept[ring // unit] if ring // unit > SHORT + 1 else short
         out[ring] = (run1.tolist(), short[0], short[1], far[0], far[1])
     return out
 
@@ -89,59 +116,66 @@ def tables(column, rings):
 # ("F", length, source) or ("C", length, span, bytes): literals from `start`
 # of the column, a repeat, a match, a copy of the stream's bytes from
 # `source` on, and a call of `bytes` packed bytes at `span` of the stream
-# that writes `length` bytes.
+# that writes `length` units. A length, a start and a match's offset are in
+# units; a place in the stream is in bytes.
 
-def encode_one(out, column, token, ring):
+def encode_one(out, column, token, ring, unit=1):
     """One token more on the stream `out`."""
     kind, length = token[0], token[1]
     if kind == "L":
-        assert 1 <= length <= RUN
-        out.append(0x80 | (length - 1))
-        out += column[token[2]:token[2] + length]
+        assert 1 <= length <= run_most(unit)
+        if unit == 1:
+            out.append(0x80 | (length - 1))
+        else:
+            out += bytes((0x80, length))
+        out += column[token[2] * unit:(token[2] + length) * unit]
     elif kind == "R":
-        assert 1 <= length <= RUN
+        assert unit == 1 and 1 <= length <= RUN
         out.append(0xC0 | (length - 1))
     elif kind == "M" or kind == "F":
         assert 1 <= length <= MATCH
-        offset = token[2] if kind == "M" \
+        offset = token[2] * unit if kind == "M" \
             else ring + len(out) + 4 - token[2]
         assert (offset <= ring) == (kind == "M") and offset <= REACH
+        assert offset % min(unit, 2) == 0, "a source at an odd byte"
         out.append(length)
-        if offset <= SHORT and kind == "M":
-            out.append(256 - offset)
+        if kind == "M" and token[2] <= SHORT:
+            out.append(256 - token[2])
         else:
             out += bytes((0, (65536 - offset) >> 8, (65536 - offset) & 255))
     else:
         back = len(out) + 4 - token[2]
         assert 1 <= back <= REACH and 1 <= token[3] <= SPAN
         out += bytes((0, back >> 8, back & 255, token[3]))
+    assert unit == 1 or len(out) % 2 == 0
 
 
-def encode(column, tokens, ring):
+def encode(column, tokens, ring, unit=1):
     """The packed stream of `tokens`."""
     out = bytearray()
     for token in tokens:
-        encode_one(out, column, token, ring)
+        encode_one(out, column, token, ring, unit)
     return bytes(out)
 
 
 class Decoder:
     """The decoder of the format above, a refill at a time, in the steps the
-    68000 decoder of research/bytelz.S makes: the ring is `ring` bytes, a
+    68000 decoder of research/MAAT.S makes: the ring is `ring` bytes, a
     match reads it at its offset and wraps at its end.
 
     `reads` counts the tokens every refill decoded, `segments` the runs of
-    bytes it copied, and `splits` the matches whose source crossed the end
+    units it copied, and `splits` the matches whose source crossed the end
     of the ring.
     """
 
-    def __init__(self, stream, ring):
+    def __init__(self, stream, ring, unit=1):
         self.stream = stream
         self.size = ring
+        self.unit = unit
         self.ring = bytearray(ring)
         self.at = 0             # the next byte of the stream
         self.write = 0          # the next byte of the ring
-        self.left = 0           # bytes of the token in hand
+        self.left = 0           # units of the token in hand
         self.source = 0         # where they come from
         self.match = False      # from the ring, and not from the stream
         self.back = 0           # where the stream goes on behind a call
@@ -154,6 +188,7 @@ class Decoder:
         stream = self.stream
         if self.at == self.end:
             self.at, self.end = self.back, -1
+        assert self.unit == 1 or self.at % 2 == 0, "a token at an odd byte"
         control = stream[self.at]
         self.at += 1
         if control == 0:
@@ -173,13 +208,25 @@ class Decoder:
             if far:
                 offset = 65536 - (stream[self.at] << 8 | stream[self.at + 1])
                 self.at += 2
+            else:
+                offset *= self.unit
             assert far or offset <= self.size, "an offset beyond the ring"
             if offset > self.size:
                 self.match = False
                 self.source = self.at - (offset - self.size)
+                assert self.unit == 1 or self.source % 2 == 0, \
+                    "a copy from an odd byte"
             else:
+                assert offset % self.unit == 0, "an offset of part of a unit"
                 self.match = True
                 self.source = (self.write - offset) % self.size
+        elif self.unit > 1:
+            assert control == 0x80, "a control byte the unit does not have"
+            self.left = stream[self.at]
+            assert self.left >= 1, "a literal run of no units"
+            self.match = False
+            self.source = self.at + 1
+            self.at = self.source + self.left * self.unit
         elif control < 0xC0:
             self.left = control - 0x7F
             self.match = False
@@ -192,7 +239,7 @@ class Decoder:
         return False
 
     def refill(self, budget):
-        """`budget` bytes more of the column."""
+        """`budget` units more of the column."""
         out = bytearray()
         reads = segments = splits = 0
         while budget:
@@ -202,9 +249,9 @@ class Decoder:
                     reads += 1
             count = min(self.left, budget)
             segments += 1
-            if self.match and self.source + count > self.size:
+            if self.match and self.source + count * self.unit > self.size:
                 splits += 1
-            for _ in range(count):
+            for _ in range(count * self.unit):
                 if self.match:
                     byte = self.ring[self.source]
                     self.source = (self.source + 1) % self.size
@@ -222,13 +269,13 @@ class Decoder:
         return out
 
 
-def decode(stream, size, ring, period=PERIOD):
-    """The `size` bytes of the column in `stream`, and the decoder that
-    read them, for its counts."""
-    decoder = Decoder(stream, ring)
+def decode(stream, size, ring, period=PERIOD, unit=1):
+    """The `size` bytes of the column in `stream`, a refill of `period`
+    units at a time, and the decoder that read them, for its counts."""
+    decoder = Decoder(stream, ring, unit)
     out = bytearray()
     while len(out) < size:
-        out += decoder.refill(min(period, size - len(out)))
+        out += decoder.refill(min(period, (size - len(out)) // unit))
     return bytes(out), decoder
 
 
@@ -239,7 +286,8 @@ def decode(stream, size, ring, period=PERIOD):
 INF = 1 << 40
 
 
-def optimal(column, table, ring, cap=None, period=PERIOD, repeat=True):
+def optimal(column, table, ring, cap=None, period=PERIOD, repeat=True,
+            unit=1):
     """The tokens of the smallest stream of `column` without a copy or a
     call, under two simplifications of the count.
 
@@ -249,9 +297,11 @@ def optimal(column, table, ring, cap=None, period=PERIOD, repeat=True):
     the first token of that refill. And it writes a match at an offset of a
     word from five bytes on, where one of four bytes is a byte under a new
     literal run. A review measured the two at 2 bytes in 15,658 on five
-    dumps and at none on a sixth.
+    dumps and at none on a sixth, at a unit of 1.
     """
-    size = len(column)
+    size = len(column) // unit
+    first, far_from = head(unit), 4 // unit + 1
+    near_from = 2 if unit == 1 else 1
     run1, short, short_at, far, far_at = table
     levels = 1 if cap is None else cap + 1
     # after[t][i] is the cost of the column from i on, where t tokens have
@@ -264,20 +314,21 @@ def optimal(column, table, ring, cap=None, period=PERIOD, repeat=True):
     for i in range(size - 1, -1, -1):
         edge = size + 1 if cap is None else (i // period + 1) * period
         choices = []
-        if repeat and run1[i] >= 1:
+        if repeat and unit == 1 and run1[i] >= 1:
             choices.append((1, 1, min(run1[i], RUN), -1))
-        if short[i] >= 2:
-            choices.append((2, 2, min(short[i], MATCH), short_at[i]))
-        if far[i] > short[i] and far[i] >= 5:
-            choices.append((4, 5, min(far[i], MATCH), far_at[i]))
+        if short[i] >= near_from:
+            choices.append((2, near_from, min(short[i], MATCH), short_at[i]))
+        if far[i] > short[i] and far[i] >= far_from:
+            choices.append((4, far_from, min(far[i], MATCH), far_at[i]))
         for t in range(levels):
             last = cap is not None and t == cap
             stay = t if i + 1 < edge else 0
-            more = inside[stay][i + 1] + 1
+            more = inside[stay][i + 1] + unit
             best, pick = INF, 0
             if not last:
                 begun = 0 if cap is None else t + 1
-                best = inside[begun if i + 1 < edge else 0][i + 1] + 2
+                best = inside[begun if i + 1 < edge else 0][i + 1] \
+                    + first + unit
                 for cost, low, high, offset in choices:
                     top = i + high
                     cut = min(top, edge - 1)
@@ -317,7 +368,7 @@ def optimal(column, table, ring, cap=None, period=PERIOD, repeat=True):
             i += 1
         else:
             if run:
-                tokens += literals(i - run, run, cap, period)
+                tokens += literals(i - run, run, cap, period, unit)
                 run = 0
             length, offset = pick
             tokens.append(("R", length) if offset < 0
@@ -328,20 +379,22 @@ def optimal(column, table, ring, cap=None, period=PERIOD, repeat=True):
         if cap is not None and i >= edge:
             t = 0
     if run:
-        tokens += literals(size - run, run, cap, period)
+        tokens += literals(size - run, run, cap, period, unit)
     return tokens
 
 
-def literals(start, length, cap, period):
-    """A literal run as tokens of RUN bytes at most. Under a cap a split is
-    at the first byte of a refill, and not in the refill the run ends in."""
+def literals(start, length, cap, period, unit=1):
+    """A literal run as tokens of the longest run at most. Under a cap a
+    split is at the first unit of a refill, and not in the refill the run
+    ends in."""
     out = []
     end = start + length
-    while end - start > RUN:
+    most = run_most(unit)
+    while end - start > most:
         if cap is None:
-            cut = start + RUN
+            cut = start + most
         else:
-            cut = (start + RUN) // period * period
+            cut = (start + most) // period * period
             if end - cut < period and cut - period > start:
                 cut -= period
         out.append(("L", cut - start, start))
@@ -364,8 +417,13 @@ class Lazy:
     """
 
     def __init__(self, column, table, ring, cap=None, period=PERIOD,
-                 calls=True, repeat=True, lookahead=True, copies=False):
+                 calls=True, repeat=True, lookahead=True, copies=False,
+                 unit=1):
         self.column = bytes(column)
+        self.unit = unit
+        self.size = len(self.column) // unit
+        self.head = head(unit)
+        self.most = run_most(unit)
         self.table = table
         self.ring = ring
         self.cap = cap
@@ -375,7 +433,7 @@ class Lazy:
         self.stream = bytearray()
         self.grams = {}         # four literal bytes to where the stream has them
         self.ends = {}          # and where the literal run of each ends
-        self.repeat = repeat
+        self.repeat = repeat and unit == 1
         self.lookahead = lookahead
         self.tokens = []
         self.placed = []        # where each token is in the stream
@@ -385,8 +443,12 @@ class Lazy:
         self.begun = 0          # tokens begun in the refill in hand
         self.run = 0            # literals not yet a token
 
+    def _units(self, at, length):
+        """The bytes of `length` units of the column from unit `at` on."""
+        return self.column[at * self.unit:(at + length) * self.unit]
+
     def _room(self, at, begun, length):
-        """Whether a token of `length` bytes may begin at `at`, where
+        """Whether a token of `length` units may begin at `at`, where
         `begun` tokens have begun in that refill: the last token a refill
         allows ends at the end of the refill or beyond it."""
         if self.cap is None:
@@ -398,8 +460,8 @@ class Lazy:
 
     def _replay(self, at, first, begun):
         """How far a call at `at` to the tokens from `first` on reaches:
-        the bytes it writes and the packed bytes of its span."""
-        column, size = self.column, len(self.column)
+        the units it writes and the packed bytes of its span."""
+        size, units, unit = self.size, self._units, self.unit
         tokens, sizes = self.tokens, self.sizes
         here, span = at, 0
         begun += 1                              # the call
@@ -410,17 +472,16 @@ class Lazy:
                     or span + sizes[which] > SPAN:
                 break
             if kind == "L":
-                start = token[2]
-                if column[here:here + length] != column[start:start + length]:
+                if units(here, length) != units(token[2], length):
                     break
             elif kind == "F":
-                if column[here:here + length] != \
-                        self.stream[token[2]:token[2] + length]:
+                if units(here, length) != \
+                        self.stream[token[2]:token[2] + length * unit]:
                     break
             else:
                 offset = 1 if kind == "R" else token[2]
-                if here < offset or column[here:here + length] != \
-                        column[here - offset:here - offset + length]:
+                if here < offset or units(here, length) != \
+                        units(here - offset, length):
                     break
             if not self._room(here, begun, length):
                 break
@@ -434,63 +495,71 @@ class Lazy:
         """The token that saves the most bytes at `at`, as (bytes saved,
         token), or None where a literal is as small."""
         run1, short, short_at, far, far_at = self.table
-        size = len(self.column)
+        size, unit = self.size, self.unit
         best = None
-        floor = 1 if in_run else 0
+        # a token inside a literal run costs the run that follows a header
+        floor = self.head if in_run else 0
         found = []
         if self.repeat and run1[at] >= 1:
             found.append((min(run1[at], RUN), 1, ("R",)))
-        if short[at] >= 2:
+        if short[at] * unit >= 2:
             found.append((min(short[at], MATCH), 2, ("M", short_at[at])))
         if far[at] > short[at]:
             found.append((min(far[at], MATCH), 4, ("M", far_at[at])))
         for length, cost, rest in found:
-            if length - cost >= floor and self._room(at, begun, length) \
-                    and (best is None or length - cost > best[0]):
-                best = (length - cost, (rest[0], length) + rest[1:])
-        ahead = self.packed + (1 + self.run if self.run else 0) + 4
-        if self.copies and at + 4 <= size:
+            saved = length * unit - cost
+            if saved >= floor and self._room(at, begun, length) \
+                    and (best is None or saved > best[0]):
+                best = (saved, (rest[0], length) + rest[1:])
+        ahead = self.packed + 4 \
+            + (self.head + self.run * unit if self.run else 0)
+        key = self.column[at * unit:at * unit + 4]
+        if self.copies and len(key) == 4:
             stream = self.stream
             longest = source = 0
-            for start in reversed(self.grams.get(column_key(self.column, at),
-                                                 ())[-16:]):
+            for start in reversed(self.grams.get(key, ())[-16:]):
                 if self.ring + ahead - start > REACH:
                     break
-                most = min(self.ends[start] - start, size - at, MATCH)
-                length = 4
+                most = min((self.ends[start] - start) // unit, size - at,
+                           MATCH)
+                length = 4 // unit
                 while length < most and \
-                        stream[start + length] == self.column[at + length]:
+                        stream[start + length * unit:
+                               start + (length + 1) * unit] == \
+                        self._units(at + length, 1):
                     length += 1
                 if length > longest:
                     longest, source = length, start
-            if longest - 4 >= max(floor, 1) \
+            saved = longest * unit - 4
+            if saved >= max(floor, 1) \
                     and self._room(at, begun, longest) \
-                    and (best is None or longest - 4 > best[0]):
-                best = (longest - 4, ("F", longest, source))
-        if self.calls and at + 4 <= size and (
+                    and (best is None or saved > best[0]):
+                best = (saved, ("F", longest, source))
+        if self.calls and len(key) == 4 and (
                 self.cap is None or begun + 2 <= self.cap):
-            for first in reversed(self.index.get(self.column[at:at + 4],
-                                                 ())[-16:]):
+            for first in reversed(self.index.get(key, ())[-16:]):
                 if ahead - self.placed[first] > REACH:
                     break
                 length, span = self._replay(at, first, begun)
-                if length - 4 >= max(floor, 1) and (
-                        best is None or length - 4 > best[0]):
-                    best = (length - 4,
+                saved = length * unit - 4
+                if saved >= max(floor, 1) and (
+                        best is None or saved > best[0]):
+                    best = (saved,
                             ("C", length, self.placed[first], span, first))
         return best
 
     def _emit(self, token, at):
-        encode_one(self.stream, self.column, token, self.ring)
+        unit = self.unit
+        encode_one(self.stream, self.column, token, self.ring, unit)
         size = len(self.stream) - self.packed
         if token[0] == "L" and self.copies:
-            first = self.packed + 1
+            first = self.packed + self.head
             end = len(self.stream)
-            for start in range(first, end - 3):
+            for start in range(first, end - 3, unit):
                 self.grams.setdefault(bytes(self.stream[start:start + 4]),
                                       []).append(start)
                 self.ends[start] = end
-        key = self.column[at:at + 4]
+        key = self.column[at * unit:at * unit + 4]
         if len(key) == 4 and token[0] != "C":
             self.index.setdefault(key, []).append(len(self.tokens))
         self.tokens.append(token)
@@ -500,17 +569,17 @@ class Lazy:
 
     def parse(self):
         """The tokens of the column."""
-        column, size, period = self.column, len(self.column), self.period
+        size, period, most = self.size, self.period, self.most
         at = run = 0
         while at < size:
             if at % period == 0:
                 self.begun = 0
                 # a run that cannot reach the end of this refill in one
                 # token is cut here, as the first token of the refill
-                if run and run + period > RUN:
+                if run and run + period > most:
                     self._emit(("L", run, at - run), at - run)
                     run = 0
-            if run == RUN:
+            if run == most:
                 self._emit(("L", run, at - run), at - run)
                 run = 0
             # a literal here begins a run, and a run is a token
@@ -524,7 +593,8 @@ class Lazy:
                     and (at + 1) % period:
                 after = self._best(at + 1,
                                    self.begun + (1 if opens else 0), True)
-                if after and after[0] > best[0] + (1 if opens else 0):
+                if after and after[0] > best[0] + (self.head if opens
+                                                   else 0):
                     best = None
             if best is None:
                 if opens and self.cap is not None:
@@ -564,10 +634,6 @@ class Lazy:
         return begun
 
 
-def column_key(column, at):
-    return column[at:at + 4]
-
-
 def lazy(column, table, ring, **how):
     """The tokens of one pass over `column`, and their stream."""
     parser = Lazy(column, table, ring, **how)
@@ -575,17 +641,18 @@ def lazy(column, table, ring, **how):
 
 
 def pack(column, table, ring, parse="lazy", cap=None, period=PERIOD,
-         calls=True, repeat=True, copies=False):
-    """The packed stream of `column` at `ring`, read back and compared."""
+         calls=True, repeat=True, copies=False, unit=1):
+    """The packed stream of `column` at `ring`, read back and compared.
+    `period` is in units, and `table` is of the same unit."""
     if parse == "optimal":
-        tokens = optimal(column, table, ring, cap, period, repeat)
-        stream = encode(column, tokens, ring)
+        tokens = optimal(column, table, ring, cap, period, repeat, unit)
+        stream = encode(column, tokens, ring, unit)
     else:
         tokens, stream = lazy(column, table, ring, cap=cap, period=period,
                               calls=calls, repeat=repeat, copies=copies,
-                              lookahead=parse == "lazy")
-        assert stream == encode(column, tokens, ring)
-    back, decoder = decode(stream, len(column), ring, period)
+                              lookahead=parse == "lazy", unit=unit)
+        assert stream == encode(column, tokens, ring, unit)
+    back, decoder = decode(stream, len(column), ring, period, unit)
     assert back == bytes(column), "the stream does not read back"
     if cap is not None:
         assert max(decoder.reads) <= cap, \

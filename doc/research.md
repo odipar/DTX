@@ -1,8 +1,8 @@
 # research
 
 A second coding for DTX4, beside ST4: what was asked, what other packers
-of sound chip registers do, what a candidate measures on twelve tunes, and
-what is proposed. The bench is [research/](../research), and
+of sound chip registers do, what a candidate, MAAT, measures on twelve
+tunes, and what is proposed. The bench is [research/](../research), and
 `python3 research/bench.py check` fails where a table of this document, or
 a sentence with a figure of the results, is not the one the bench prints.
 `ResearchTest` runs it.
@@ -57,6 +57,10 @@ Three parts make it, and each is measured apart below.
   penalty (`st4 -p`), which lowers the mean and leaves the costliest refill
   to the data; a cap is a bound the packer keeps on every refill.
 
+On the same frames as columns of words, at a unit of 2, MAAT under a cap of
+3 is 17 per cent smaller than ST4 with copies at a ring of 256 and 22 per
+cent at 32, and its costliest refill at 256 is 922 cycles against 1,846.
+
 MinYMiser's cycles are in the order of its player's work and not in its
 tokens: its player decodes a byte in 215 cycles, and ST4_wrap's method
 decodes the same tokens in 23.
@@ -84,11 +88,19 @@ dump adds for a timer effect. A table does not repeat.
 | Union Demo - Thundercats | YM5! | 14,400 | 11 |
 | all twelve |  | 135,970 |  |
 
+For a unit of 2 and of 4 the same frames are read again, as eight columns
+of words and as four of longs. A tone period and the envelope period are
+the words they are on the chip, and the other registers are paired in
+their order: R6 and R7, R8 and R9, R10 and R13, and the two bytes of the
+timer effect. The longs are those words two by two.
+
 **The reader.** Every coding is decoded as the DTX3 reader of this
 repository decodes: a refill writes a period of 16 rows of one live column
 into that column's ring, and an advance runs one refill. At a width of 1
 and sixteen columns the packager's period is 16 at every ring here, so a
-ring of 32 bytes is two periods, the least the reader allows.
+ring of 32 bytes is two periods, the least the reader allows. A table of
+words has a period of 8 and a table of longs of 4, so a refill is sixteen
+bytes of a column at every width.
 
 **The bytes.** A file: the header and the first eight bytes of a DTX3
 payload, the column map, the constant columns' values, a record a live
@@ -206,10 +218,10 @@ and the costliest refill is 1,658. The streams are 112,324 bytes at that
 ring, 4.1 per cent over ST4 without copies and 19.3 per cent over ST4 with
 them.
 
-Three more of ST4's are in the format, so the candidate has them and
-`minyfill.S` does not:
+Three more of ST4's are in the format, so MAAT has them and `minyfill.S`
+does not:
 
-| from ST4 | in the candidate |
+| from ST4 | in MAAT |
 |---|---|
 | an offset is stored in the form the decoder adds | an offset byte is 256 less the offset, read behind `moveq #-1` |
 | an offset above the ring is a copy from the bytes that were literals (ST4, SPEC.md 4.4) | the same rule, with the one stream as the source |
@@ -295,7 +307,7 @@ survey's sums of that table the PSG logs are 2,283,037 bytes, TBK 686,942
 records with references into the packed stream, and psg_compressor is the
 smaller of the two on 4 of the 26 tunes.
 
-The candidate uses both forms: its copy is the VGMComp2 reference, bytes of
+MAAT uses both forms: its copy is the VGMComp2 reference, bytes of
 the packed stream read as data, and its call is the PSGlib reference, a span
 of earlier tokens parsed again, one level deep.
 
@@ -325,7 +337,7 @@ overlap its output, the ring form of a run. MYM codes a row equal to the row
 before in one bit, FYM packs a pattern with the repeat of PackBits, and
 VGMComp2 has a run token of 3 to 34 bytes.
 
-The candidate keeps the FAP shape, a token of whole bytes with a one-byte
+MAAT keeps the FAP shape, a token of whole bytes with a one-byte
 offset into the ring, and adds a two-byte offset for a ring above 256 bytes.
 An offset above the ring is a copy, and a run is a separate token: the
 repeat of the last byte.
@@ -354,7 +366,7 @@ whole block a call. The KRW author tried to spread the decode of an LZ4
 chunk over the frames, reports LZ4 as too irregular for it, and decodes a
 chunk whole in about 700,000 cycles.
 
-The candidate keeps the DTX refill, 16 bytes of one column, and resumes in
+MAAT keeps the DTX refill, 16 bytes of one column, and resumes in
 the next refill a token that the end of a refill cuts, as FAP does.
 
 ### A cycle bound in the parse
@@ -373,7 +385,7 @@ cap. The [LZSA1][lzsa] parse has an option that adds 3 bits to the cost of
 each switch between literals and matches, a tie break on fewer tokens, and a
 pass that lowers the count of tokens at equal size.
 
-The candidate's cap on the tokens that begin in one refill is FAP's count of
+MAAT's cap on the tokens that begin in one refill is FAP's count of
 tokens a call, and its packer applies the cap in the parse, as
 psg_compressor applies its model.
 
@@ -400,7 +412,7 @@ ahead into 14 bytes and write it at a constant cost, 569 T and 562 cycles.
 The stabilized Z80 player of AKY pads each kind of line to 182 cycles, and
 its header declares it slower than the plain player.
 
-The candidate leaves the pattern table out: a call begins at any token and
+MAAT leaves the pattern table out: a call begins at any token and
 replays 1 to 255 packed bytes, where a pattern pointer reaches a repeat of
 one length at a pattern boundary. The experiments below pack the twelve
 tunes as a table of patterns beside it. It also leaves the padding out and
@@ -431,7 +443,7 @@ optimal where every phrase has one cost and the dictionary is suffix-closed,
 as the dictionary of an LZ77 ring is. By [Bloom][bloom], an exact parse of a
 format with state needs a table of one entry a pair of position and state.
 
-The candidate parses greedily in one pass. Its tokens differ in cost, so the
+MAAT parses greedily in one pass. Its tokens differ in cost, so the
 proof does not cover it, and the size a dynamic program would save on DTX
 tables is left to the experiments.
 
@@ -472,11 +484,16 @@ tables is left to the experiments.
 [greedy]: <https://arxiv.org/pdf/1211.5350>
 [bloom]: <https://cbloomrants.blogspot.com/2015/01/01-23-15-lza-new-optimal-parse.html>
 
-## The candidate
+## MAAT
+
+The candidate. Its name is the Dutch *maat*: a bar of music, a size and a
+mate, for a refill of bounded time, a smaller column and a coding beside
+ST4.
 
 One stream a live column, of tokens that are each a whole number of bytes.
 A decoder writes the column into a ring of `N` bytes and reads matches out
-of it, as an ST4 decoder does. `p` is the write position.
+of it, as an ST4 decoder does. `p` is the write position. The tokens at a
+unit of 1, where a column is bytes:
 
 | token | bytes | what a decoder does |
 |---|---|---|
@@ -589,7 +606,7 @@ those are the smaller file.
 
 ### The decoder
 
-`research/bytelz.S`. Its state is eight registers, the eight the DTX3
+`research/MAAT.S`. Its state is eight registers, the eight the DTX3
 reader loads and stores around ST4_wrap, and it is called as ST4_wrap is:
 the budget in `d3`, the write pointer reset by the caller at the ring's
 end. What a refill costs by what it decodes, measured on a column built
@@ -622,14 +639,74 @@ The decoders' bytes, each without an init routine:
 | ST4_wrap, the routine a refill calls | 286 |
 | ST4_wrap with the copy code | 302 |
 | `minyfill.S` | 190 |
-| `bytelz.S` | 228 |
+| `MAAT.S` | 228 |
 | MinYMiser's player, to where it addresses the chip | 318 |
 
-`bytelz.S` and `minyfill.S` are assembled for one ring, with the ring in
+`MAAT.S` and `minyfill.S` are assembled for one ring, with the ring in
 five instructions of the first and three of the second, where ST4_wrap
 reads the ring at run time.
 
+### A unit of a word or a long
+
+A column of a table two or four bytes wide is words or longs, and ST4
+packs it at a unit of that size: a count is in units and a decoder moves a
+unit an instruction. MAAT has the same units. At a unit of 2 or 4:
+
+| token | bytes | what a decoder does |
+|---|---|---|
+| `0nnnnnnn b`, `b` from 1 to 255 | 2 | a match: writes `n` units, read from 256 less `b` units before `p` |
+| `0nnnnnnn 00 hh ll` | 4 | a match or a copy of `n` units, the offset in bytes as at a unit of 1 |
+| `10000000 n` and `n` units | 2 and the units | a literal run of `n` units, 1 to 255 |
+| `00 hh ll m` | 4 | a call, as at a unit of 1 |
+
+Every token is an even number of bytes and a stream begins at an even
+address, so a literal run and a copy read their units at even addresses: a
+68000 faults on a word or a long at an odd one. The second byte of a
+literal run is there for that, and it is the count. The repeat token is
+left out: at an even size it is two bytes, the bytes of a match at an
+offset of one unit.
+
+`MAAT.S` is assembled for a unit, `MAAT_UNIT`, as ST4_wrap is for
+`ST4_UNIT`. At a unit of 2 or 4 the ladder is sixteen `move.w` or
+`move.l`, the budget and the counts are units, the bytes from a match's
+source to the ring's end are shifted to units before the compare, and an
+offset of one byte is doubled once or twice. The rig fails a word or a
+long moved at an odd address, which the emulator reads without a fault.
+The decoders' bytes by the unit:
+
+| decoder | a unit of 1 | 2 | 4 |
+|---|---|---|---|
+| ST4_wrap, the routine a refill calls | 286 | 290 | 292 |
+| ST4_wrap with the copy code | 302 | 308 | 314 |
+| `MAAT.S` | 228 | 220 | 226 |
+
 ## What the twelve tunes measure
+
+### ST4 and MAAT side by side
+
+The file, and a refill of the decoder alone, of ST4 as DTX3 packs it and
+of MAAT under a cap of 3. The dump is 2,175,520 bytes, sixteen a frame.
+
+| ring | coding | file bytes | per cent of the dump | cycles a refill, mean | standard deviation | median | 99th percentile | most |
+|---|---|---|---|---|---|---|---|---|
+| 32 | ST4 | 281,328 | 12.9 | 750 | 429 | 520 | 2,154 | 3,296 |
+| 32 | ST4 with copies | 218,840 | 10.1 | 759 | 395 | 552 | 1,892 | 3,454 |
+| 32 | MAAT, 3 tokens a refill | 149,577 | 6.9 | 542 | 224 | 522 | 950 | 1,038 |
+| 64 | ST4 | 207,484 | 9.5 | 628 | 364 | 520 | 1,824 | 3,240 |
+| 64 | ST4 with copies | 167,066 | 7.7 | 641 | 345 | 552 | 1,712 | 3,340 |
+| 64 | MAAT, 3 tokens a refill | 118,006 | 5.4 | 483 | 203 | 338 | 926 | 1,028 |
+| 128 | ST4 | 146,684 | 6.7 | 541 | 320 | 382 | 1,694 | 3,500 |
+| 128 | ST4 with copies | 124,476 | 5.7 | 556 | 308 | 398 | 1,620 | 3,340 |
+| 128 | MAAT, 3 tokens a refill | 94,327 | 4.3 | 434 | 182 | 306 | 906 | 1,028 |
+| 256 | ST4 | 107,892 | 5.0 | 483 | 281 | 346 | 1,590 | 3,240 |
+| 256 | ST4 with copies | 94,118 | 4.3 | 498 | 273 | 362 | 1,542 | 3,340 |
+| 256 | MAAT, 3 tokens a refill | 81,581 | 3.7 | 408 | 166 | 306 | 894 | 1,006 |
+| 512 | ST4 | 83,072 | 3.8 | 451 | 254 | 346 | 1,510 | 3,240 |
+| 512 | ST4 with copies | 75,952 | 3.5 | 466 | 246 | 362 | 1,474 | 3,340 |
+| 512 | MAAT, 3 tokens a refill | 77,449 | 3.6 | 391 | 154 | 306 | 884 | 1,098 |
+| 1024 | ST4 | 66,816 | 3.1 | 428 | 227 | 346 | 1,410 | 3,240 |
+| 1024 | ST4 with copies | 63,602 | 2.9 | 444 | 223 | 362 | 1,412 | 3,340 |
+| 1024 | MAAT, 3 tokens a refill | 75,002 | 3.4 | 380 | 143 | 306 | 874 | 1,098 |
 
 ### Bytes
 
@@ -682,9 +759,9 @@ File and rings together:
 | one pass, with copies and calls | 166,164 | 126,598 | 108,812 | 113,093 | 144,898 | 214,818 |
 | copies and calls, 3 tokens a refill | 154,057 | 126,966 | 112,247 | 117,421 | 149,129 | 218,362 |
 
-The candidate is least at a ring of 128 bytes, 112,247 under a cap of 3, and
-ST4 with copies at 256, 129,958: the candidate needs half the ring for 14
-per cent fewer bytes.
+MAAT is least at a ring of 128 bytes, 112,247 under a cap of 3, and ST4 with
+copies at 256, 129,958: MAAT needs half the ring for 14 per cent fewer
+bytes.
 
 On MinYMiser's thirteen streams, beside the files its packer writes, where
 each stream has a ring of a size the packer sets:
@@ -700,9 +777,9 @@ each stream has a ring of a size the packer sets:
 | copies and calls, 3 tokens a refill, a ring of 128 | 86,815 | 15,872 | 102,687 |
 | copies and calls, 3 tokens a refill, a ring of 256 | 75,576 | 31,744 | 107,320 |
 
-On MinYMiser's streams the candidate under a cap of 3 is least at a ring of
-128, 102,687 bytes with its rings against the 114,353 of `small`, whose
-packer sizes each ring apart.
+On MinYMiser's streams MAAT under a cap of 3 is least at a ring of 128,
+102,687 bytes with its rings against the 114,353 of `small`, whose packer
+sizes each ring apart.
 
 ### Cycles a refill
 
@@ -809,13 +886,118 @@ common, and an idle turn, where the slot is past the last live column:
 | 512 | 426 | 427 | 442 | 213 |
 | 1024 | 426 | 426 | 442 | 213 |
 
-An advance of the candidate under a cap of 3 is 668 cycles on the mean and
-1,432 at the most at a ring of 256, and 771 and 1,464 at a ring of 32; with
-copies ST4's is 734 and 3,766, and 930 and 3,896.
+An advance of MAAT under a cap of 3 is 668 cycles on the mean and 1,432 at
+the most at a ring of 256, and 771 and 1,464 at a ring of 32; with copies
+ST4's is 734 and 3,766, and 930 and 3,896.
 
 An advance refills one column and leaves the row of sixteen values to read.
 MinYMiser's frame, 2,798 cycles on the mean and 4,728 at the most for
 `small`, decodes a byte of each of thirteen streams.
+
+### Words and longs
+
+The tables of words, the file and a refill of the decoder alone as above,
+and the whole advance:
+
+| ring | coding | file bytes | cycles a refill, mean | standard deviation | 99th percentile | most | cycles an advance, mean | most of an advance |
+|---|---|---|---|---|---|---|---|---|
+| 32 | ST4 at a unit of 2 | 506,852 | 616 | 334 | 1,582 | 1,828 | 910 | 2,338 |
+| 32 | ST4 with copies at a unit of 2 | 271,690 | 611 | 301 | 1,354 | 1,828 | 906 | 2,402 |
+| 32 | MAAT at a unit of 1, 3 tokens a refill | 231,374 | 594 | 231 | 958 | 1,066 | 893 | 1,672 |
+| 32 | MAAT at a unit of 2 | 216,622 | 495 | 279 | 1,310 | 1,758 | 813 | 2,184 |
+| 32 | MAAT at a unit of 2, 3 tokens a refill | 210,688 | 465 | 219 | 882 | 950 | 789 | 1,612 |
+| 32 | MAAT at a unit of 2, 2 tokens a refill | 206,436 | 424 | 166 | 686 | 726 | 755 | 1,404 |
+| 64 | ST4 at a unit of 2 | 355,772 | 510 | 299 | 1,476 | 1,794 | 821 | 2,338 |
+| 64 | ST4 with copies at a unit of 2 | 205,104 | 518 | 281 | 1,300 | 1,832 | 828 | 2,402 |
+| 64 | MAAT at a unit of 1, 3 tokens a refill | 164,744 | 516 | 217 | 930 | 1,018 | 826 | 1,652 |
+| 64 | MAAT at a unit of 2 | 157,768 | 418 | 249 | 1,210 | 1,706 | 747 | 2,132 |
+| 64 | MAAT at a unit of 2, 3 tokens a refill | 158,018 | 400 | 203 | 850 | 934 | 732 | 1,564 |
+| 64 | MAAT at a unit of 2, 2 tokens a refill | 158,662 | 375 | 162 | 674 | 726 | 712 | 1,388 |
+| 128 | ST4 at a unit of 2 | 257,324 | 441 | 257 | 1,274 | 1,772 | 764 | 2,338 |
+| 128 | ST4 with copies at a unit of 2 | 160,194 | 454 | 250 | 1,206 | 1,832 | 774 | 2,402 |
+| 128 | MAAT at a unit of 1, 3 tokens a refill | 130,333 | 465 | 200 | 920 | 1,018 | 783 | 1,648 |
+| 128 | MAAT at a unit of 2 | 124,566 | 367 | 218 | 1,114 | 1,706 | 704 | 2,132 |
+| 128 | MAAT at a unit of 2, 3 tokens a refill | 126,214 | 355 | 183 | 834 | 922 | 694 | 1,584 |
+| 128 | MAAT at a unit of 2, 2 tokens a refill | 129,714 | 339 | 150 | 658 | 726 | 681 | 1,352 |
+| 256 | ST4 at a unit of 2 | 176,884 | 392 | 230 | 1,186 | 1,802 | 723 | 2,294 |
+| 256 | ST4 with copies at a unit of 2 | 124,052 | 404 | 222 | 1,142 | 1,846 | 733 | 2,358 |
+| 256 | MAAT at a unit of 1, 3 tokens a refill | 113,240 | 435 | 185 | 902 | 1,018 | 758 | 1,648 |
+| 256 | MAAT at a unit of 2 | 101,060 | 325 | 188 | 1,030 | 1,682 | 669 | 2,116 |
+| 256 | MAAT at a unit of 2, 3 tokens a refill | 103,366 | 318 | 162 | 810 | 922 | 663 | 1,584 |
+| 256 | MAAT at a unit of 2, 2 tokens a refill | 108,898 | 306 | 136 | 642 | 726 | 654 | 1,352 |
+| 512 | ST4 at a unit of 2 | 133,628 | 357 | 205 | 1,154 | 1,708 | 695 | 2,294 |
+| 512 | ST4 with copies at a unit of 2 | 100,250 | 371 | 198 | 1,110 | 1,736 | 705 | 2,358 |
+| 512 | MAAT at a unit of 1, 3 tokens a refill | 102,111 | 406 | 169 | 890 | 1,098 | 734 | 1,640 |
+| 512 | MAAT at a unit of 2 | 89,514 | 305 | 171 | 982 | 1,942 | 652 | 2,368 |
+| 512 | MAAT at a unit of 2, 3 tokens a refill | 91,874 | 299 | 150 | 806 | 922 | 648 | 1,552 |
+| 512 | MAAT at a unit of 2, 2 tokens a refill | 97,084 | 289 | 125 | 638 | 710 | 639 | 1,372 |
+| 1024 | ST4 at a unit of 2 | 102,172 | 335 | 187 | 1,114 | 1,884 | 676 | 2,324 |
+| 1024 | ST4 with copies at a unit of 2 | 84,640 | 348 | 179 | 1,076 | 1,948 | 687 | 2,388 |
+| 1024 | MAAT at a unit of 1, 3 tokens a refill | 97,342 | 392 | 156 | 874 | 1,098 | 722 | 1,672 |
+| 1024 | MAAT at a unit of 2 | 84,126 | 288 | 155 | 938 | 1,882 | 639 | 2,308 |
+| 1024 | MAAT at a unit of 2, 3 tokens a refill | 86,424 | 284 | 137 | 786 | 1,034 | 635 | 1,552 |
+| 1024 | MAAT at a unit of 2, 2 tokens a refill | 91,828 | 275 | 116 | 638 | 762 | 628 | 1,440 |
+
+At a ring of 256 MAAT under a cap of 3 packs the words to 103,366 bytes
+against 124,052 for ST4 with copies, and a refill costs 318 cycles on the
+mean against 404, with a standard deviation of 162 against 222, a 99th
+percentile of 810 against 1,142 and at the most 922 against 1,846.
+
+ST4 with copies is the smaller at a ring of 1024. At a unit of 1 the same
+columns of words pack to 113,240 bytes at a ring of 256, 9.6 per cent more
+than at a unit of 2, and a refill costs 435 cycles on the mean.
+
+The words of the twelve tunes are larger packed than their bytes: MAAT under
+a cap of 3 packs them to 103,366 bytes at a ring of 256 against 81,581 for
+the columns of bytes, since a word changes where either of its registers
+does.
+
+The tables of longs:
+
+| ring | coding | file bytes | cycles a refill, mean | standard deviation | 99th percentile | most | cycles an advance, mean | most of an advance |
+|---|---|---|---|---|---|---|---|---|
+| 32 | ST4 at a unit of 4 | 1,147,908 | 443 | 223 | 922 | 1,152 | 823 | 1,792 |
+| 32 | ST4 with copies at a unit of 4 | 409,396 | 463 | 205 | 930 | 1,162 | 840 | 1,706 |
+| 32 | MAAT at a unit of 1, 3 tokens a refill | 502,537 | 737 | 210 | 962 | 1,034 | 1,069 | 1,680 |
+| 32 | MAAT at a unit of 4 | 405,840 | 530 | 277 | 1,150 | 1,360 | 896 | 1,904 |
+| 32 | MAAT at a unit of 4, 3 tokens a refill | 420,384 | 495 | 230 | 870 | 918 | 867 | 1,582 |
+| 32 | MAAT at a unit of 4, 2 tokens a refill | 434,880 | 434 | 169 | 650 | 704 | 815 | 1,348 |
+| 64 | ST4 at a unit of 4 | 938,440 | 420 | 209 | 914 | 1,152 | 800 | 1,718 |
+| 64 | ST4 with copies at a unit of 4 | 368,608 | 439 | 201 | 914 | 1,170 | 816 | 1,710 |
+| 64 | MAAT at a unit of 1, 3 tokens a refill | 415,272 | 676 | 233 | 954 | 1,014 | 1,013 | 1,680 |
+| 64 | MAAT at a unit of 4 | 351,282 | 489 | 266 | 1,128 | 1,346 | 857 | 1,926 |
+| 64 | MAAT at a unit of 4, 3 tokens a refill | 363,964 | 462 | 225 | 864 | 926 | 835 | 1,582 |
+| 64 | MAAT at a unit of 4, 2 tokens a refill | 372,312 | 415 | 170 | 652 | 724 | 795 | 1,366 |
+| 128 | ST4 at a unit of 4 | 755,408 | 390 | 193 | 888 | 1,118 | 772 | 1,684 |
+| 128 | ST4 with copies at a unit of 4 | 326,588 | 409 | 191 | 900 | 1,180 | 788 | 1,752 |
+| 128 | MAAT at a unit of 1, 3 tokens a refill | 344,840 | 610 | 246 | 946 | 1,010 | 956 | 1,680 |
+| 128 | MAAT at a unit of 4 | 307,906 | 442 | 258 | 1,086 | 1,324 | 816 | 1,926 |
+| 128 | MAAT at a unit of 4, 3 tokens a refill | 316,304 | 422 | 222 | 850 | 938 | 800 | 1,582 |
+| 128 | MAAT at a unit of 4, 2 tokens a refill | 331,342 | 382 | 168 | 650 | 704 | 766 | 1,380 |
+| 256 | ST4 at a unit of 4 | 607,088 | 368 | 180 | 866 | 1,176 | 753 | 1,854 |
+| 256 | ST4 with copies at a unit of 4 | 295,054 | 383 | 179 | 880 | 1,240 | 766 | 1,918 |
+| 256 | MAAT at a unit of 1, 3 tokens a refill | 306,999 | 569 | 243 | 934 | 1,006 | 921 | 1,656 |
+| 256 | MAAT at a unit of 4 | 272,732 | 400 | 243 | 1,064 | 1,326 | 780 | 1,904 |
+| 256 | MAAT at a unit of 4, 3 tokens a refill | 281,864 | 385 | 212 | 844 | 938 | 767 | 1,558 |
+| 256 | MAAT at a unit of 4, 2 tokens a refill | 296,790 | 353 | 164 | 650 | 704 | 741 | 1,350 |
+| 512 | ST4 at a unit of 4 | 461,964 | 349 | 168 | 854 | 1,372 | 737 | 1,798 |
+| 512 | ST4 with copies at a unit of 4 | 266,524 | 361 | 167 | 860 | 1,130 | 747 | 1,776 |
+| 512 | MAAT at a unit of 1, 3 tokens a refill | 265,378 | 512 | 235 | 930 | 1,098 | 873 | 1,776 |
+| 512 | MAAT at a unit of 4 | 243,960 | 360 | 226 | 1,028 | 1,300 | 746 | 1,940 |
+| 512 | MAAT at a unit of 4, 3 tokens a refill | 252,572 | 350 | 201 | 830 | 926 | 737 | 1,584 |
+| 512 | MAAT at a unit of 4, 2 tokens a refill | 269,890 | 324 | 156 | 638 | 704 | 716 | 1,360 |
+| 1024 | ST4 at a unit of 4 | 383,456 | 331 | 156 | 834 | 1,082 | 721 | 1,664 |
+| 1024 | ST4 with copies at a unit of 4 | 247,480 | 344 | 155 | 842 | 1,178 | 732 | 1,722 |
+| 1024 | MAAT at a unit of 1, 3 tokens a refill | 248,714 | 483 | 226 | 926 | 1,098 | 848 | 1,732 |
+| 1024 | MAAT at a unit of 4 | 230,624 | 337 | 214 | 1,010 | 1,320 | 726 | 1,940 |
+| 1024 | MAAT at a unit of 4, 3 tokens a refill | 238,386 | 328 | 191 | 812 | 926 | 719 | 1,564 |
+| 1024 | MAAT at a unit of 4, 2 tokens a refill | 254,770 | 306 | 149 | 632 | 704 | 701 | 1,350 |
+
+On the longs MAAT under a cap of 3 is 4 per cent smaller than ST4 with
+copies at a ring of 256, and its costliest refill is 938 cycles against
+1,240. Its standard deviation is 212 cycles against 179 and its mean 385
+against 383, so at a unit of 4 the cap lowers the costliest refill and not
+the spread. A cap of 2 has a deviation of 164.
 
 ### A table of patterns
 
@@ -830,14 +1012,14 @@ tunes:
 | 32 | 332,018 |
 | 64 | 399,668 |
 
-The least, 332,018 bytes, is 2.2 times the candidate's file at a ring of 32
-under a cap of 3; a table of patterns is read without a ring.
+The least, 332,018 bytes, is 2.2 times MAAT's file at a ring of 32 under a
+cap of 3; a table of patterns is read without a ring.
 
 ### The packer
 
 Seconds to pack the twelve tunes at a ring of 256 bytes. ST4 is the Java
 writer of this repository, a process a tune; the byte codings are
-`research/bytelz.py`, Python, with the match search in the figure.
+`research/maat.py`, Python, with the match search in the figure.
 
 | coding | seconds |
 |---|---|
@@ -877,15 +1059,15 @@ calls in 4.
   that moves the read position back to the loop's first token, and the
   packer then has to parse the first ring of bytes behind the loop point
   for both passes. Not built.
-- **The ring at run time.** `bytelz.S` is assembled for one ring, with the
+- **The ring at run time.** `MAAT.S` is assembled for one ring, with the
   ring in five instructions. A reader that reads `N` from the table has
   init write it into those instructions, as ST4_init writes the ring into
   two of ST4_wrap's, or reads it from the state block, which a review
   measured on one tune at 20 cycles more on the mean refill at a ring of
   32.
-- **Wider units.** Every figure here is at a width of 1 and a unit of 1. A
-  table two or four bytes wide needs counts in units and a ladder of wider
-  moves, as ST4_wrap has.
+- **Wider units on other data.** The words and longs measured here are
+  the registers of the dumps paired. A table whose values are words, such
+  as sample positions, is not among the twelve.
 - **A budget above 16.** The ladder is sixteen moves, the period here. A
   longer period needs ST4_wrap's counted ladder for a longer segment.
 - **The parse with calls.** The pass is not the best parse of the format:
@@ -896,13 +1078,14 @@ calls in 4.
   `st4 -p`, so ST4's rows are without it. Its research measures the
   penalty on the count of blocks and not on a costliest refill in cycles.
 - **The cycles.** Counted under emulation with no wait state, and for the
-  byte codings an advance is composed from the reader's cycles and the
+  other codings an advance is composed from the reader's cycles and the
   decoder's, the reader of those codings not being built.
 
 ## Repeating it
 
     YM_CORPUS=<directory of .ym dumps> MINYMISER=<clone> \
         python3 research/bench.py run
+    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py wide
     python3 research/bench.py tables
     python3 research/bench.py claims
     python3 research/bench.py check

@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """The bench of doc/research.md: packed bytes and 68000 cycles of ST4, of
-MinYMiser and of a byte-coded LZ, on YM2149 register dumps, at small rings.
+MinYMiser and of MAAT, on YM2149 register dumps, at small rings.
 
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py run
+    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py wide
     python3 research/bench.py tables
     python3 research/bench.py claims
     python3 research/bench.py check
 
-`run` measures and writes research/results/. The tunes are every 45th dump
+`run` measures and writes research/results/, and `wide` the part of it
+that is the tables of words and of longs. The tunes are every 45th dump
 of the directory in the order of their names. $MINYMISER names a clone of
 MinYMiser for the cycles of its player; without it the sizes of its packer
 are measured and the cycles are left out. `tables` prints the tables of the
@@ -15,13 +17,14 @@ document from those results and `claims` the sentences of it that carry a
 figure outside a table. `check` fails where the document lacks one of
 either.
 
-Every table is the sixteen bytes a frame of a dump, a column a byte, a
-width of 1 and a unit of 1, and does not repeat. Every decoder reads it a
-period of 16 rows a refill, as the DTX3 reader of this repository does at
-these ring sizes.
+A table is the sixteen bytes a frame of a dump, a column a byte, a width
+of 1 and a unit of 1, and does not repeat. Every decoder reads it a period
+of 16 rows a refill, as the DTX3 reader of this repository does at these
+ring sizes. `wide` reads the same frames as eight columns of words and as
+four of longs, at a unit of the width.
 
-The rows of MinYMiser's `small` and `quick`, and the rows of the candidate
-beside them, are of R0 to R13 as MinYMiser's thirteen streams, without
+The rows of MinYMiser's `small` and `quick`, and the rows of MAAT beside
+them, are of R0 to R13 as MinYMiser's thirteen streams, without
 columns 14 and 15, and its player decodes a frame a call. They compare with
 each other and not with the tables of sixteen columns.
 """
@@ -35,12 +38,12 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import bytelz       # noqa: E402
+import maat       # noqa: E402
 import ym           # noqa: E402
 
 RESULTS = os.path.join(HERE, "results")
 RINGS = (32, 64, 128, 256, 512, 1024)
-PERIOD = bytelz.PERIOD
+PERIOD = maat.PERIOD
 EVERY = 45
 
 # name, parse, calls, copies, cap, the repeat token, whether the 68000
@@ -75,17 +78,18 @@ def live_of(dump):
     return [i for i, c in enumerate(dump.columns) if len(set(c)) > 1]
 
 
-def fixed(columns, live, record):
+def fixed(columns, live, record, width=1):
     """The bytes of a DTX3 file before its streams, at `record` bytes a
     live column: the header, the payload's first eight bytes, the column
     map, the constant values and the records (doc/SPEC.md 2.4)."""
-    return 16 + (8 + columns + (columns - live) + 3) // 4 * 4 + record * live
+    return 16 + (8 + columns + (columns - live) * width + 3) // 4 * 4 \
+        + record * live
 
 
 # --------------------------------------------------------------------------
 # The jobs. Each is one tune, and returns rows of sizes and lists of cycles.
 
-def job_bytelz(corpus, name):
+def job_maat(corpus, name):
     import rig
     dump = ym.load(os.path.join(corpus, name))
     live = live_of(dump)
@@ -95,14 +99,14 @@ def job_bytelz(corpus, name):
     for ring in RINGS:
         # the match search is every variant's, and each is charged for it
         began = time.time()
-        tables = [bytelz.tables(c, {ring})[ring] for c in columns]
+        tables = [maat.tables(c, {ring})[ring] for c in columns]
         search = time.time() - began
         # literals and repeats alone: the same parse without a match
         began = time.time()
         total = 0
         for column, table in zip(columns, tables):
             none = [0] * len(column)
-            stream, _ = bytelz.pack(
+            stream, _ = maat.pack(
                 column, (table[0], none, none, none, none), ring,
                 parse="optimal")
             total += len(stream)
@@ -113,7 +117,7 @@ def job_bytelz(corpus, name):
             total = reads = refills = most = 0
             streams = []
             for column, table in zip(columns, tables):
-                stream, decoder = bytelz.pack(
+                stream, decoder = maat.pack(
                     column, table, ring, parse=parse, cap=cap,
                     calls=calls, repeat=repeat, copies=copies)
                 streams.append(stream)
@@ -125,7 +129,7 @@ def job_bytelz(corpus, name):
                           time.time() - began))
             if runs:
                 if ring not in decoders:
-                    decoders[ring] = rig.ByteLz(ring)
+                    decoders[ring] = rig.Maat(ring)
                 each = []
                 for column, stream in zip(columns, streams):
                     back, got = decoders[ring].column(stream, len(column),
@@ -134,7 +138,7 @@ def job_bytelz(corpus, name):
                     each.append(got)
                 cycles[(label, ring)] = each
     code = {ring: decoders[ring].bytes for ring in decoders}
-    return "bytelz", name, sizes, cycles, code
+    return "maat", name, sizes, cycles, code
 
 
 def job_st4(corpus, name, ring, copies):
@@ -199,7 +203,7 @@ STREAMS = 13    # MinYMiser's streams
 
 
 def job_thirteen(corpus, name):
-    """The candidate on the thirteen streams MinYMiser packs, for a row
+    """MAAT on the thirteen streams MinYMiser packs, for a row
     beside MinYMiser's figures: the streams that are not constant, one pass
     with copies and calls."""
     import miny
@@ -208,11 +212,11 @@ def job_thirteen(corpus, name):
     columns = [s for s in data if len(set(s)) > 1]
     out = []
     for ring in RINGS:
-        tables = [bytelz.tables(c, {ring})[ring] for c in columns]
+        tables = [maat.tables(c, {ring})[ring] for c in columns]
         for label, cap in THIRTEEN:
             total = 0
             for column, table in zip(columns, tables):
-                stream, _ = bytelz.pack(column, table, ring, parse="greedy",
+                stream, _ = maat.pack(column, table, ring, parse="greedy",
                                         cap=cap, calls=True, copies=True)
                 total += len(stream)
             out.append((name, label, ring, total, len(columns)))
@@ -220,7 +224,7 @@ def job_thirteen(corpus, name):
 
 
 def job_tokens(corpus, name):
-    """What a refill of the candidate costs by what it decodes: sixteen
+    """What a refill of MAAT costs by what it decodes: sixteen
     bytes of a token begun before it, and what each token begun in it
     adds. A column built for the measurement, at a ring of 512 bytes."""
     import random
@@ -229,11 +233,11 @@ def job_tokens(corpus, name):
     pick = random.Random(1)
     lit = bytes(pick.sample(range(256), 64))
     new = bytes(pick.sample(range(256), 32))
-    decoder = rig.ByteLz(ring)
+    decoder = rig.Maat(ring)
 
     def refills(tokens, column):
-        stream = bytelz.encode(column, tokens, ring)
-        assert bytelz.decode(stream, len(column), ring, PERIOD)[0] == column
+        stream = maat.encode(column, tokens, ring)
+        assert maat.decode(stream, len(column), ring, PERIOD)[0] == column
         back, cycles = decoder.column(stream, len(column), PERIOD)
         assert back == column
         return cycles
@@ -297,6 +301,75 @@ def job_patterns(corpus, name):
     return "patterns", name, out
 
 
+# --------------------------------------------------------------------------
+# Wider units: the dump as columns of words and as columns of longs.
+
+# The registers of each column, the high byte first. A tone period and the
+# envelope period are the words they are on the chip, and the other
+# registers are paired in their order.
+WIDE = {2: ((1, 0), (3, 2), (5, 4), (6, 7), (8, 9), (10, 13), (12, 11),
+            (14, 15)),
+        4: ((1, 0, 3, 2), (5, 4, 6, 7), (8, 9, 10, 13), (12, 11, 14, 15))}
+# name, the unit where it is not the table's width, the cap
+WIDE_VARIANTS = (("bytes-cap3", 1, 3), ("both", 0, None), ("both-cap3", 0, 3),
+                 ("both-cap2", 0, 2))
+
+
+def wide_columns(dump, width):
+    """The dump as columns `width` bytes wide, each as bytes."""
+    return [bytes(dump.columns[i][r] for r in range(dump.frames)
+                  for i in group) for group in WIDE[width]]
+
+
+def job_wide_st4(corpus, name, width, ring, copies):
+    """ST4 at a unit of the width, in the DTX3 reader."""
+    import rig
+    dump = ym.load(os.path.join(corpus, name))
+    values = [[int.from_bytes(c[at:at + width], "big")
+               for at in range(0, len(c), width)]
+              for c in wide_columns(dump, width)]
+    return "wide-st4", name, width, ring, copies, rig.st4(
+        values, ring, copies, width=width)
+
+
+def job_wide_maat(corpus, name, width):
+    """MAAT on the columns of a wide table: at a unit of the width, and at a
+    unit of 1 for a row beside it. A refill is sixteen bytes of a column,
+    the period of the table DTX3 packs."""
+    import rig
+    dump = ym.load(os.path.join(corpus, name))
+    columns = [c for c in wide_columns(dump, width)
+               if len({c[at:at + width]
+                       for at in range(0, len(c), width)}) > 1]
+    rows, cycles = [], {}
+    for ring in RINGS:
+        for unit in (1, width):
+            period = PERIOD // unit
+            began = time.time()
+            tables = [maat.tables(c, {ring}, unit)[ring] for c in columns]
+            search = time.time() - began
+            decoder = rig.Maat(ring, unit)
+            for label, of_unit, cap in WIDE_VARIANTS:
+                if (of_unit or width) != unit:
+                    continue
+                began = time.time() - search
+                total = most = 0
+                each = []
+                for column, table in zip(columns, tables):
+                    stream, read = maat.pack(
+                        column, table, ring, parse="greedy", cap=cap,
+                        calls=True, copies=True, unit=unit, period=period)
+                    total += len(stream)
+                    most = max(most, max(read.reads))
+                    back, got = decoder.column(stream, len(column), period)
+                    assert back == column, "the 68000 read another column"
+                    each.append(got)
+                rows.append((name, width, label, ring, total, len(columns),
+                             most, decoder.bytes, time.time() - began))
+                cycles[(label, ring)] = each
+    return "wide-maat", name, width, rows, cycles
+
+
 def work(job):
     return globals()[job[0]](*job[1:])
 
@@ -329,7 +402,7 @@ def run():
     order = sorted(names, key=lambda n: -shape[n][1])
     jobs = [("job_st4", corpus, n, ring, copies) for n in order
             for ring in RINGS for copies in (False, True)]
-    jobs += [("job_bytelz", corpus, n) for n in order]
+    jobs += [("job_maat", corpus, n) for n in order]
     jobs += [("job_miny", corpus, n, clone) for n in order]
     jobs += [("job_patterns", corpus, n) for n in order]
     jobs += [("job_minyfill", corpus, n) for n in order]
@@ -343,7 +416,7 @@ def run():
     with multiprocessing.Pool(max(1, (os.cpu_count() or 2) - 1)) as pool:
         for done, got in enumerate(pool.imap_unordered(work, jobs), 1):
             kind, name = got[0], got[1]
-            if kind == "bytelz":
+            if kind == "maat":
                 sizes += got[2]
                 for key, each in got[3].items():
                     lz[(name,) + key] = each
@@ -400,7 +473,7 @@ def run():
                 histogram[("idle", label, ring, whole)] += 1
     tsv("st4.tsv", ("tune", "coding", "ring", "file", "image", "state",
                     "period", "live", "decoder bytes"), st4_rows)
-    # the byte-coded LZ: a refill alone, and an advance as the ST4 reader's
+    # MAAT: a refill alone, and an advance as the ST4 reader's
     # turn around a refill of the same slot and period. A column's first
     # refill is the one init runs, which the ST4 figures leave out as well
     for (name, label, ring), each in sorted(lz.items()):
@@ -430,9 +503,77 @@ def run():
     tsv("cycles.tsv", ("what", "coding", "ring", "cycles", "count"),
         [key + (count,) for key, count in sorted(histogram.items())])
     tsv("code.tsv", ("decoder", "ring", "bytes"),
-        [("bytelz", ring, size) for ring, size in sorted(code.items())]
+        [("maat", ring, size) for ring, size in sorted(code.items())]
         + [("minyfill", ring, size)
            for ring, size in sorted(fill_code.items())])
+    print("results in %s, %.0f s" % (RESULTS, time.time() - began))
+
+
+def wide():
+    """The tables of words and of longs: results/wide.tsv and
+    results/wide-cycles.tsv."""
+    corpus = os.environ.get("YM_CORPUS")
+    if not corpus:
+        raise SystemExit("YM_CORPUS is the directory of the dumps")
+    names = tunes(corpus)
+    os.makedirs(RESULTS, exist_ok=True)
+    frames = {n: ym.load(os.path.join(corpus, n)).frames for n in names}
+    jobs = [("job_wide_st4", corpus, n, width, ring, copies) for n in names
+            for width in sorted(WIDE) for ring in RINGS
+            for copies in (False, True)]
+    jobs += [("job_wide_maat", corpus, n, width) for n in names
+             for width in sorted(WIDE)]
+    jobs.sort(key=lambda j: -frames[j[2]])
+    rows, st4, lz = [], {}, {}
+    histogram = collections.Counter()
+    began = time.time()
+    with multiprocessing.Pool(max(1, (os.cpu_count() or 2) - 1)) as pool:
+        for done, got in enumerate(pool.imap_unordered(work, jobs), 1):
+            kind, name, width = got[0], got[1], got[2]
+            if kind == "wide-st4":
+                st4[(name, width, got[3], got[4])] = got[5]
+            else:
+                for row in got[3]:
+                    # a file: the streams and the fixed part of a DTX3 file
+                    # with a record of four bytes a live column
+                    rows.append(row[:4] + (
+                        row[4] + fixed(len(WIDE[width]), row[5], 4, width),)
+                        + row[5:])
+                for key, each in got[4].items():
+                    lz[(name, width) + key] = each
+            print("%4d of %d jobs, %4.0f s  %s %s" % (
+                done, len(jobs), time.time() - began, kind, name),
+                flush=True)
+    for (name, width, ring, copies), got in sorted(st4.items()):
+        label = "st4-copies" if copies else "st4"
+        assert got["period"] * width == PERIOD, "another period"
+        rows.append((name, width, label, ring, got["file"], got["live"], 0,
+                     got["code"], got["seconds"]))
+        for whole, inside in zip(got["advance"], got["decoder"]):
+            histogram[("advance", width, label, ring, whole)] += 1
+            if inside:
+                histogram[("refill", width, label, ring, inside)] += 1
+    # an advance of MAAT as the ST4 reader's turn around a refill of the
+    # same slot and period, as `run` composes one
+    for (name, width, label, ring), each in sorted(lz.items()):
+        for column in each:
+            for c in column[1:]:
+                histogram[("refill", width, label, ring, c)] += 1
+        got = st4[(name, width, ring, False)]
+        period = got["period"]
+        for r, (whole, inside) in enumerate(zip(got["advance"],
+                                                got["decoder"])):
+            slot, refill = r % period, r // period + 1
+            cost = whole - inside
+            if slot < len(each) and refill < len(each[slot]):
+                cost += each[slot][refill]
+            histogram[("advance", width, label, ring, cost)] += 1
+    tsv("wide.tsv", ("tune", "width", "coding", "ring", "file", "live",
+                     "most tokens a refill", "decoder bytes", "seconds"),
+        sorted(rows))
+    tsv("wide-cycles.tsv", ("what", "width", "coding", "ring", "cycles",
+                            "count"),
+        [key + (count,) for key, count in sorted(histogram.items())])
     print("results in %s, %.0f s" % (RESULTS, time.time() - began))
 
 
@@ -500,6 +641,43 @@ def of(histogram):
     return total / count, out["median"], out["p99"], max(histogram)
 
 
+def deviation(histogram):
+    """The standard deviation of a histogram of cycles to counts."""
+    count = sum(histogram.values())
+    mean = sum(c * n for c, n in histogram.items()) / count
+    return (sum(n * (c - mean) ** 2 for c, n in histogram.items())
+            / count) ** 0.5
+
+
+SIDE = (("st4", "ST4"), ("st4-copies", "ST4 with copies"),
+        ("both-cap3", "MAAT, 3 tokens a refill"))
+WIDE_NAMES = (
+    ("st4", "ST4 at a unit of %d"),
+    ("st4-copies", "ST4 with copies at a unit of %d"),
+    ("bytes-cap3", "MAAT at a unit of 1, 3 tokens a refill"),
+    ("both", "MAAT at a unit of %d"),
+    ("both-cap3", "MAAT at a unit of %d, 3 tokens a refill"),
+    ("both-cap2", "MAAT at a unit of %d, 2 tokens a refill"),
+)
+WIDE_TABLE = {2: "words", 4: "longs"}
+
+
+def wide_results():
+    """The files of the wide tables summed over the tunes, their
+    histograms of cycles, and the bytes of each decoder."""
+    total = collections.Counter()
+    code = {}
+    for row in load("wide.tsv"):
+        key = (int(row["width"]), row["coding"])
+        total[key + (int(row["ring"]),)] += int(row["file"])
+        code[key] = max(code.get(key, 0), int(row["decoder bytes"]))
+    histogram = collections.defaultdict(collections.Counter)
+    for row in load("wide-cycles.tsv"):
+        histogram[(row["what"], int(row["width"]), row["coding"],
+                   int(row["ring"]))][int(row["cycles"])] += int(row["count"])
+    return total, histogram, code
+
+
 def tables():
     """The tables of doc/research.md, by name, as Markdown."""
     tunes_ = load("tunes.tsv")
@@ -544,7 +722,7 @@ def tables():
           str(max(int(r["decoder bytes"]) for r in carried
                   if r["coding"] == "st4-copies"))),
          ("`minyfill.S`", made["minyfill"]),
-         ("`bytelz.S`", made["bytelz"]),
+         ("`MAAT.S`", made["maat"]),
          ("MinYMiser's player, to where it addresses the chip",
           str(max(int(m["player bytes"]) for m in load("minymiser.tsv"))))])
     out["tokens"] = grid(
@@ -624,6 +802,53 @@ def tables():
     out["minymiser"] = grid(
         ("command", "packed bytes", "ring bytes", "cycles a frame, mean",
          "median", "99th percentile", "most"), rows)
+    # ST4 and MAAT side by side: the file, and a refill of the decoder
+    dump = 16 * sum(int(t["frames"]) for t in tunes_)
+    rows = []
+    for r in RINGS:
+        for coding, label in SIDE:
+            cycles = histogram[("refill", coding, r)]
+            mean, median, p99, most = of(cycles)
+            rows.append((str(r), label, figure(total[(coding, r)]),
+                         "%.1f" % (100.0 * total[(coding, r)] / dump),
+                         figure(mean), figure(deviation(cycles)),
+                         figure(median), figure(p99), figure(most)))
+    out["side by side"] = grid(
+        ("ring", "coding", "file bytes", "per cent of the dump",
+         "cycles a refill, mean", "standard deviation", "median",
+         "99th percentile", "most"), rows)
+    # the tables of words and of longs
+    wide_total, wide_cycles, wide_code = wide_results()
+    for width, name in WIDE_TABLE.items():
+        rows = []
+        for r in RINGS:
+            for coding, label in WIDE_NAMES:
+                refill = wide_cycles[("refill", width, coding, r)]
+                advance = wide_cycles[("advance", width, coding, r)]
+                mean, median, p99, most = of(refill)
+                rows.append((
+                    str(r), label % width if "%d" in label else label,
+                    figure(wide_total[(width, coding, r)]),
+                    figure(mean), figure(deviation(refill)), figure(p99),
+                    figure(most), figure(of(advance)[0]),
+                    figure(max(advance))))
+        out[name] = grid(
+            ("ring", "coding", "file bytes", "cycles a refill, mean",
+             "standard deviation", "99th percentile", "most",
+             "cycles an advance, mean", "most of an advance"), rows)
+    out["units"] = grid(
+        ("decoder", "a unit of 1", "2", "4"),
+        [("ST4_wrap, the routine a refill calls",
+          str(max(int(r["decoder bytes"]) for r in carried
+                  if r["coding"] == "st4")),
+          str(wide_code[(2, "st4")]), str(wide_code[(4, "st4")])),
+         ("ST4_wrap with the copy code",
+          str(max(int(r["decoder bytes"]) for r in carried
+                  if r["coding"] == "st4-copies")),
+          str(wide_code[(2, "st4-copies")]),
+          str(wide_code[(4, "st4-copies")])),
+         ("`MAAT.S`", made["maat"], str(wide_code[(2, "both")]),
+          str(wide_code[(4, "both")]))])
     return out
 
 
@@ -725,7 +950,7 @@ def claims():
         "ring, %d." % (least("both-cap3") + least("st4-copies")[::-1]),
         "The decoder is %s bytes against %d for ST4_wrap with its copy "
         "code, and the packer is one pass over the column." % (
-            code["bytelz"], resume),
+            code["maat"], resume),
     ]
     out["verdict-minymiser"] = [
         "MinYMiser's cycles are in the order of its player's work and not "
@@ -816,8 +1041,8 @@ def claims():
             over("both", "st4-copies", 1024)),
     ]
     out["memory"] = [
-        "The candidate is least at a ring of %d bytes, %s under a cap of 3, "
-        "and ST4 with copies at %d, %s: the candidate needs half the ring "
+        "MAAT is least at a ring of %d bytes, %s under a cap of 3, and ST4 "
+        "with copies at %d, %s: MAAT needs half the ring "
         "for %s per cent fewer bytes." % (
             least("both-cap3") + least("st4-copies")
             + ("%.0f" % (100.0 * (
@@ -826,7 +1051,7 @@ def claims():
                 / min(together("st4-copies", r) for r in RINGS)),)),
     ]
     out["thirteen"] = [
-        "On MinYMiser's streams the candidate under a cap of 3 is least at "
+        "On MinYMiser's streams MAAT under a cap of 3 is least at "
         "a ring of %d, %s bytes with its rings against the %s of `small`, "
         "whose packer sizes each ring apart." % (
             best13, figure(thirteen[("both-cap3", best13)]),
@@ -855,7 +1080,7 @@ def claims():
             cycles("refill", "st4-copies", 32)["most"]),
     ]
     out["advance"] = [
-        "An advance of the candidate under a cap of 3 is %s cycles on the "
+        "An advance of MAAT under a cap of 3 is %s cycles on the "
         "mean and %s at the most at a ring of 256, and %s and %s at a ring "
         "of 32; with copies ST4's is %s and %s, and %s and %s." % (
             cycles("advance", "both-cap3", 256)["mean"],
@@ -873,7 +1098,7 @@ def claims():
     ]
     patterns = min(total[("patterns-%d" % n, 32)] for n in (16, 32, 64))
     out["patterns"] = [
-        "The least, %s bytes, is %.1f times the candidate's file at a ring "
+        "The least, %s bytes, is %.1f times MAAT's file at a ring "
         "of 32 under a cap of 3; a table of patterns is read without a "
         "ring." % (
             figure(patterns), patterns / total[("both-cap3", 32)]),
@@ -883,6 +1108,75 @@ def claims():
         "copies and calls in %s." % (
             figure(seconds[("st4-copies", 256)]),
             figure(seconds[("both", 256)])),
+    ]
+    # the tables of words and of longs
+    wide_total, wide_cycles, _ = wide_results()
+
+    def wsize(width, coding, ring):
+        return wide_total[(width, coding, ring)]
+
+    def wunder(width, coding, other, ring):
+        return "%.0f" % (100.0 * (wsize(width, other, ring)
+                                  - wsize(width, coding, ring))
+                         / wsize(width, other, ring))
+
+    def wrefill(width, coding, ring):
+        cycles = wide_cycles[("refill", width, coding, ring)]
+        mean, median, p99, most = of(cycles)
+        return {"mean": figure(mean), "deviation": figure(deviation(cycles)),
+                "p99": figure(p99), "most": figure(most)}
+
+    smaller = [r for r in RINGS
+               if wsize(2, "st4-copies", r) < wsize(2, "both-cap3", r)]
+    word, word4 = wrefill(2, "both-cap3", 256), wrefill(2, "st4-copies", 256)
+    out["verdict-wide"] = [
+        "On the same frames as columns of words, at a unit of 2, MAAT under "
+        "a cap of 3 is %s per cent smaller than ST4 with copies at a ring "
+        "of 256 and %s per cent at 32, and its costliest refill at 256 is "
+        "%s cycles against %s." % (
+            wunder(2, "both-cap3", "st4-copies", 256),
+            wunder(2, "both-cap3", "st4-copies", 32),
+            word["most"], word4["most"]),
+    ]
+    out["words"] = [
+        "At a ring of 256 MAAT under a cap of 3 packs the words to %s bytes "
+        "against %s for ST4 with copies, and a refill costs %s cycles on the "
+        "mean against %s, with a standard deviation of %s against %s, a 99th "
+        "percentile of %s against %s and at the most %s against %s." % (
+            figure(wsize(2, "both-cap3", 256)),
+            figure(wsize(2, "st4-copies", 256)),
+            word["mean"], word4["mean"], word["deviation"],
+            word4["deviation"], word["p99"], word4["p99"], word["most"],
+            word4["most"]),
+        "ST4 with copies is the smaller at a ring of %s. At a unit of 1 the "
+        "same columns of words pack to %s bytes at a ring of 256, %s per "
+        "cent more than at a unit of 2, and a refill costs %s cycles on the "
+        "mean." % (
+            " and ".join(str(r) for r in smaller) if smaller else "none",
+            figure(wsize(2, "bytes-cap3", 256)),
+            "%.1f" % (100.0 * (wsize(2, "bytes-cap3", 256)
+                               - wsize(2, "both-cap3", 256))
+                      / wsize(2, "both-cap3", 256)),
+            wrefill(2, "bytes-cap3", 256)["mean"]),
+        "The words of the twelve tunes are larger packed than their bytes: "
+        "MAAT under a cap of 3 packs them to %s bytes at a ring of 256 "
+        "against %s for the columns of bytes, since a word changes where "
+        "either of its registers does." % (
+            figure(wsize(2, "both-cap3", 256)),
+            figure(total[("both-cap3", 256)])),
+    ]
+    long3, long4 = wrefill(4, "both-cap3", 256), wrefill(4, "st4-copies", 256)
+    out["longs"] = [
+        "On the longs MAAT under a cap of 3 is %s per cent smaller than ST4 "
+        "with copies at a ring of 256, and its costliest refill is %s "
+        "cycles against %s. Its standard deviation is %s cycles against %s "
+        "and its mean %s against %s, so at a unit of 4 the cap lowers the "
+        "costliest refill and not the spread. A cap of 2 has a deviation of "
+        "%s." % (
+            wunder(4, "both-cap3", "st4-copies", 256), long3["most"],
+            long4["most"], long3["deviation"], long4["deviation"],
+            long3["mean"], long4["mean"],
+            wrefill(4, "both-cap2", 256)["deviation"]),
     ]
     return out
 
@@ -914,6 +1208,9 @@ def check():
 if __name__ == "__main__":
     if sys.argv[1:] == ["run"]:
         run()
+        wide()
+    elif sys.argv[1:] == ["wide"]:
+        wide()
     elif sys.argv[1:] == ["tables"]:
         for name, table in tables().items():
             print("\n%s\n\n%s" % (name, table))
