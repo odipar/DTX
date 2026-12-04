@@ -1,0 +1,145 @@
+tune	coding	ring	file	image	state	period	live	decoder bytes
+5TH_1.YM	st4	32	44300	45748	1080	16	12	286
+5TH_1.YM	st4-copies	32	32356	33832	1080	16	12	302
+5TH_1.YM	st4	64	31460	32908	1464	16	12	286
+5TH_1.YM	st4-copies	64	24116	25592	1464	16	12	302
+5TH_1.YM	st4	128	24172	25620	2232	16	12	286
+5TH_1.YM	st4-copies	128	19272	20748	2232	16	12	302
+5TH_1.YM	st4	256	16100	17548	3768	16	12	286
+5TH_1.YM	st4-copies	256	13772	15248	3768	16	12	302
+5TH_1.YM	st4	512	11656	13104	6840	16	12	286
+5TH_1.YM	st4-copies	512	10128	11604	6840	16	12	302
+5TH_1.YM	st4	1024	7740	9188	12984	16	12	286
+5TH_1.YM	st4-copies	1024	7356	8832	12984	16	12	302
+Amiga Demo - Overscan screen.ym	st4	32	12832	14280	1000	16	11	286
+Amiga Demo - Overscan screen.ym	st4-copies	32	10144	11620	1000	16	11	302
+Amiga Demo - Overscan screen.ym	st4	64	7928	9376	1352	16	11	286
+Amiga Demo - Overscan screen.ym	st4-copies	64	7108	8584	1352	16	11	302
+Amiga Demo - Overscan screen.ym	st4	128	6080	7528	2056	16	11	286
+Amiga Demo - Overscan screen.ym	st4-copies	128	5404	6880	2056	16	11	302
+Amiga Demo - Overscan screen.ym	st4	256	5576	7024	3464	16	11	286
+Amiga Demo - Overscan screen.ym	st4-copies	256	4984	6460	3464	16	11	302
+Amiga Demo - Overscan screen.ym	st4	512	2652	4100	6280	16	11	286
+Amiga Demo - Overscan screen.ym	st4-copies	512	2630	4106	6280	16	11	302
+Amiga Demo - Overscan screen.ym	st4	1024	2646	4094	11912	16	11	286
+Amiga Demo - Overscan screen.ym	st4-copies	1024	2622	4098	11912	16	11	302
+Big - Battle of Britain.ym	st4	32	28724	30172	1000	16	11	286
+Big - Battle of Britain.ym	st4-copies	32	23512	24988	1000	16	11	302
+Big - Battle of Britain.ym	st4	64	17664	19112	1352	16	11	286
+Big - Battle of Britain.ym	st4-copies	64	15056	16532	1352	16	11	302
+Big - Battle of Britain.ym	st4	128	15964	17412	2056	16	11	286
+Big - Battle of Britain.ym	st4-copies	128	13776	15252	2056	16	11	302
+Big - Battle of Britain.ym	st4	256	13496	14944	3464	16	11	286
+Big - Battle of Britain.ym	st4-copies	256	11908	13384	3464	16	11	302
+Big - Battle of Britain.ym	st4	512	10704	12152	6280	16	11	286
+Big - Battle of Britain.ym	st4-copies	512	9860	11336	6280	16	11	302
+Big - Battle of Britain.ym	st4	1024	10016	11464	11912	16	11	286
+Big - Battle of Britain.ym	st4-copies	1024	9396	10872	11912	16	11	302
+Big - Gremlin Music Demo 5.ym	st4	32	11684	13132	1000	16	11	286
+Big - Gremlin Music Demo 5.ym	st4-copies	32	7668	9144	1000	16	11	302
+Big - Gremlin Music Demo 5.ym	st4	64	11116	12564	1352	16	11	286
+Big - Gremlin Music Demo 5.ym	st4-copies	64	7204	8680	1352	16	11	302
+Big - Gremlin Music Demo 5.ym	st4	128	6156	7604	2056	16	11	286
+Big - Gremlin Music Demo 5.ym	st4-copies	128	4924	6400	2056	16	11	302
+Big - Gremlin Music Demo 5.ym	st4	256	5360	6808	3464	16	11	286
+Big - Gremlin Music Demo 5.ym	st4-copies	256	4572	6048	3464	16	11	302
+Big - Gremlin Music Demo 5.ym	st4	512	4408	5856	6280	16	11	286
+Big - Gremlin Music Demo 5.ym	st4-copies	512	4100	5576	6280	16	11	302
+Big - Gremlin Music Demo 5.ym	st4	1024	3838	5286	11912	16	11	286
+Big - Gremlin Music Demo 5.ym	st4-copies	1024	3702	5178	11912	16	11	302
+Big - W.a.r.ym	st4	32	39488	40936	1000	16	11	286
+Big - W.a.r.ym	st4-copies	32	29780	31256	1000	16	11	302
+Big - W.a.r.ym	st4	64	30060	31508	1352	16	11	286
+Big - W.a.r.ym	st4-copies	64	21984	23460	1352	16	11	302
+Big - W.a.r.ym	st4	128	19008	20456	2056	16	11	286
+Big - W.a.r.ym	st4-copies	128	15804	17280	2056	16	11	302
+Big - W.a.r.ym	st4	256	15328	16776	3464	16	11	286
+Big - W.a.r.ym	st4-copies	256	13220	14696	3464	16	11	302
+Big - W.a.r.ym	st4	512	13316	14764	6280	16	11	286
+Big - W.a.r.ym	st4-copies	512	12066	13542	6280	16	11	302
+Big - W.a.r.ym	st4	1024	12150	13598	11912	16	11	286
+Big - W.a.r.ym	st4-copies	1024	11332	12808	11912	16	11	302
+Dragon Flight  2 - King Halfton 2.ym	st4	32	6508	7956	920	16	10	286
+Dragon Flight  2 - King Halfton 2.ym	st4-copies	32	4144	5620	920	16	10	302
+Dragon Flight  2 - King Halfton 2.ym	st4	64	4816	6264	1240	16	10	286
+Dragon Flight  2 - King Halfton 2.ym	st4-copies	64	3460	4936	1240	16	10	302
+Dragon Flight  2 - King Halfton 2.ym	st4	128	3884	5332	1880	16	10	286
+Dragon Flight  2 - King Halfton 2.ym	st4-copies	128	3052	4528	1880	16	10	302
+Dragon Flight  2 - King Halfton 2.ym	st4	256	2672	4120	3160	16	10	286
+Dragon Flight  2 - King Halfton 2.ym	st4-copies	256	2348	3824	3160	16	10	302
+Dragon Flight  2 - King Halfton 2.ym	st4	512	1716	3164	5720	16	10	286
+Dragon Flight  2 - King Halfton 2.ym	st4-copies	512	1672	3148	5720	16	10	302
+Dragon Flight  2 - King Halfton 2.ym	st4	1024	1336	2784	10840	16	10	286
+Dragon Flight  2 - King Halfton 2.ym	st4-copies	1024	1328	2804	10840	16	10	302
+Ghost Battle 3 - level 1.ym	st4	32	22132	23580	1000	16	11	286
+Ghost Battle 3 - level 1.ym	st4-copies	32	18176	19652	1000	16	11	302
+Ghost Battle 3 - level 1.ym	st4	64	15152	16600	1352	16	11	286
+Ghost Battle 3 - level 1.ym	st4-copies	64	13340	14816	1352	16	11	302
+Ghost Battle 3 - level 1.ym	st4	128	13148	14596	2056	16	11	286
+Ghost Battle 3 - level 1.ym	st4-copies	128	11768	13244	2056	16	11	302
+Ghost Battle 3 - level 1.ym	st4	256	6676	8124	3464	16	11	286
+Ghost Battle 3 - level 1.ym	st4-copies	256	6188	7664	3464	16	11	302
+Ghost Battle 3 - level 1.ym	st4	512	4876	6324	6280	16	11	286
+Ghost Battle 3 - level 1.ym	st4-copies	512	4628	6104	6280	16	11	302
+Ghost Battle 3 - level 1.ym	st4	1024	4166	5614	11912	16	11	286
+Ghost Battle 3 - level 1.ym	st4-copies	1024	4082	5558	11912	16	11	302
+Lethal Xcess 2.ym	st4	32	5636	7084	1080	16	12	286
+Lethal Xcess 2.ym	st4-copies	32	4620	6096	1080	16	12	302
+Lethal Xcess 2.ym	st4	64	4036	5484	1464	16	12	286
+Lethal Xcess 2.ym	st4-copies	64	3380	4856	1464	16	12	302
+Lethal Xcess 2.ym	st4	128	3496	4944	2232	16	12	286
+Lethal Xcess 2.ym	st4-copies	128	2940	4416	2232	16	12	302
+Lethal Xcess 2.ym	st4	256	2008	3456	3768	16	12	286
+Lethal Xcess 2.ym	st4-copies	256	1844	3320	3768	16	12	302
+Lethal Xcess 2.ym	st4	512	1468	2916	6840	16	12	286
+Lethal Xcess 2.ym	st4-copies	512	1456	2932	6840	16	12	302
+Lethal Xcess 2.ym	st4	1024	1448	2896	12984	16	12	286
+Lethal Xcess 2.ym	st4-copies	1024	1444	2920	12984	16	12	302
+Ocean Loader.ym	st4	32	26336	27784	1160	16	13	286
+Ocean Loader.ym	st4-copies	32	22720	24196	1160	16	13	302
+Ocean Loader.ym	st4	64	18256	19704	1576	16	13	286
+Ocean Loader.ym	st4-copies	64	16360	17836	1576	16	13	302
+Ocean Loader.ym	st4	128	11152	12600	2408	16	13	286
+Ocean Loader.ym	st4-copies	128	10064	11540	2408	16	13	302
+Ocean Loader.ym	st4	256	9992	11440	4072	16	13	286
+Ocean Loader.ym	st4-copies	256	9056	10532	4072	16	13	302
+Ocean Loader.ym	st4	512	7932	9380	7400	16	13	286
+Ocean Loader.ym	st4-copies	512	7552	9028	7400	16	13	302
+Ocean Loader.ym	st4	1024	5440	6888	14056	16	13	286
+Ocean Loader.ym	st4-copies	1024	5360	6836	14056	16	13	302
+Sid Music #2.ym	st4	32	36640	38088	1240	16	14	286
+Sid Music #2.ym	st4-copies	32	29096	30572	1240	16	14	302
+Sid Music #2.ym	st4	64	31524	32972	1688	16	14	286
+Sid Music #2.ym	st4-copies	64	25950	27426	1688	16	14	302
+Sid Music #2.ym	st4	128	25496	26944	2584	16	14	286
+Sid Music #2.ym	st4-copies	128	21288	22764	2584	16	14	302
+Sid Music #2.ym	st4	256	19012	20460	4376	16	14	286
+Sid Music #2.ym	st4-copies	256	15878	17354	4376	16	14	302
+Sid Music #2.ym	st4	512	14772	16220	7960	16	14	286
+Sid Music #2.ym	st4-copies	512	12986	14462	7960	16	14	302
+Sid Music #2.ym	st4	1024	10946	12394	15128	16	14	286
+Sid Music #2.ym	st4-copies	1024	10250	11726	15128	16	14	302
+Turrican - world 4-3.ym	st4	32	3656	5104	1160	16	13	286
+Turrican - world 4-3.ym	st4-copies	32	3460	4936	1160	16	13	302
+Turrican - world 4-3.ym	st4	64	3184	4632	1576	16	13	286
+Turrican - world 4-3.ym	st4-copies	64	3008	4484	1576	16	13	302
+Turrican - world 4-3.ym	st4	128	2588	4036	2408	16	13	286
+Turrican - world 4-3.ym	st4-copies	128	2464	3940	2408	16	13	302
+Turrican - world 4-3.ym	st4	256	1720	3168	4072	16	13	286
+Turrican - world 4-3.ym	st4-copies	256	1684	3160	4072	16	13	302
+Turrican - world 4-3.ym	st4	512	1516	2964	7400	16	13	286
+Turrican - world 4-3.ym	st4-copies	512	1512	2988	7400	16	13	302
+Turrican - world 4-3.ym	st4	1024	1356	2804	14056	16	13	286
+Turrican - world 4-3.ym	st4-copies	1024	1356	2804	14056	16	13	286
+Union Demo - Thundercats.ym	st4	32	43392	44840	1000	16	11	286
+Union Demo - Thundercats.ym	st4-copies	32	33164	34640	1000	16	11	302
+Union Demo - Thundercats.ym	st4	64	32288	33736	1352	16	11	286
+Union Demo - Thundercats.ym	st4-copies	64	26100	27576	1352	16	11	302
+Union Demo - Thundercats.ym	st4	128	15540	16988	2056	16	11	286
+Union Demo - Thundercats.ym	st4-copies	128	13720	15196	2056	16	11	302
+Union Demo - Thundercats.ym	st4	256	9952	11400	3464	16	11	286
+Union Demo - Thundercats.ym	st4-copies	256	8664	10140	3464	16	11	302
+Union Demo - Thundercats.ym	st4	512	8056	9504	6280	16	11	286
+Union Demo - Thundercats.ym	st4-copies	512	7362	8838	6280	16	11	302
+Union Demo - Thundercats.ym	st4	1024	5734	7182	11912	16	11	286
+Union Demo - Thundercats.ym	st4-copies	1024	5374	6850	11912	16	11	302

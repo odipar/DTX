@@ -1,0 +1,13 @@
+decoder	ring	bytes
+bytelz	32	228
+bytelz	64	228
+bytelz	128	228
+bytelz	256	228
+bytelz	512	228
+bytelz	1024	228
+minyfill	32	190
+minyfill	64	190
+minyfill	128	190
+minyfill	256	190
+minyfill	512	190
+minyfill	1024	190

@@ -1,0 +1,1729 @@
+tune	coding	ring	streams	tokens a refill	most tokens a refill	seconds
+5TH_1.YM	both	32	22623	1.691	13	0.220
+5TH_1.YM	both	64	16064	1.205	13	0.373
+5TH_1.YM	both	128	11585	0.889	13	0.537
+5TH_1.YM	both	256	9626	0.689	13	0.490
+5TH_1.YM	both	512	9340	0.578	13	0.829
+5TH_1.YM	both	1024	9180	0.480	13	1.454
+5TH_1.YM	both-cap2	32	22954	0.983	2	0.216
+5TH_1.YM	both-cap2	64	15544	0.812	2	0.244
+5TH_1.YM	both-cap2	128	12803	0.650	2	0.545
+5TH_1.YM	both-cap2	256	10731	0.478	2	0.502
+5TH_1.YM	both-cap2	512	10303	0.366	2	0.835
+5TH_1.YM	both-cap2	1024	10195	0.305	2	1.449
+5TH_1.YM	both-cap3	32	20443	1.237	3	0.377
+5TH_1.YM	both-cap3	64	16441	0.966	3	0.252
+5TH_1.YM	both-cap3	128	12681	0.752	3	0.546
+5TH_1.YM	both-cap3	256	10597	0.589	3	0.503
+5TH_1.YM	both-cap3	512	10115	0.471	3	0.840
+5TH_1.YM	both-cap3	1024	9897	0.378	3	1.554
+5TH_1.YM	both-cap4	32	24005	1.439	4	0.209
+5TH_1.YM	both-cap4	64	16334	1.061	4	0.260
+5TH_1.YM	both-cap4	128	11971	0.795	4	0.557
+5TH_1.YM	both-cap4	256	9988	0.611	4	0.518
+5TH_1.YM	both-cap4	512	9782	0.507	4	0.998
+5TH_1.YM	both-cap4	1024	9643	0.423	4	1.437
+5TH_1.YM	both-lazy	32	21247	1.660	13	0.260
+5TH_1.YM	both-lazy	64	15128	1.187	13	0.276
+5TH_1.YM	both-lazy	128	11286	0.880	13	0.592
+5TH_1.YM	both-lazy	256	9735	0.705	13	0.542
+5TH_1.YM	both-lazy	512	9404	0.602	13	0.853
+5TH_1.YM	both-lazy	1024	9173	0.498	13	1.479
+5TH_1.YM	both-lazy-cap3	32	19107	1.219	3	0.238
+5TH_1.YM	both-lazy-cap3	64	15835	0.964	3	0.292
+5TH_1.YM	both-lazy-cap3	128	12733	0.756	3	0.570
+5TH_1.YM	both-lazy-cap3	256	10894	0.602	3	0.568
+5TH_1.YM	both-lazy-cap3	512	10262	0.490	3	1.055
+5TH_1.YM	both-lazy-cap3	1024	10034	0.386	3	1.468
+5TH_1.YM	calls	32	24765	1.721	13	0.196
+5TH_1.YM	calls	64	16357	1.207	13	0.228
+5TH_1.YM	calls	128	11788	0.891	13	0.548
+5TH_1.YM	calls	256	9760	0.689	13	0.485
+5TH_1.YM	calls	512	9449	0.578	13	0.833
+5TH_1.YM	calls	1024	9210	0.481	13	1.445
+5TH_1.YM	calls-cap3	32	28518	1.267	3	0.369
+5TH_1.YM	calls-cap3	64	18715	0.977	3	0.257
+5TH_1.YM	calls-cap3	128	13738	0.752	3	0.709
+5TH_1.YM	calls-cap3	256	11072	0.588	3	0.495
+5TH_1.YM	calls-cap3	512	10482	0.470	3	0.841
+5TH_1.YM	calls-cap3	1024	10179	0.379	3	1.441
+5TH_1.YM	calls-lazy	32	23579	1.695	13	0.264
+5TH_1.YM	calls-lazy	64	15482	1.190	13	0.420
+5TH_1.YM	calls-lazy	128	11484	0.882	13	0.556
+5TH_1.YM	calls-lazy	256	9869	0.705	13	0.519
+5TH_1.YM	calls-lazy	512	9513	0.602	13	0.868
+5TH_1.YM	calls-lazy	1024	9208	0.499	13	1.471
+5TH_1.YM	copies	32	39804	1.264	11	0.310
+5TH_1.YM	copies	64	27854	0.895	11	0.239
+5TH_1.YM	copies	128	21066	0.668	11	0.612
+5TH_1.YM	copies	256	14871	0.453	11	0.488
+5TH_1.YM	copies	512	13261	0.358	11	0.847
+5TH_1.YM	copies	1024	11104	0.281	11	1.433
+5TH_1.YM	copies-cap3	32	37925	0.997	3	0.274
+5TH_1.YM	copies-cap3	64	27609	0.783	3	0.303
+5TH_1.YM	copies-cap3	128	20989	0.599	3	0.552
+5TH_1.YM	copies-cap3	256	15220	0.423	3	0.486
+5TH_1.YM	copies-cap3	512	13660	0.331	3	0.834
+5TH_1.YM	copies-cap3	1024	11525	0.260	3	1.435
+5TH_1.YM	greedy	32	47747	1.265	11	0.136
+5TH_1.YM	greedy	64	32722	0.899	11	0.254
+5TH_1.YM	greedy	128	24712	0.671	11	0.540
+5TH_1.YM	greedy	256	16671	0.457	11	0.589
+5TH_1.YM	greedy	512	14665	0.360	11	0.821
+5TH_1.YM	greedy	1024	11418	0.282	11	1.431
+5TH_1.YM	greedy-cap3	32	51457	1.080	3	0.283
+5TH_1.YM	greedy-cap3	64	34802	0.805	3	0.222
+5TH_1.YM	greedy-cap3	128	26159	0.605	3	0.604
+5TH_1.YM	greedy-cap3	256	17493	0.426	3	0.471
+5TH_1.YM	greedy-cap3	512	15417	0.333	3	0.833
+5TH_1.YM	greedy-cap3	1024	12026	0.262	3	1.431
+5TH_1.YM	greedy-plain	32	50833	1.105	7	0.152
+5TH_1.YM	greedy-plain	64	34209	0.798	7	0.220
+5TH_1.YM	greedy-plain	128	25653	0.608	7	0.546
+5TH_1.YM	greedy-plain	256	17110	0.430	7	0.473
+5TH_1.YM	greedy-plain	512	14988	0.336	7	0.824
+5TH_1.YM	greedy-plain	1024	11661	0.262	7	1.455
+5TH_1.YM	lazy	32	47790	1.260	11	0.173
+5TH_1.YM	lazy	64	32822	0.901	11	0.348
+5TH_1.YM	lazy	128	24898	0.674	11	0.559
+5TH_1.YM	lazy	256	16796	0.459	11	0.577
+5TH_1.YM	lazy	512	14695	0.362	11	0.826
+5TH_1.YM	lazy	1024	11444	0.284	11	1.435
+5TH_1.YM	minymiser-refill	32	50017	1.045	0	5.167
+5TH_1.YM	minymiser-refill	64	33355	0.753	0	6.100
+5TH_1.YM	minymiser-refill	128	24786	0.567	0	4.046
+5TH_1.YM	minymiser-refill	256	15747	0.367	0	4.136
+5TH_1.YM	minymiser-refill	512	12137	0.250	0	5.804
+5TH_1.YM	minymiser-refill	1024	8146	0.164	0	4.836
+5TH_1.YM	optimal	32	47646	1.058	7	0.812
+5TH_1.YM	optimal	64	32569	0.786	7	2.046
+5TH_1.YM	optimal	128	24585	0.609	10	1.945
+5TH_1.YM	optimal	256	16567	0.436	10	2.161
+5TH_1.YM	optimal	512	14341	0.354	10	1.797
+5TH_1.YM	optimal	1024	11071	0.289	10	2.549
+5TH_1.YM	optimal-cap3	32	48614	0.990	3	2.223
+5TH_1.YM	optimal-cap3	64	32846	0.762	3	2.388
+5TH_1.YM	optimal-cap3	128	24773	0.592	3	4.899
+5TH_1.YM	optimal-cap3	256	16648	0.430	3	3.145
+5TH_1.YM	optimal-cap3	512	14421	0.349	3	3.948
+5TH_1.YM	optimal-cap3	1024	11138	0.284	3	5.122
+5TH_1.YM	patterns-16	32	46216	0	0	0.000
+5TH_1.YM	patterns-16	64	46216	0	0	0.000
+5TH_1.YM	patterns-16	128	46216	0	0	0.000
+5TH_1.YM	patterns-16	256	46216	0	0	0.000
+5TH_1.YM	patterns-16	512	46216	0	0	0.000
+5TH_1.YM	patterns-16	1024	46216	0	0	0.000
+5TH_1.YM	patterns-32	32	39408	0	0	0.000
+5TH_1.YM	patterns-32	64	39408	0	0	0.000
+5TH_1.YM	patterns-32	128	39408	0	0	0.000
+5TH_1.YM	patterns-32	256	39408	0	0	0.000
+5TH_1.YM	patterns-32	512	39408	0	0	0.000
+5TH_1.YM	patterns-32	1024	39408	0	0	0.000
+5TH_1.YM	patterns-64	32	45400	0	0	0.000
+5TH_1.YM	patterns-64	64	45400	0	0	0.000
+5TH_1.YM	patterns-64	128	45400	0	0	0.000
+5TH_1.YM	patterns-64	256	45400	0	0	0.000
+5TH_1.YM	patterns-64	512	45400	0	0	0.000
+5TH_1.YM	patterns-64	1024	45400	0	0	0.000
+5TH_1.YM	rle	32	119332	0	0	0.501
+5TH_1.YM	rle	64	119332	0	0	0.815
+5TH_1.YM	rle	128	119332	0	0	1.383
+5TH_1.YM	rle	256	119332	0	0	0.849
+5TH_1.YM	rle	512	119332	0	0	1.203
+5TH_1.YM	rle	1024	119332	0	0	2.064
+5TH_1.YM	st4	32	44064	0	0	1.005
+5TH_1.YM	st4	64	31224	0	0	1.405
+5TH_1.YM	st4	128	23936	0	0	0.881
+5TH_1.YM	st4	256	15864	0	0	0.905
+5TH_1.YM	st4	512	11420	0	0	1.472
+5TH_1.YM	st4	1024	7504	0	0	1.237
+5TH_1.YM	st4-copies	32	32120	0	0	6.655
+5TH_1.YM	st4-copies	64	23880	0	0	6.467
+5TH_1.YM	st4-copies	128	19036	0	0	6.570
+5TH_1.YM	st4-copies	256	13536	0	0	10.844
+5TH_1.YM	st4-copies	512	9892	0	0	11.303
+5TH_1.YM	st4-copies	1024	7120	0	0	9.628
+Amiga Demo - Overscan screen.ym	both	32	7224	1.585	11	0.083
+Amiga Demo - Overscan screen.ym	both	64	4182	0.884	8	0.067
+Amiga Demo - Overscan screen.ym	both	128	3514	0.679	8	0.101
+Amiga Demo - Overscan screen.ym	both	256	3544	0.669	8	0.198
+Amiga Demo - Overscan screen.ym	both	512	3109	0.371	7	0.326
+Amiga Demo - Overscan screen.ym	both	1024	3169	0.361	7	0.590
+Amiga Demo - Overscan screen.ym	both-cap2	32	6977	0.974	2	0.089
+Amiga Demo - Overscan screen.ym	both-cap2	64	4971	0.704	2	0.094
+Amiga Demo - Overscan screen.ym	both-cap2	128	4057	0.531	2	0.099
+Amiga Demo - Overscan screen.ym	both-cap2	256	4062	0.528	2	0.150
+Amiga Demo - Overscan screen.ym	both-cap2	512	3573	0.305	2	0.284
+Amiga Demo - Overscan screen.ym	both-cap2	1024	3557	0.294	2	0.554
+Amiga Demo - Overscan screen.ym	both-cap3	32	5901	1.157	3	0.092
+Amiga Demo - Overscan screen.ym	both-cap3	64	4344	0.787	3	0.067
+Amiga Demo - Overscan screen.ym	both-cap3	128	3627	0.594	3	0.135
+Amiga Demo - Overscan screen.ym	both-cap3	256	3636	0.593	3	0.151
+Amiga Demo - Overscan screen.ym	both-cap3	512	3229	0.344	3	0.281
+Amiga Demo - Overscan screen.ym	both-cap3	1024	3268	0.334	3	0.552
+Amiga Demo - Overscan screen.ym	both-cap4	32	6416	1.291	4	0.080
+Amiga Demo - Overscan screen.ym	both-cap4	64	4324	0.851	4	0.064
+Amiga Demo - Overscan screen.ym	both-cap4	128	3594	0.653	4	0.110
+Amiga Demo - Overscan screen.ym	both-cap4	256	3608	0.645	4	0.149
+Amiga Demo - Overscan screen.ym	both-cap4	512	3137	0.363	4	0.284
+Amiga Demo - Overscan screen.ym	both-cap4	1024	3195	0.353	4	0.554
+Amiga Demo - Overscan screen.ym	both-lazy	32	6553	1.545	12	0.094
+Amiga Demo - Overscan screen.ym	both-lazy	64	4182	0.914	9	0.078
+Amiga Demo - Overscan screen.ym	both-lazy	128	3504	0.693	9	0.113
+Amiga Demo - Overscan screen.ym	both-lazy	256	3563	0.680	9	0.161
+Amiga Demo - Overscan screen.ym	both-lazy	512	3183	0.377	9	0.295
+Amiga Demo - Overscan screen.ym	both-lazy	1024	3187	0.367	9	0.556
+Amiga Demo - Overscan screen.ym	both-lazy-cap3	32	5744	1.153	3	0.095
+Amiga Demo - Overscan screen.ym	both-lazy-cap3	64	4498	0.795	3	0.087
+Amiga Demo - Overscan screen.ym	both-lazy-cap3	128	3556	0.582	3	0.113
+Amiga Demo - Overscan screen.ym	both-lazy-cap3	256	3622	0.584	3	0.162
+Amiga Demo - Overscan screen.ym	both-lazy-cap3	512	3249	0.351	3	0.288
+Amiga Demo - Overscan screen.ym	both-lazy-cap3	1024	3261	0.341	3	0.558
+Amiga Demo - Overscan screen.ym	calls	32	7612	1.595	11	0.070
+Amiga Demo - Overscan screen.ym	calls	64	4283	0.889	8	0.128
+Amiga Demo - Overscan screen.ym	calls	128	3543	0.680	8	0.100
+Amiga Demo - Overscan screen.ym	calls	256	3549	0.669	8	0.141
+Amiga Demo - Overscan screen.ym	calls	512	3114	0.371	7	0.283
+Amiga Demo - Overscan screen.ym	calls	1024	3174	0.361	7	0.550
+Amiga Demo - Overscan screen.ym	calls-cap3	32	8906	1.175	3	0.085
+Amiga Demo - Overscan screen.ym	calls-cap3	64	4764	0.797	3	0.097
+Amiga Demo - Overscan screen.ym	calls-cap3	128	3756	0.596	3	0.104
+Amiga Demo - Overscan screen.ym	calls-cap3	256	3709	0.596	3	0.148
+Amiga Demo - Overscan screen.ym	calls-cap3	512	3241	0.344	3	0.300
+Amiga Demo - Overscan screen.ym	calls-cap3	1024	3277	0.334	3	0.551
+Amiga Demo - Overscan screen.ym	calls-lazy	32	6946	1.554	12	0.091
+Amiga Demo - Overscan screen.ym	calls-lazy	64	4242	0.917	9	0.070
+Amiga Demo - Overscan screen.ym	calls-lazy	128	3533	0.695	9	0.104
+Amiga Demo - Overscan screen.ym	calls-lazy	256	3568	0.680	9	0.200
+Amiga Demo - Overscan screen.ym	calls-lazy	512	3188	0.377	9	0.344
+Amiga Demo - Overscan screen.ym	calls-lazy	1024	3192	0.367	9	0.599
+Amiga Demo - Overscan screen.ym	copies	32	12206	1.230	10	0.074
+Amiga Demo - Overscan screen.ym	copies	64	7328	0.712	8	0.061
+Amiga Demo - Overscan screen.ym	copies	128	5589	0.533	8	0.094
+Amiga Demo - Overscan screen.ym	copies	256	5395	0.518	8	0.140
+Amiga Demo - Overscan screen.ym	copies	512	3634	0.275	7	0.282
+Amiga Demo - Overscan screen.ym	copies	1024	3622	0.268	7	0.570
+Amiga Demo - Overscan screen.ym	copies-cap3	32	11155	0.989	3	0.075
+Amiga Demo - Overscan screen.ym	copies-cap3	64	7349	0.675	3	0.108
+Amiga Demo - Overscan screen.ym	copies-cap3	128	5665	0.509	3	0.094
+Amiga Demo - Overscan screen.ym	copies-cap3	256	5484	0.493	3	0.151
+Amiga Demo - Overscan screen.ym	copies-cap3	512	3735	0.267	3	0.277
+Amiga Demo - Overscan screen.ym	copies-cap3	1024	3706	0.261	3	0.549
+Amiga Demo - Overscan screen.ym	greedy	32	13750	1.205	10	0.072
+Amiga Demo - Overscan screen.ym	greedy	64	7854	0.711	8	0.062
+Amiga Demo - Overscan screen.ym	greedy	128	6041	0.533	8	0.099
+Amiga Demo - Overscan screen.ym	greedy	256	5831	0.518	8	0.162
+Amiga Demo - Overscan screen.ym	greedy	512	3647	0.275	7	0.276
+Amiga Demo - Overscan screen.ym	greedy	1024	3635	0.268	7	0.548
+Amiga Demo - Overscan screen.ym	greedy-cap3	32	15618	0.988	3	0.072
+Amiga Demo - Overscan screen.ym	greedy-cap3	64	8158	0.676	3	0.067
+Amiga Demo - Overscan screen.ym	greedy-cap3	128	6293	0.510	3	0.104
+Amiga Demo - Overscan screen.ym	greedy-cap3	256	6102	0.497	3	0.144
+Amiga Demo - Overscan screen.ym	greedy-cap3	512	3768	0.267	3	0.277
+Amiga Demo - Overscan screen.ym	greedy-cap3	1024	3736	0.261	3	0.570
+Amiga Demo - Overscan screen.ym	greedy-plain	32	14982	1.082	8	0.070
+Amiga Demo - Overscan screen.ym	greedy-plain	64	8314	0.691	8	0.063
+Amiga Demo - Overscan screen.ym	greedy-plain	128	6403	0.515	8	0.095
+Amiga Demo - Overscan screen.ym	greedy-plain	256	6174	0.502	8	0.138
+Amiga Demo - Overscan screen.ym	greedy-plain	512	3808	0.268	6	0.281
+Amiga Demo - Overscan screen.ym	greedy-plain	1024	3782	0.262	6	0.544
+Amiga Demo - Overscan screen.ym	lazy	32	13933	1.192	10	0.083
+Amiga Demo - Overscan screen.ym	lazy	64	7960	0.717	8	0.064
+Amiga Demo - Overscan screen.ym	lazy	128	6131	0.537	8	0.102
+Amiga Demo - Overscan screen.ym	lazy	256	5928	0.522	8	0.151
+Amiga Demo - Overscan screen.ym	lazy	512	3673	0.279	7	0.281
+Amiga Demo - Overscan screen.ym	lazy	1024	3662	0.273	7	0.548
+Amiga Demo - Overscan screen.ym	minymiser-refill	32	14814	1.018	0	1.524
+Amiga Demo - Overscan screen.ym	minymiser-refill	64	8010	0.635	0	1.296
+Amiga Demo - Overscan screen.ym	minymiser-refill	128	6094	0.458	0	1.254
+Amiga Demo - Overscan screen.ym	minymiser-refill	256	5789	0.419	0	1.382
+Amiga Demo - Overscan screen.ym	minymiser-refill	512	2747	0.175	0	1.297
+Amiga Demo - Overscan screen.ym	minymiser-refill	1024	2745	0.168	0	1.597
+Amiga Demo - Overscan screen.ym	optimal	32	13633	1.109	8	0.327
+Amiga Demo - Overscan screen.ym	optimal	64	7801	0.715	8	0.241
+Amiga Demo - Overscan screen.ym	optimal	128	5990	0.539	8	0.315
+Amiga Demo - Overscan screen.ym	optimal	256	5788	0.525	8	0.434
+Amiga Demo - Overscan screen.ym	optimal	512	3522	0.306	7	0.614
+Amiga Demo - Overscan screen.ym	optimal	1024	3487	0.300	7	0.886
+Amiga Demo - Overscan screen.ym	optimal-cap3	32	14057	0.986	3	0.693
+Amiga Demo - Overscan screen.ym	optimal-cap3	64	7886	0.696	3	0.740
+Amiga Demo - Overscan screen.ym	optimal-cap3	128	6045	0.530	3	0.829
+Amiga Demo - Overscan screen.ym	optimal-cap3	256	5832	0.516	3	0.903
+Amiga Demo - Overscan screen.ym	optimal-cap3	512	3546	0.302	3	1.252
+Amiga Demo - Overscan screen.ym	optimal-cap3	1024	3509	0.295	3	1.973
+Amiga Demo - Overscan screen.ym	patterns-16	32	15392	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-16	64	15392	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-16	128	15392	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-16	256	15392	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-16	512	15392	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-16	1024	15392	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-32	32	15024	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-32	64	15024	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-32	128	15024	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-32	256	15024	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-32	512	15024	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-32	1024	15024	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-64	32	16100	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-64	64	16100	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-64	128	16100	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-64	256	16100	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-64	512	16100	0	0	0.000
+Amiga Demo - Overscan screen.ym	patterns-64	1024	16100	0	0	0.000
+Amiga Demo - Overscan screen.ym	rle	32	41505	0	0	0.309
+Amiga Demo - Overscan screen.ym	rle	64	41505	0	0	0.169
+Amiga Demo - Overscan screen.ym	rle	128	41505	0	0	0.189
+Amiga Demo - Overscan screen.ym	rle	256	41505	0	0	0.260
+Amiga Demo - Overscan screen.ym	rle	512	41505	0	0	0.400
+Amiga Demo - Overscan screen.ym	rle	1024	41505	0	0	0.655
+Amiga Demo - Overscan screen.ym	st4	32	12608	0	0	0.687
+Amiga Demo - Overscan screen.ym	st4	64	7704	0	0	0.599
+Amiga Demo - Overscan screen.ym	st4	128	5856	0	0	0.563
+Amiga Demo - Overscan screen.ym	st4	256	5352	0	0	0.709
+Amiga Demo - Overscan screen.ym	st4	512	2428	0	0	0.655
+Amiga Demo - Overscan screen.ym	st4	1024	2422	0	0	0.651
+Amiga Demo - Overscan screen.ym	st4-copies	32	9920	0	0	1.596
+Amiga Demo - Overscan screen.ym	st4-copies	64	6884	0	0	1.754
+Amiga Demo - Overscan screen.ym	st4-copies	128	5180	0	0	2.181
+Amiga Demo - Overscan screen.ym	st4-copies	256	4760	0	0	1.931
+Amiga Demo - Overscan screen.ym	st4-copies	512	2406	0	0	2.104
+Amiga Demo - Overscan screen.ym	st4-copies	1024	2398	0	0	2.745
+Big - Battle of Britain.ym	both	32	17311	1.713	11	0.157
+Big - Battle of Britain.ym	both	64	12391	1.102	9	0.272
+Big - Battle of Britain.ym	both	128	10906	0.981	9	0.358
+Big - Battle of Britain.ym	both	256	9927	0.870	8	0.347
+Big - Battle of Britain.ym	both	512	9303	0.690	8	0.574
+Big - Battle of Britain.ym	both	1024	9171	0.630	8	1.195
+Big - Battle of Britain.ym	both-cap2	32	17364	1.146	2	0.149
+Big - Battle of Britain.ym	both-cap2	64	13416	0.717	2	0.198
+Big - Battle of Britain.ym	both-cap2	128	12326	0.657	2	0.335
+Big - Battle of Britain.ym	both-cap2	256	11298	0.624	2	0.441
+Big - Battle of Britain.ym	both-cap2	512	10864	0.513	2	0.534
+Big - Battle of Britain.ym	both-cap2	1024	10556	0.488	2	1.195
+Big - Battle of Britain.ym	both-cap3	32	17482	1.417	3	0.237
+Big - Battle of Britain.ym	both-cap3	64	12378	0.878	3	0.147
+Big - Battle of Britain.ym	both-cap3	128	11240	0.798	3	0.343
+Big - Battle of Britain.ym	both-cap3	256	10436	0.737	3	0.286
+Big - Battle of Britain.ym	both-cap3	512	9831	0.607	3	0.536
+Big - Battle of Britain.ym	both-cap3	1024	9694	0.564	3	1.195
+Big - Battle of Britain.ym	both-cap4	32	17645	1.536	4	0.143
+Big - Battle of Britain.ym	both-cap4	64	12817	0.986	4	0.238
+Big - Battle of Britain.ym	both-cap4	128	11344	0.899	4	0.458
+Big - Battle of Britain.ym	both-cap4	256	10310	0.813	4	0.281
+Big - Battle of Britain.ym	both-cap4	512	9553	0.653	4	0.579
+Big - Battle of Britain.ym	both-cap4	1024	9383	0.601	4	1.193
+Big - Battle of Britain.ym	both-lazy	32	15796	1.611	9	0.160
+Big - Battle of Britain.ym	both-lazy	64	11298	1.007	9	0.266
+Big - Battle of Britain.ym	both-lazy	128	10407	0.928	9	0.353
+Big - Battle of Britain.ym	both-lazy	256	9669	0.847	9	0.464
+Big - Battle of Britain.ym	both-lazy	512	9173	0.666	9	0.552
+Big - Battle of Britain.ym	both-lazy	1024	9005	0.606	9	1.214
+Big - Battle of Britain.ym	both-lazy-cap3	32	17107	1.395	3	0.181
+Big - Battle of Britain.ym	both-lazy-cap3	64	11996	0.826	3	0.253
+Big - Battle of Britain.ym	both-lazy-cap3	128	11043	0.765	3	0.360
+Big - Battle of Britain.ym	both-lazy-cap3	256	10475	0.713	3	0.342
+Big - Battle of Britain.ym	both-lazy-cap3	512	9759	0.588	3	0.652
+Big - Battle of Britain.ym	both-lazy-cap3	1024	9589	0.543	3	1.207
+Big - Battle of Britain.ym	calls	32	17850	1.686	11	0.138
+Big - Battle of Britain.ym	calls	64	12848	1.081	11	0.138
+Big - Battle of Britain.ym	calls	128	11258	0.964	9	0.331
+Big - Battle of Britain.ym	calls	256	10229	0.867	8	0.284
+Big - Battle of Britain.ym	calls	512	9423	0.691	9	0.526
+Big - Battle of Britain.ym	calls	1024	9253	0.631	8	1.177
+Big - Battle of Britain.ym	calls-cap3	32	18715	1.409	3	0.140
+Big - Battle of Britain.ym	calls-cap3	64	13959	0.870	3	0.147
+Big - Battle of Britain.ym	calls-cap3	128	12496	0.801	3	0.337
+Big - Battle of Britain.ym	calls-cap3	256	11293	0.734	3	0.280
+Big - Battle of Britain.ym	calls-cap3	512	10107	0.610	3	0.526
+Big - Battle of Britain.ym	calls-cap3	1024	9899	0.566	3	1.189
+Big - Battle of Britain.ym	calls-lazy	32	16352	1.575	9	0.160
+Big - Battle of Britain.ym	calls-lazy	64	11819	0.982	9	0.412
+Big - Battle of Britain.ym	calls-lazy	128	10794	0.906	9	0.351
+Big - Battle of Britain.ym	calls-lazy	256	9950	0.835	9	0.302
+Big - Battle of Britain.ym	calls-lazy	512	9282	0.665	9	0.547
+Big - Battle of Britain.ym	calls-lazy	1024	9078	0.606	9	1.204
+Big - Battle of Britain.ym	copies	32	25391	1.243	8	0.118
+Big - Battle of Britain.ym	copies	64	16961	0.796	8	0.179
+Big - Battle of Britain.ym	copies	128	15560	0.733	8	0.368
+Big - Battle of Britain.ym	copies	256	14001	0.667	8	0.279
+Big - Battle of Britain.ym	copies	512	12669	0.543	8	0.574
+Big - Battle of Britain.ym	copies	1024	12198	0.503	8	1.173
+Big - Battle of Britain.ym	copies-cap3	32	25947	1.125	3	0.202
+Big - Battle of Britain.ym	copies-cap3	64	17335	0.701	3	0.204
+Big - Battle of Britain.ym	copies-cap3	128	15818	0.648	3	0.333
+Big - Battle of Britain.ym	copies-cap3	256	14348	0.593	3	0.288
+Big - Battle of Britain.ym	copies-cap3	512	12956	0.489	3	0.559
+Big - Battle of Britain.ym	copies-cap3	1024	12481	0.460	3	1.176
+Big - Battle of Britain.ym	greedy	32	29410	1.197	8	0.160
+Big - Battle of Britain.ym	greedy	64	18961	0.760	8	0.123
+Big - Battle of Britain.ym	greedy	128	17147	0.711	8	0.319
+Big - Battle of Britain.ym	greedy	256	15216	0.656	8	0.275
+Big - Battle of Britain.ym	greedy	512	13413	0.542	8	0.526
+Big - Battle of Britain.ym	greedy	1024	12791	0.504	8	1.179
+Big - Battle of Britain.ym	greedy-cap3	32	31082	1.113	3	0.116
+Big - Battle of Britain.ym	greedy-cap3	64	20017	0.689	3	0.212
+Big - Battle of Britain.ym	greedy-cap3	128	18256	0.647	3	0.366
+Big - Battle of Britain.ym	greedy-cap3	256	16311	0.595	3	0.273
+Big - Battle of Britain.ym	greedy-cap3	512	14245	0.493	3	0.569
+Big - Battle of Britain.ym	greedy-cap3	1024	13499	0.463	3	1.178
+Big - Battle of Britain.ym	greedy-plain	32	31541	1.134	6	0.111
+Big - Battle of Britain.ym	greedy-plain	64	19848	0.727	8	0.116
+Big - Battle of Britain.ym	greedy-plain	128	17822	0.680	8	0.322
+Big - Battle of Britain.ym	greedy-plain	256	15728	0.625	8	0.271
+Big - Battle of Britain.ym	greedy-plain	512	13734	0.514	8	0.521
+Big - Battle of Britain.ym	greedy-plain	1024	13065	0.479	8	1.170
+Big - Battle of Britain.ym	lazy	32	29328	1.186	8	0.156
+Big - Battle of Britain.ym	lazy	64	18905	0.751	8	0.122
+Big - Battle of Britain.ym	lazy	128	17158	0.707	8	0.328
+Big - Battle of Britain.ym	lazy	256	15241	0.652	8	0.276
+Big - Battle of Britain.ym	lazy	512	13370	0.545	8	0.525
+Big - Battle of Britain.ym	lazy	1024	12688	0.508	8	1.174
+Big - Battle of Britain.ym	minymiser-refill	32	31326	1.094	0	2.782
+Big - Battle of Britain.ym	minymiser-refill	64	19147	0.659	0	2.384
+Big - Battle of Britain.ym	minymiser-refill	128	17166	0.612	0	2.619
+Big - Battle of Britain.ym	minymiser-refill	256	14703	0.530	0	2.414
+Big - Battle of Britain.ym	minymiser-refill	512	12244	0.436	0	2.572
+Big - Battle of Britain.ym	minymiser-refill	1024	11804	0.402	0	4.198
+Big - Battle of Britain.ym	optimal	32	29233	1.153	6	0.722
+Big - Battle of Britain.ym	optimal	64	18804	0.723	5	0.544
+Big - Battle of Britain.ym	optimal	128	17030	0.675	5	0.780
+Big - Battle of Britain.ym	optimal	256	15088	0.619	5	0.751
+Big - Battle of Britain.ym	optimal	512	12947	0.532	5	1.046
+Big - Battle of Britain.ym	optimal	1024	12253	0.502	5	1.718
+Big - Battle of Britain.ym	optimal-cap3	32	29644	1.111	3	1.171
+Big - Battle of Britain.ym	optimal-cap3	64	19187	0.689	3	2.515
+Big - Battle of Britain.ym	optimal-cap3	128	17369	0.642	3	1.962
+Big - Battle of Britain.ym	optimal-cap3	256	15416	0.589	3	1.718
+Big - Battle of Britain.ym	optimal-cap3	512	13176	0.511	3	2.457
+Big - Battle of Britain.ym	optimal-cap3	1024	12435	0.484	3	3.472
+Big - Battle of Britain.ym	patterns-16	32	35040	0	0	0.000
+Big - Battle of Britain.ym	patterns-16	64	35040	0	0	0.000
+Big - Battle of Britain.ym	patterns-16	128	35040	0	0	0.000
+Big - Battle of Britain.ym	patterns-16	256	35040	0	0	0.000
+Big - Battle of Britain.ym	patterns-16	512	35040	0	0	0.000
+Big - Battle of Britain.ym	patterns-16	1024	35040	0	0	0.000
+Big - Battle of Britain.ym	patterns-32	32	32104	0	0	0.000
+Big - Battle of Britain.ym	patterns-32	64	32104	0	0	0.000
+Big - Battle of Britain.ym	patterns-32	128	32104	0	0	0.000
+Big - Battle of Britain.ym	patterns-32	256	32104	0	0	0.000
+Big - Battle of Britain.ym	patterns-32	512	32104	0	0	0.000
+Big - Battle of Britain.ym	patterns-32	1024	32104	0	0	0.000
+Big - Battle of Britain.ym	patterns-64	32	33780	0	0	0.000
+Big - Battle of Britain.ym	patterns-64	64	33780	0	0	0.000
+Big - Battle of Britain.ym	patterns-64	128	33780	0	0	0.000
+Big - Battle of Britain.ym	patterns-64	256	33780	0	0	0.000
+Big - Battle of Britain.ym	patterns-64	512	33780	0	0	0.000
+Big - Battle of Britain.ym	patterns-64	1024	33780	0	0	0.000
+Big - Battle of Britain.ym	rle	32	69933	0	0	0.534
+Big - Battle of Britain.ym	rle	64	69933	0	0	0.310
+Big - Battle of Britain.ym	rle	128	69933	0	0	0.830
+Big - Battle of Britain.ym	rle	256	69933	0	0	0.503
+Big - Battle of Britain.ym	rle	512	69933	0	0	0.729
+Big - Battle of Britain.ym	rle	1024	69933	0	0	1.463
+Big - Battle of Britain.ym	st4	32	28500	0	0	0.941
+Big - Battle of Britain.ym	st4	64	17440	0	0	0.856
+Big - Battle of Britain.ym	st4	128	15740	0	0	0.714
+Big - Battle of Britain.ym	st4	256	13272	0	0	0.735
+Big - Battle of Britain.ym	st4	512	10480	0	0	1.107
+Big - Battle of Britain.ym	st4	1024	9792	0	0	0.840
+Big - Battle of Britain.ym	st4-copies	32	23288	0	0	3.949
+Big - Battle of Britain.ym	st4-copies	64	14832	0	0	4.146
+Big - Battle of Britain.ym	st4-copies	128	13552	0	0	4.434
+Big - Battle of Britain.ym	st4-copies	256	11684	0	0	5.867
+Big - Battle of Britain.ym	st4-copies	512	9636	0	0	5.234
+Big - Battle of Britain.ym	st4-copies	1024	9172	0	0	5.312
+Big - Gremlin Music Demo 5.ym	both	32	6487	1.313	11	0.065
+Big - Gremlin Music Demo 5.ym	both	64	6094	1.227	11	0.063
+Big - Gremlin Music Demo 5.ym	both	128	4642	0.712	10	0.117
+Big - Gremlin Music Demo 5.ym	both	256	4227	0.626	11	0.138
+Big - Gremlin Music Demo 5.ym	both	512	4026	0.513	10	0.291
+Big - Gremlin Music Demo 5.ym	both	1024	3779	0.435	10	0.672
+Big - Gremlin Music Demo 5.ym	both-cap2	32	7506	0.927	2	0.084
+Big - Gremlin Music Demo 5.ym	both-cap2	64	6964	0.853	2	0.059
+Big - Gremlin Music Demo 5.ym	both-cap2	128	5307	0.556	2	0.107
+Big - Gremlin Music Demo 5.ym	both-cap2	256	4887	0.491	2	0.146
+Big - Gremlin Music Demo 5.ym	both-cap2	512	4603	0.420	2	0.290
+Big - Gremlin Music Demo 5.ym	both-cap2	1024	4270	0.371	2	0.660
+Big - Gremlin Music Demo 5.ym	both-cap3	32	6703	1.072	3	0.068
+Big - Gremlin Music Demo 5.ym	both-cap3	64	6500	1.003	3	0.113
+Big - Gremlin Music Demo 5.ym	both-cap3	128	4897	0.639	3	0.110
+Big - Gremlin Music Demo 5.ym	both-cap3	256	4458	0.576	3	0.137
+Big - Gremlin Music Demo 5.ym	both-cap3	512	4190	0.490	3	0.288
+Big - Gremlin Music Demo 5.ym	both-cap3	1024	3906	0.420	3	0.664
+Big - Gremlin Music Demo 5.ym	both-cap4	32	6827	1.171	4	0.081
+Big - Gremlin Music Demo 5.ym	both-cap4	64	6462	1.111	4	0.065
+Big - Gremlin Music Demo 5.ym	both-cap4	128	4669	0.668	4	0.103
+Big - Gremlin Music Demo 5.ym	both-cap4	256	4279	0.595	4	0.144
+Big - Gremlin Music Demo 5.ym	both-cap4	512	4036	0.498	4	0.288
+Big - Gremlin Music Demo 5.ym	both-cap4	1024	3791	0.427	4	0.667
+Big - Gremlin Music Demo 5.ym	both-lazy	32	6466	1.322	11	0.086
+Big - Gremlin Music Demo 5.ym	both-lazy	64	6016	1.271	11	0.070
+Big - Gremlin Music Demo 5.ym	both-lazy	128	4598	0.758	10	0.115
+Big - Gremlin Music Demo 5.ym	both-lazy	256	4221	0.664	10	0.142
+Big - Gremlin Music Demo 5.ym	both-lazy	512	4066	0.555	10	0.292
+Big - Gremlin Music Demo 5.ym	both-lazy	1024	3829	0.450	10	0.668
+Big - Gremlin Music Demo 5.ym	both-lazy-cap3	32	6581	1.065	3	0.081
+Big - Gremlin Music Demo 5.ym	both-lazy-cap3	64	6458	1.022	3	0.086
+Big - Gremlin Music Demo 5.ym	both-lazy-cap3	128	4816	0.637	3	0.122
+Big - Gremlin Music Demo 5.ym	both-lazy-cap3	256	4447	0.577	3	0.143
+Big - Gremlin Music Demo 5.ym	both-lazy-cap3	512	4210	0.497	3	0.299
+Big - Gremlin Music Demo 5.ym	both-lazy-cap3	1024	3971	0.427	3	0.666
+Big - Gremlin Music Demo 5.ym	calls	32	6982	1.272	11	0.070
+Big - Gremlin Music Demo 5.ym	calls	64	6464	1.181	11	0.066
+Big - Gremlin Music Demo 5.ym	calls	128	4874	0.686	10	0.122
+Big - Gremlin Music Demo 5.ym	calls	256	4346	0.608	11	0.143
+Big - Gremlin Music Demo 5.ym	calls	512	4146	0.502	10	0.292
+Big - Gremlin Music Demo 5.ym	calls	1024	3831	0.429	10	0.658
+Big - Gremlin Music Demo 5.ym	calls-cap3	32	7749	1.056	3	0.091
+Big - Gremlin Music Demo 5.ym	calls-cap3	64	7556	0.985	3	0.064
+Big - Gremlin Music Demo 5.ym	calls-cap3	128	5076	0.617	3	0.102
+Big - Gremlin Music Demo 5.ym	calls-cap3	256	4545	0.558	3	0.137
+Big - Gremlin Music Demo 5.ym	calls-cap3	512	4313	0.479	3	0.283
+Big - Gremlin Music Demo 5.ym	calls-cap3	1024	3949	0.414	3	0.658
+Big - Gremlin Music Demo 5.ym	calls-lazy	32	6994	1.274	11	0.103
+Big - Gremlin Music Demo 5.ym	calls-lazy	64	6422	1.223	11	0.069
+Big - Gremlin Music Demo 5.ym	calls-lazy	128	4866	0.731	10	0.114
+Big - Gremlin Music Demo 5.ym	calls-lazy	256	4365	0.644	10	0.143
+Big - Gremlin Music Demo 5.ym	calls-lazy	512	4186	0.542	10	0.290
+Big - Gremlin Music Demo 5.ym	calls-lazy	1024	3873	0.443	10	0.657
+Big - Gremlin Music Demo 5.ym	copies	32	9364	1.022	10	0.068
+Big - Gremlin Music Demo 5.ym	copies	64	8883	0.983	10	0.060
+Big - Gremlin Music Demo 5.ym	copies	128	5326	0.516	8	0.102
+Big - Gremlin Music Demo 5.ym	copies	256	4741	0.474	8	0.128
+Big - Gremlin Music Demo 5.ym	copies	512	4435	0.410	8	0.281
+Big - Gremlin Music Demo 5.ym	copies	1024	4156	0.362	8	0.682
+Big - Gremlin Music Demo 5.ym	copies-cap3	32	8847	0.874	3	0.073
+Big - Gremlin Music Demo 5.ym	copies-cap3	64	8431	0.838	3	0.058
+Big - Gremlin Music Demo 5.ym	copies-cap3	128	5447	0.496	3	0.122
+Big - Gremlin Music Demo 5.ym	copies-cap3	256	4900	0.458	3	0.133
+Big - Gremlin Music Demo 5.ym	copies-cap3	512	4561	0.398	3	0.310
+Big - Gremlin Music Demo 5.ym	copies-cap3	1024	4252	0.355	3	0.651
+Big - Gremlin Music Demo 5.ym	greedy	32	12272	0.945	10	0.068
+Big - Gremlin Music Demo 5.ym	greedy	64	11290	0.920	10	0.056
+Big - Gremlin Music Demo 5.ym	greedy	128	5981	0.476	8	0.105
+Big - Gremlin Music Demo 5.ym	greedy	256	5166	0.452	8	0.166
+Big - Gremlin Music Demo 5.ym	greedy	512	4705	0.400	8	0.282
+Big - Gremlin Music Demo 5.ym	greedy	1024	4265	0.356	8	0.657
+Big - Gremlin Music Demo 5.ym	greedy-cap3	32	12573	0.824	3	0.066
+Big - Gremlin Music Demo 5.ym	greedy-cap3	64	11608	0.802	3	0.057
+Big - Gremlin Music Demo 5.ym	greedy-cap3	128	6129	0.460	3	0.100
+Big - Gremlin Music Demo 5.ym	greedy-cap3	256	5346	0.439	3	0.130
+Big - Gremlin Music Demo 5.ym	greedy-cap3	512	4846	0.390	3	0.284
+Big - Gremlin Music Demo 5.ym	greedy-cap3	1024	4362	0.350	3	0.684
+Big - Gremlin Music Demo 5.ym	greedy-plain	32	13267	0.856	6	0.062
+Big - Gremlin Music Demo 5.ym	greedy-plain	64	12100	0.833	6	0.056
+Big - Gremlin Music Demo 5.ym	greedy-plain	128	6152	0.468	6	0.100
+Big - Gremlin Music Demo 5.ym	greedy-plain	256	5297	0.445	5	0.132
+Big - Gremlin Music Demo 5.ym	greedy-plain	512	4788	0.393	5	0.279
+Big - Gremlin Music Demo 5.ym	greedy-plain	1024	4332	0.349	5	0.650
+Big - Gremlin Music Demo 5.ym	lazy	32	12289	0.936	10	0.068
+Big - Gremlin Music Demo 5.ym	lazy	64	11334	0.918	10	0.058
+Big - Gremlin Music Demo 5.ym	lazy	128	6043	0.481	8	0.105
+Big - Gremlin Music Demo 5.ym	lazy	256	5207	0.454	8	0.150
+Big - Gremlin Music Demo 5.ym	lazy	512	4716	0.401	8	0.284
+Big - Gremlin Music Demo 5.ym	lazy	1024	4259	0.356	8	0.654
+Big - Gremlin Music Demo 5.ym	minymiser-refill	32	13115	0.820	0	1.091
+Big - Gremlin Music Demo 5.ym	minymiser-refill	64	11994	0.808	0	1.080
+Big - Gremlin Music Demo 5.ym	minymiser-refill	128	5871	0.413	0	1.052
+Big - Gremlin Music Demo 5.ym	minymiser-refill	256	5082	0.391	0	1.116
+Big - Gremlin Music Demo 5.ym	minymiser-refill	512	4402	0.338	0	1.146
+Big - Gremlin Music Demo 5.ym	minymiser-refill	1024	3988	0.289	0	1.933
+Big - Gremlin Music Demo 5.ym	optimal	32	12253	0.872	6	0.301
+Big - Gremlin Music Demo 5.ym	optimal	64	11275	0.827	6	0.199
+Big - Gremlin Music Demo 5.ym	optimal	128	5958	0.483	5	0.305
+Big - Gremlin Music Demo 5.ym	optimal	256	5137	0.461	5	0.529
+Big - Gremlin Music Demo 5.ym	optimal	512	4560	0.419	5	0.495
+Big - Gremlin Music Demo 5.ym	optimal	1024	4084	0.387	5	0.916
+Big - Gremlin Music Demo 5.ym	optimal-cap3	32	12370	0.825	3	0.557
+Big - Gremlin Music Demo 5.ym	optimal-cap3	64	11395	0.782	3	0.563
+Big - Gremlin Music Demo 5.ym	optimal-cap3	128	5996	0.475	3	0.736
+Big - Gremlin Music Demo 5.ym	optimal-cap3	256	5203	0.451	3	0.776
+Big - Gremlin Music Demo 5.ym	optimal-cap3	512	4608	0.410	3	0.998
+Big - Gremlin Music Demo 5.ym	optimal-cap3	1024	4119	0.380	3	1.870
+Big - Gremlin Music Demo 5.ym	patterns-16	32	23814	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-16	64	23814	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-16	128	23814	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-16	256	23814	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-16	512	23814	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-16	1024	23814	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-32	32	32398	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-32	64	32398	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-32	128	32398	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-32	256	32398	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-32	512	32398	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-32	1024	32398	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-64	32	46226	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-64	64	46226	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-64	128	46226	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-64	256	46226	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-64	512	46226	0	0	0.000
+Big - Gremlin Music Demo 5.ym	patterns-64	1024	46226	0	0	0.000
+Big - Gremlin Music Demo 5.ym	rle	32	27768	0	0	0.207
+Big - Gremlin Music Demo 5.ym	rle	64	27768	0	0	0.139
+Big - Gremlin Music Demo 5.ym	rle	128	27768	0	0	0.185
+Big - Gremlin Music Demo 5.ym	rle	256	27768	0	0	0.233
+Big - Gremlin Music Demo 5.ym	rle	512	27768	0	0	0.375
+Big - Gremlin Music Demo 5.ym	rle	1024	27768	0	0	0.740
+Big - Gremlin Music Demo 5.ym	st4	32	11460	0	0	0.591
+Big - Gremlin Music Demo 5.ym	st4	64	10892	0	0	0.543
+Big - Gremlin Music Demo 5.ym	st4	128	5932	0	0	0.598
+Big - Gremlin Music Demo 5.ym	st4	256	5136	0	0	0.491
+Big - Gremlin Music Demo 5.ym	st4	512	4184	0	0	0.580
+Big - Gremlin Music Demo 5.ym	st4	1024	3614	0	0	0.673
+Big - Gremlin Music Demo 5.ym	st4-copies	32	7444	0	0	1.510
+Big - Gremlin Music Demo 5.ym	st4-copies	64	6980	0	0	1.565
+Big - Gremlin Music Demo 5.ym	st4-copies	128	4700	0	0	1.518
+Big - Gremlin Music Demo 5.ym	st4-copies	256	4348	0	0	2.451
+Big - Gremlin Music Demo 5.ym	st4-copies	512	3876	0	0	2.125
+Big - Gremlin Music Demo 5.ym	st4-copies	1024	3478	0	0	2.091
+Big - W.a.r.ym	both	32	22171	1.111	12	0.260
+Big - W.a.r.ym	both	64	17413	0.776	10	0.556
+Big - W.a.r.ym	both	128	13910	0.539	10	0.360
+Big - W.a.r.ym	both	256	13096	0.494	10	0.840
+Big - W.a.r.ym	both	512	12607	0.406	9	1.182
+Big - W.a.r.ym	both	1024	12399	0.380	9	1.824
+Big - W.a.r.ym	both-cap2	32	23580	0.762	2	0.446
+Big - W.a.r.ym	both-cap2	64	18559	0.552	2	0.486
+Big - W.a.r.ym	both-cap2	128	16209	0.410	2	0.500
+Big - W.a.r.ym	both-cap2	256	15471	0.391	2	0.846
+Big - W.a.r.ym	both-cap2	512	14710	0.324	2	1.191
+Big - W.a.r.ym	both-cap2	1024	14315	0.304	2	1.812
+Big - W.a.r.ym	both-cap3	32	21324	0.912	3	0.289
+Big - W.a.r.ym	both-cap3	64	17891	0.640	3	0.549
+Big - W.a.r.ym	both-cap3	128	14926	0.472	3	0.375
+Big - W.a.r.ym	both-cap3	256	14078	0.445	3	0.841
+Big - W.a.r.ym	both-cap3	512	13409	0.380	3	1.185
+Big - W.a.r.ym	both-cap3	1024	13064	0.356	3	1.822
+Big - W.a.r.ym	both-cap4	32	22683	0.996	4	0.274
+Big - W.a.r.ym	both-cap4	64	17708	0.708	4	0.450
+Big - W.a.r.ym	both-cap4	128	14680	0.509	4	0.364
+Big - W.a.r.ym	both-cap4	256	13754	0.470	4	0.927
+Big - W.a.r.ym	both-cap4	512	12913	0.388	4	1.188
+Big - W.a.r.ym	both-cap4	1024	12541	0.361	4	1.817
+Big - W.a.r.ym	both-lazy	32	21026	1.088	10	0.313
+Big - W.a.r.ym	both-lazy	64	16653	0.768	10	0.430
+Big - W.a.r.ym	both-lazy	128	13910	0.566	10	0.376
+Big - W.a.r.ym	both-lazy	256	13191	0.526	10	1.002
+Big - W.a.r.ym	both-lazy	512	12658	0.454	9	1.217
+Big - W.a.r.ym	both-lazy	1024	12448	0.431	8	1.847
+Big - W.a.r.ym	both-lazy-cap3	32	21794	0.922	3	0.338
+Big - W.a.r.ym	both-lazy-cap3	64	17690	0.638	3	0.418
+Big - W.a.r.ym	both-lazy-cap3	128	15048	0.479	3	0.398
+Big - W.a.r.ym	both-lazy-cap3	256	14158	0.451	3	1.073
+Big - W.a.r.ym	both-lazy-cap3	512	13444	0.398	3	1.217
+Big - W.a.r.ym	both-lazy-cap3	1024	13068	0.376	3	1.843
+Big - W.a.r.ym	calls	32	23857	1.096	12	0.282
+Big - W.a.r.ym	calls	64	18916	0.773	10	0.378
+Big - W.a.r.ym	calls	128	15041	0.536	10	0.357
+Big - W.a.r.ym	calls	256	13986	0.492	10	0.826
+Big - W.a.r.ym	calls	512	13263	0.403	9	1.154
+Big - W.a.r.ym	calls	1024	12792	0.376	9	1.810
+Big - W.a.r.ym	calls-cap3	32	24549	0.897	3	0.271
+Big - W.a.r.ym	calls-cap3	64	19865	0.637	3	0.390
+Big - W.a.r.ym	calls-cap3	128	16400	0.468	3	0.470
+Big - W.a.r.ym	calls-cap3	256	15369	0.440	3	0.826
+Big - W.a.r.ym	calls-cap3	512	14311	0.363	3	1.202
+Big - W.a.r.ym	calls-cap3	1024	13656	0.353	3	1.861
+Big - W.a.r.ym	calls-lazy	32	22720	1.073	10	0.301
+Big - W.a.r.ym	calls-lazy	64	18177	0.764	10	0.918
+Big - W.a.r.ym	calls-lazy	128	15067	0.563	10	0.391
+Big - W.a.r.ym	calls-lazy	256	14104	0.524	10	0.850
+Big - W.a.r.ym	calls-lazy	512	13299	0.450	9	1.206
+Big - W.a.r.ym	calls-lazy	1024	12839	0.426	8	1.842
+Big - W.a.r.ym	copies	32	33671	0.805	8	0.240
+Big - W.a.r.ym	copies	64	24969	0.586	8	0.373
+Big - W.a.r.ym	copies	128	18832	0.430	8	0.424
+Big - W.a.r.ym	copies	256	17341	0.398	8	0.822
+Big - W.a.r.ym	copies	512	15544	0.329	8	1.182
+Big - W.a.r.ym	copies	1024	14966	0.306	8	1.796
+Big - W.a.r.ym	copies-cap3	32	33942	0.723	3	0.272
+Big - W.a.r.ym	copies-cap3	64	25422	0.533	3	0.368
+Big - W.a.r.ym	copies-cap3	128	19327	0.400	3	0.348
+Big - W.a.r.ym	copies-cap3	256	17781	0.374	3	0.845
+Big - W.a.r.ym	copies-cap3	512	16017	0.311	3	1.170
+Big - W.a.r.ym	copies-cap3	1024	15413	0.291	3	1.809
+Big - W.a.r.ym	greedy	32	42186	0.782	8	0.349
+Big - W.a.r.ym	greedy	64	32414	0.569	8	0.360
+Big - W.a.r.ym	greedy	128	21611	0.419	8	0.326
+Big - W.a.r.ym	greedy	256	19589	0.392	8	0.832
+Big - W.a.r.ym	greedy	512	16848	0.323	8	1.170
+Big - W.a.r.ym	greedy	1024	15816	0.302	8	1.934
+Big - W.a.r.ym	greedy-cap3	32	44905	0.716	3	0.260
+Big - W.a.r.ym	greedy-cap3	64	34250	0.525	3	0.363
+Big - W.a.r.ym	greedy-cap3	128	22659	0.393	3	0.417
+Big - W.a.r.ym	greedy-cap3	256	20606	0.370	3	0.829
+Big - W.a.r.ym	greedy-cap3	512	17594	0.306	3	1.172
+Big - W.a.r.ym	greedy-cap3	1024	16497	0.288	3	1.798
+Big - W.a.r.ym	greedy-plain	32	44320	0.746	6	0.246
+Big - W.a.r.ym	greedy-plain	64	33815	0.545	6	0.347
+Big - W.a.r.ym	greedy-plain	128	22457	0.404	6	0.323
+Big - W.a.r.ym	greedy-plain	256	20274	0.382	6	0.818
+Big - W.a.r.ym	greedy-plain	512	17330	0.315	6	1.266
+Big - W.a.r.ym	greedy-plain	1024	16200	0.296	6	1.794
+Big - W.a.r.ym	lazy	32	42038	0.771	8	0.414
+Big - W.a.r.ym	lazy	64	32481	0.565	8	0.368
+Big - W.a.r.ym	lazy	128	21675	0.418	8	0.347
+Big - W.a.r.ym	lazy	256	19647	0.391	8	0.822
+Big - W.a.r.ym	lazy	512	16856	0.324	8	1.168
+Big - W.a.r.ym	lazy	1024	15750	0.304	8	1.890
+Big - W.a.r.ym	minymiser-refill	32	42990	0.677	0	5.206
+Big - W.a.r.ym	minymiser-refill	64	32096	0.463	0	7.186
+Big - W.a.r.ym	minymiser-refill	128	20264	0.319	0	4.426
+Big - W.a.r.ym	minymiser-refill	256	16271	0.254	0	6.210
+Big - W.a.r.ym	minymiser-refill	512	14444	0.227	0	7.106
+Big - W.a.r.ym	minymiser-refill	1024	13480	0.208	0	6.044
+Big - W.a.r.ym	optimal	32	41837	0.748	6	2.118
+Big - W.a.r.ym	optimal	64	32195	0.546	6	1.261
+Big - W.a.r.ym	optimal	128	21494	0.411	6	1.412
+Big - W.a.r.ym	optimal	256	19481	0.388	6	1.960
+Big - W.a.r.ym	optimal	512	16533	0.328	6	2.399
+Big - W.a.r.ym	optimal	1024	15378	0.310	6	2.990
+Big - W.a.r.ym	optimal-cap3	32	42794	0.687	3	2.828
+Big - W.a.r.ym	optimal-cap3	64	32837	0.511	3	3.673
+Big - W.a.r.ym	optimal-cap3	128	21908	0.389	3	5.177
+Big - W.a.r.ym	optimal-cap3	256	19875	0.367	3	4.079
+Big - W.a.r.ym	optimal-cap3	512	16829	0.313	3	7.783
+Big - W.a.r.ym	optimal-cap3	1024	15632	0.298	3	5.423
+Big - W.a.r.ym	patterns-16	32	61800	0	0	0.000
+Big - W.a.r.ym	patterns-16	64	61800	0	0	0.000
+Big - W.a.r.ym	patterns-16	128	61800	0	0	0.000
+Big - W.a.r.ym	patterns-16	256	61800	0	0	0.000
+Big - W.a.r.ym	patterns-16	512	61800	0	0	0.000
+Big - W.a.r.ym	patterns-16	1024	61800	0	0	0.000
+Big - W.a.r.ym	patterns-32	32	57204	0	0	0.000
+Big - W.a.r.ym	patterns-32	64	57204	0	0	0.000
+Big - W.a.r.ym	patterns-32	128	57204	0	0	0.000
+Big - W.a.r.ym	patterns-32	256	57204	0	0	0.000
+Big - W.a.r.ym	patterns-32	512	57204	0	0	0.000
+Big - W.a.r.ym	patterns-32	1024	57204	0	0	0.000
+Big - W.a.r.ym	patterns-64	32	62986	0	0	0.000
+Big - W.a.r.ym	patterns-64	64	62986	0	0	0.000
+Big - W.a.r.ym	patterns-64	128	62986	0	0	0.000
+Big - W.a.r.ym	patterns-64	256	62986	0	0	0.000
+Big - W.a.r.ym	patterns-64	512	62986	0	0	0.000
+Big - W.a.r.ym	patterns-64	1024	62986	0	0	0.000
+Big - W.a.r.ym	rle	32	179089	0	0	1.057
+Big - W.a.r.ym	rle	64	179089	0	0	0.928
+Big - W.a.r.ym	rle	128	179089	0	0	0.717
+Big - W.a.r.ym	rle	256	179089	0	0	1.298
+Big - W.a.r.ym	rle	512	179089	0	0	1.661
+Big - W.a.r.ym	rle	1024	179089	0	0	2.174
+Big - W.a.r.ym	st4	32	39264	0	0	3.039
+Big - W.a.r.ym	st4	64	29836	0	0	3.700
+Big - W.a.r.ym	st4	128	18784	0	0	3.369
+Big - W.a.r.ym	st4	256	15104	0	0	3.397
+Big - W.a.r.ym	st4	512	13092	0	0	1.193
+Big - W.a.r.ym	st4	1024	11926	0	0	1.995
+Big - W.a.r.ym	st4-copies	32	29556	0	0	16.380
+Big - W.a.r.ym	st4-copies	64	21760	0	0	16.640
+Big - W.a.r.ym	st4-copies	128	15580	0	0	16.727
+Big - W.a.r.ym	st4-copies	256	12996	0	0	13.513
+Big - W.a.r.ym	st4-copies	512	11842	0	0	14.818
+Big - W.a.r.ym	st4-copies	1024	11108	0	0	13.703
+Dragon Flight  2 - King Halfton 2.ym	both	32	3062	1.505	9	0.035
+Dragon Flight  2 - King Halfton 2.ym	both	64	2261	1.040	9	0.031
+Dragon Flight  2 - King Halfton 2.ym	both	128	1850	0.892	9	0.077
+Dragon Flight  2 - King Halfton 2.ym	both	256	1483	0.687	9	0.123
+Dragon Flight  2 - King Halfton 2.ym	both	512	1423	0.549	9	0.140
+Dragon Flight  2 - King Halfton 2.ym	both	1024	1493	0.396	9	0.244
+Dragon Flight  2 - King Halfton 2.ym	both-cap2	32	3212	0.787	2	0.036
+Dragon Flight  2 - King Halfton 2.ym	both-cap2	64	2329	0.630	2	0.034
+Dragon Flight  2 - King Halfton 2.ym	both-cap2	128	2034	0.568	2	0.061
+Dragon Flight  2 - King Halfton 2.ym	both-cap2	256	1690	0.437	2	0.127
+Dragon Flight  2 - King Halfton 2.ym	both-cap2	512	1636	0.353	2	0.141
+Dragon Flight  2 - King Halfton 2.ym	both-cap2	1024	1684	0.287	2	0.244
+Dragon Flight  2 - King Halfton 2.ym	both-cap3	32	3178	0.996	3	0.031
+Dragon Flight  2 - King Halfton 2.ym	both-cap3	64	2207	0.778	3	0.043
+Dragon Flight  2 - King Halfton 2.ym	both-cap3	128	1953	0.670	3	0.094
+Dragon Flight  2 - King Halfton 2.ym	both-cap3	256	1592	0.505	3	0.123
+Dragon Flight  2 - King Halfton 2.ym	both-cap3	512	1489	0.390	3	0.140
+Dragon Flight  2 - King Halfton 2.ym	both-cap3	1024	1535	0.308	3	0.255
+Dragon Flight  2 - King Halfton 2.ym	both-cap4	32	3456	1.140	4	0.033
+Dragon Flight  2 - King Halfton 2.ym	both-cap4	64	2376	0.867	4	0.031
+Dragon Flight  2 - King Halfton 2.ym	both-cap4	128	1926	0.724	4	0.059
+Dragon Flight  2 - King Halfton 2.ym	both-cap4	256	1516	0.541	4	0.123
+Dragon Flight  2 - King Halfton 2.ym	both-cap4	512	1456	0.422	4	0.137
+Dragon Flight  2 - King Halfton 2.ym	both-cap4	1024	1514	0.354	4	0.348
+Dragon Flight  2 - King Halfton 2.ym	both-lazy	32	3002	1.505	9	0.045
+Dragon Flight  2 - King Halfton 2.ym	both-lazy	64	2272	1.048	9	0.039
+Dragon Flight  2 - King Halfton 2.ym	both-lazy	128	1855	0.900	9	0.056
+Dragon Flight  2 - King Halfton 2.ym	both-lazy	256	1550	0.720	9	0.129
+Dragon Flight  2 - King Halfton 2.ym	both-lazy	512	1423	0.595	9	0.138
+Dragon Flight  2 - King Halfton 2.ym	both-lazy	1024	1502	0.447	9	0.245
+Dragon Flight  2 - King Halfton 2.ym	both-lazy-cap3	32	3174	1.001	3	0.046
+Dragon Flight  2 - King Halfton 2.ym	both-lazy-cap3	64	2245	0.783	3	0.037
+Dragon Flight  2 - King Halfton 2.ym	both-lazy-cap3	128	1981	0.672	3	0.059
+Dragon Flight  2 - King Halfton 2.ym	both-lazy-cap3	256	1642	0.511	3	0.125
+Dragon Flight  2 - King Halfton 2.ym	both-lazy-cap3	512	1498	0.407	3	0.140
+Dragon Flight  2 - King Halfton 2.ym	both-lazy-cap3	1024	1554	0.337	3	0.245
+Dragon Flight  2 - King Halfton 2.ym	calls	32	3222	1.527	9	0.035
+Dragon Flight  2 - King Halfton 2.ym	calls	64	2305	1.051	9	0.037
+Dragon Flight  2 - King Halfton 2.ym	calls	128	1876	0.904	9	0.052
+Dragon Flight  2 - King Halfton 2.ym	calls	256	1490	0.685	9	0.122
+Dragon Flight  2 - King Halfton 2.ym	calls	512	1424	0.547	9	0.140
+Dragon Flight  2 - King Halfton 2.ym	calls	1024	1493	0.396	9	0.261
+Dragon Flight  2 - King Halfton 2.ym	calls-cap3	32	3998	1.041	3	0.031
+Dragon Flight  2 - King Halfton 2.ym	calls-cap3	64	2593	0.794	3	0.032
+Dragon Flight  2 - King Halfton 2.ym	calls-cap3	128	2261	0.692	3	0.055
+Dragon Flight  2 - King Halfton 2.ym	calls-cap3	256	1649	0.504	3	0.127
+Dragon Flight  2 - King Halfton 2.ym	calls-cap3	512	1490	0.389	3	0.136
+Dragon Flight  2 - King Halfton 2.ym	calls-cap3	1024	1535	0.308	3	0.251
+Dragon Flight  2 - King Halfton 2.ym	calls-lazy	32	3162	1.528	9	0.038
+Dragon Flight  2 - King Halfton 2.ym	calls-lazy	64	2316	1.058	9	0.038
+Dragon Flight  2 - King Halfton 2.ym	calls-lazy	128	1875	0.909	9	0.088
+Dragon Flight  2 - King Halfton 2.ym	calls-lazy	256	1551	0.717	9	0.128
+Dragon Flight  2 - King Halfton 2.ym	calls-lazy	512	1418	0.592	9	0.139
+Dragon Flight  2 - King Halfton 2.ym	calls-lazy	1024	1502	0.447	9	0.245
+Dragon Flight  2 - King Halfton 2.ym	copies	32	5485	1.117	8	0.032
+Dragon Flight  2 - King Halfton 2.ym	copies	64	4221	0.854	8	0.036
+Dragon Flight  2 - King Halfton 2.ym	copies	128	3403	0.673	8	0.058
+Dragon Flight  2 - King Halfton 2.ym	copies	256	2527	0.488	8	0.128
+Dragon Flight  2 - King Halfton 2.ym	copies	512	1870	0.306	8	0.134
+Dragon Flight  2 - King Halfton 2.ym	copies	1024	1673	0.259	8	0.245
+Dragon Flight  2 - King Halfton 2.ym	copies-cap3	32	5148	0.842	3	0.034
+Dragon Flight  2 - King Halfton 2.ym	copies-cap3	64	3986	0.664	3	0.037
+Dragon Flight  2 - King Halfton 2.ym	copies-cap3	128	3302	0.570	3	0.063
+Dragon Flight  2 - King Halfton 2.ym	copies-cap3	256	2485	0.428	3	0.129
+Dragon Flight  2 - King Halfton 2.ym	copies-cap3	512	1920	0.289	3	0.134
+Dragon Flight  2 - King Halfton 2.ym	copies-cap3	1024	1723	0.242	3	0.244
+Dragon Flight  2 - King Halfton 2.ym	greedy	32	6973	1.124	8	0.028
+Dragon Flight  2 - King Halfton 2.ym	greedy	64	5070	0.860	8	0.030
+Dragon Flight  2 - King Halfton 2.ym	greedy	128	3949	0.688	8	0.057
+Dragon Flight  2 - King Halfton 2.ym	greedy	256	2718	0.488	8	0.128
+Dragon Flight  2 - King Halfton 2.ym	greedy	512	1923	0.306	8	0.139
+Dragon Flight  2 - King Halfton 2.ym	greedy	1024	1686	0.259	8	0.244
+Dragon Flight  2 - King Halfton 2.ym	greedy-cap3	32	7785	0.887	3	0.031
+Dragon Flight  2 - King Halfton 2.ym	greedy-cap3	64	5557	0.692	3	0.032
+Dragon Flight  2 - King Halfton 2.ym	greedy-cap3	128	4183	0.593	3	0.053
+Dragon Flight  2 - King Halfton 2.ym	greedy-cap3	256	2869	0.427	3	0.122
+Dragon Flight  2 - King Halfton 2.ym	greedy-cap3	512	1973	0.289	3	0.137
+Dragon Flight  2 - King Halfton 2.ym	greedy-cap3	1024	1736	0.242	3	0.247
+Dragon Flight  2 - King Halfton 2.ym	greedy-plain	32	7762	1.117	8	0.029
+Dragon Flight  2 - King Halfton 2.ym	greedy-plain	64	5638	0.857	8	0.031
+Dragon Flight  2 - King Halfton 2.ym	greedy-plain	128	4301	0.686	8	0.052
+Dragon Flight  2 - King Halfton 2.ym	greedy-plain	256	2942	0.487	8	0.124
+Dragon Flight  2 - King Halfton 2.ym	greedy-plain	512	2022	0.305	8	0.134
+Dragon Flight  2 - King Halfton 2.ym	greedy-plain	1024	1763	0.259	8	0.268
+Dragon Flight  2 - King Halfton 2.ym	lazy	32	6999	1.128	8	0.030
+Dragon Flight  2 - King Halfton 2.ym	lazy	64	5076	0.862	8	0.037
+Dragon Flight  2 - King Halfton 2.ym	lazy	128	3968	0.689	8	0.055
+Dragon Flight  2 - King Halfton 2.ym	lazy	256	2728	0.490	8	0.127
+Dragon Flight  2 - King Halfton 2.ym	lazy	512	1924	0.307	8	0.134
+Dragon Flight  2 - King Halfton 2.ym	lazy	1024	1684	0.260	8	0.250
+Dragon Flight  2 - King Halfton 2.ym	minymiser-refill	32	7522	1.054	0	0.702
+Dragon Flight  2 - King Halfton 2.ym	minymiser-refill	64	5405	0.794	0	0.658
+Dragon Flight  2 - King Halfton 2.ym	minymiser-refill	128	4068	0.622	0	0.637
+Dragon Flight  2 - King Halfton 2.ym	minymiser-refill	256	2678	0.417	0	0.642
+Dragon Flight  2 - King Halfton 2.ym	minymiser-refill	512	1606	0.224	0	0.659
+Dragon Flight  2 - King Halfton 2.ym	minymiser-refill	1024	1234	0.162	0	0.800
+Dragon Flight  2 - King Halfton 2.ym	optimal	32	6963	1.153	8	0.192
+Dragon Flight  2 - King Halfton 2.ym	optimal	64	5057	0.889	8	0.150
+Dragon Flight  2 - King Halfton 2.ym	optimal	128	3934	0.718	8	0.167
+Dragon Flight  2 - King Halfton 2.ym	optimal	256	2700	0.519	8	0.266
+Dragon Flight  2 - King Halfton 2.ym	optimal	512	1874	0.346	8	0.281
+Dragon Flight  2 - King Halfton 2.ym	optimal	1024	1642	0.301	8	0.409
+Dragon Flight  2 - King Halfton 2.ym	optimal-cap3	32	7339	0.916	3	0.386
+Dragon Flight  2 - King Halfton 2.ym	optimal-cap3	64	5332	0.722	3	0.389
+Dragon Flight  2 - King Halfton 2.ym	optimal-cap3	128	4082	0.618	3	0.436
+Dragon Flight  2 - King Halfton 2.ym	optimal-cap3	256	2786	0.458	3	0.518
+Dragon Flight  2 - King Halfton 2.ym	optimal-cap3	512	1899	0.328	3	0.601
+Dragon Flight  2 - King Halfton 2.ym	optimal-cap3	1024	1667	0.283	3	0.948
+Dragon Flight  2 - King Halfton 2.ym	patterns-16	32	4832	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-16	64	4832	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-16	128	4832	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-16	256	4832	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-16	512	4832	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-16	1024	4832	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-32	32	5488	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-32	64	5488	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-32	128	5488	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-32	256	5488	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-32	512	5488	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-32	1024	5488	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-64	32	7384	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-64	64	7384	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-64	128	7384	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-64	256	7384	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-64	512	7384	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	patterns-64	1024	7384	0	0	0.000
+Dragon Flight  2 - King Halfton 2.ym	rle	32	19008	0	0	0.182
+Dragon Flight  2 - King Halfton 2.ym	rle	64	19008	0	0	0.086
+Dragon Flight  2 - King Halfton 2.ym	rle	128	19008	0	0	0.106
+Dragon Flight  2 - King Halfton 2.ym	rle	256	19008	0	0	0.220
+Dragon Flight  2 - King Halfton 2.ym	rle	512	19008	0	0	0.191
+Dragon Flight  2 - King Halfton 2.ym	rle	1024	19008	0	0	0.311
+Dragon Flight  2 - King Halfton 2.ym	st4	32	6300	0	0	0.528
+Dragon Flight  2 - King Halfton 2.ym	st4	64	4608	0	0	0.366
+Dragon Flight  2 - King Halfton 2.ym	st4	128	3676	0	0	0.365
+Dragon Flight  2 - King Halfton 2.ym	st4	256	2464	0	0	0.794
+Dragon Flight  2 - King Halfton 2.ym	st4	512	1508	0	0	0.452
+Dragon Flight  2 - King Halfton 2.ym	st4	1024	1128	0	0	0.531
+Dragon Flight  2 - King Halfton 2.ym	st4-copies	32	3936	0	0	1.153
+Dragon Flight  2 - King Halfton 2.ym	st4-copies	64	3252	0	0	1.305
+Dragon Flight  2 - King Halfton 2.ym	st4-copies	128	2844	0	0	1.413
+Dragon Flight  2 - King Halfton 2.ym	st4-copies	256	2140	0	0	1.234
+Dragon Flight  2 - King Halfton 2.ym	st4-copies	512	1464	0	0	1.409
+Dragon Flight  2 - King Halfton 2.ym	st4-copies	1024	1120	0	0	1.526
+Ghost Battle 3 - level 1.ym	both	32	14656	1.612	12	0.155
+Ghost Battle 3 - level 1.ym	both	64	8762	0.989	8	0.127
+Ghost Battle 3 - level 1.ym	both	128	7858	0.868	8	0.176
+Ghost Battle 3 - level 1.ym	both	256	5434	0.512	8	0.288
+Ghost Battle 3 - level 1.ym	both	512	5276	0.440	8	0.550
+Ghost Battle 3 - level 1.ym	both	1024	5228	0.396	8	0.763
+Ghost Battle 3 - level 1.ym	both-cap2	32	12954	1.047	2	0.157
+Ghost Battle 3 - level 1.ym	both-cap2	64	8562	0.745	2	0.217
+Ghost Battle 3 - level 1.ym	both-cap2	128	8139	0.664	2	0.183
+Ghost Battle 3 - level 1.ym	both-cap2	256	6460	0.383	2	0.283
+Ghost Battle 3 - level 1.ym	both-cap2	512	6347	0.311	2	0.515
+Ghost Battle 3 - level 1.ym	both-cap2	1024	6132	0.288	2	0.764
+Ghost Battle 3 - level 1.ym	both-cap3	32	13196	1.343	3	0.405
+Ghost Battle 3 - level 1.ym	both-cap3	64	8670	0.897	3	0.147
+Ghost Battle 3 - level 1.ym	both-cap3	128	7855	0.782	3	0.180
+Ghost Battle 3 - level 1.ym	both-cap3	256	5760	0.440	3	0.293
+Ghost Battle 3 - level 1.ym	both-cap3	512	5688	0.369	3	0.466
+Ghost Battle 3 - level 1.ym	both-cap3	1024	5477	0.338	3	0.763
+Ghost Battle 3 - level 1.ym	both-cap4	32	15402	1.501	4	0.204
+Ghost Battle 3 - level 1.ym	both-cap4	64	8953	0.955	4	0.129
+Ghost Battle 3 - level 1.ym	both-cap4	128	8023	0.842	4	0.186
+Ghost Battle 3 - level 1.ym	both-cap4	256	5517	0.488	4	0.282
+Ghost Battle 3 - level 1.ym	both-cap4	512	5379	0.417	4	0.619
+Ghost Battle 3 - level 1.ym	both-cap4	1024	5310	0.375	4	0.763
+Ghost Battle 3 - level 1.ym	both-lazy	32	13433	1.552	14	0.255
+Ghost Battle 3 - level 1.ym	both-lazy	64	9007	1.021	8	0.154
+Ghost Battle 3 - level 1.ym	both-lazy	128	7783	0.872	8	0.203
+Ghost Battle 3 - level 1.ym	both-lazy	256	5626	0.522	8	0.413
+Ghost Battle 3 - level 1.ym	both-lazy	512	5502	0.440	8	0.553
+Ghost Battle 3 - level 1.ym	both-lazy	1024	5378	0.410	8	0.770
+Ghost Battle 3 - level 1.ym	both-lazy-cap3	32	12399	1.306	3	0.205
+Ghost Battle 3 - level 1.ym	both-lazy-cap3	64	8337	0.901	3	0.136
+Ghost Battle 3 - level 1.ym	both-lazy-cap3	128	7624	0.775	3	0.192
+Ghost Battle 3 - level 1.ym	both-lazy-cap3	256	5894	0.441	3	0.286
+Ghost Battle 3 - level 1.ym	both-lazy-cap3	512	5836	0.379	3	0.509
+Ghost Battle 3 - level 1.ym	both-lazy-cap3	1024	5569	0.346	3	0.770
+Ghost Battle 3 - level 1.ym	calls	32	15270	1.629	12	0.282
+Ghost Battle 3 - level 1.ym	calls	64	9259	1.000	8	0.123
+Ghost Battle 3 - level 1.ym	calls	128	8169	0.876	8	0.182
+Ghost Battle 3 - level 1.ym	calls	256	5474	0.512	8	0.311
+Ghost Battle 3 - level 1.ym	calls	512	5297	0.439	8	0.463
+Ghost Battle 3 - level 1.ym	calls	1024	5241	0.396	8	0.762
+Ghost Battle 3 - level 1.ym	calls-cap3	32	14257	1.358	3	0.143
+Ghost Battle 3 - level 1.ym	calls-cap3	64	9495	0.909	3	0.133
+Ghost Battle 3 - level 1.ym	calls-cap3	128	8653	0.794	3	0.180
+Ghost Battle 3 - level 1.ym	calls-cap3	256	5898	0.442	3	0.298
+Ghost Battle 3 - level 1.ym	calls-cap3	512	5792	0.373	3	0.467
+Ghost Battle 3 - level 1.ym	calls-cap3	1024	5533	0.337	3	0.761
+Ghost Battle 3 - level 1.ym	calls-lazy	32	14088	1.562	14	0.170
+Ghost Battle 3 - level 1.ym	calls-lazy	64	9481	1.029	8	0.138
+Ghost Battle 3 - level 1.ym	calls-lazy	128	8097	0.880	8	0.290
+Ghost Battle 3 - level 1.ym	calls-lazy	256	5670	0.522	8	0.300
+Ghost Battle 3 - level 1.ym	calls-lazy	512	5525	0.439	8	0.606
+Ghost Battle 3 - level 1.ym	calls-lazy	1024	5392	0.410	8	0.770
+Ghost Battle 3 - level 1.ym	copies	32	21401	1.162	11	0.145
+Ghost Battle 3 - level 1.ym	copies	64	13342	0.733	8	0.109
+Ghost Battle 3 - level 1.ym	copies	128	11767	0.642	8	0.167
+Ghost Battle 3 - level 1.ym	copies	256	6776	0.358	8	0.279
+Ghost Battle 3 - level 1.ym	copies	512	6184	0.294	8	0.462
+Ghost Battle 3 - level 1.ym	copies	1024	5728	0.266	8	0.757
+Ghost Battle 3 - level 1.ym	copies-cap3	32	20946	1.076	3	0.156
+Ghost Battle 3 - level 1.ym	copies-cap3	64	13682	0.711	3	0.117
+Ghost Battle 3 - level 1.ym	copies-cap3	128	11907	0.615	3	0.181
+Ghost Battle 3 - level 1.ym	copies-cap3	256	6986	0.347	3	0.287
+Ghost Battle 3 - level 1.ym	copies-cap3	512	6406	0.285	3	0.457
+Ghost Battle 3 - level 1.ym	copies-cap3	1024	5967	0.260	3	0.758
+Ghost Battle 3 - level 1.ym	greedy	32	23858	1.149	11	0.167
+Ghost Battle 3 - level 1.ym	greedy	64	14669	0.731	8	0.106
+Ghost Battle 3 - level 1.ym	greedy	128	12547	0.638	8	0.157
+Ghost Battle 3 - level 1.ym	greedy	256	7094	0.357	8	0.272
+Ghost Battle 3 - level 1.ym	greedy	512	6422	0.293	8	0.455
+Ghost Battle 3 - level 1.ym	greedy	1024	5803	0.265	8	0.762
+Ghost Battle 3 - level 1.ym	greedy-cap3	32	24582	1.078	3	0.143
+Ghost Battle 3 - level 1.ym	greedy-cap3	64	15311	0.709	3	0.113
+Ghost Battle 3 - level 1.ym	greedy-cap3	128	13094	0.612	3	0.170
+Ghost Battle 3 - level 1.ym	greedy-cap3	256	7428	0.347	3	0.280
+Ghost Battle 3 - level 1.ym	greedy-cap3	512	6707	0.285	3	0.456
+Ghost Battle 3 - level 1.ym	greedy-cap3	1024	6051	0.259	3	0.757
+Ghost Battle 3 - level 1.ym	greedy-plain	32	25290	1.082	5	0.130
+Ghost Battle 3 - level 1.ym	greedy-plain	64	15450	0.713	6	0.109
+Ghost Battle 3 - level 1.ym	greedy-plain	128	13124	0.622	6	0.161
+Ghost Battle 3 - level 1.ym	greedy-plain	256	7364	0.354	6	0.273
+Ghost Battle 3 - level 1.ym	greedy-plain	512	6655	0.290	6	0.466
+Ghost Battle 3 - level 1.ym	greedy-plain	1024	5998	0.262	6	0.757
+Ghost Battle 3 - level 1.ym	lazy	32	23964	1.130	11	0.165
+Ghost Battle 3 - level 1.ym	lazy	64	15117	0.745	8	0.116
+Ghost Battle 3 - level 1.ym	lazy	128	12833	0.648	8	0.176
+Ghost Battle 3 - level 1.ym	lazy	256	7221	0.363	8	0.283
+Ghost Battle 3 - level 1.ym	lazy	512	6514	0.297	8	0.470
+Ghost Battle 3 - level 1.ym	lazy	1024	5873	0.269	8	0.758
+Ghost Battle 3 - level 1.ym	minymiser-refill	32	24860	1.019	0	2.710
+Ghost Battle 3 - level 1.ym	minymiser-refill	64	15179	0.676	0	2.510
+Ghost Battle 3 - level 1.ym	minymiser-refill	128	12875	0.592	0	3.055
+Ghost Battle 3 - level 1.ym	minymiser-refill	256	6536	0.281	0	2.134
+Ghost Battle 3 - level 1.ym	minymiser-refill	512	5041	0.195	0	2.968
+Ghost Battle 3 - level 1.ym	minymiser-refill	1024	4323	0.164	0	2.946
+Ghost Battle 3 - level 1.ym	optimal	32	23402	1.055	5	0.868
+Ghost Battle 3 - level 1.ym	optimal	64	14584	0.718	5	0.475
+Ghost Battle 3 - level 1.ym	optimal	128	12408	0.627	5	0.496
+Ghost Battle 3 - level 1.ym	optimal	256	7038	0.362	6	0.751
+Ghost Battle 3 - level 1.ym	optimal	512	6293	0.306	6	0.999
+Ghost Battle 3 - level 1.ym	optimal	1024	5647	0.278	6	1.239
+Ghost Battle 3 - level 1.ym	optimal-cap3	32	23754	1.028	3	1.202
+Ghost Battle 3 - level 1.ym	optimal-cap3	64	14820	0.702	3	1.260
+Ghost Battle 3 - level 1.ym	optimal-cap3	128	12635	0.605	3	1.338
+Ghost Battle 3 - level 1.ym	optimal-cap3	256	7135	0.355	3	1.809
+Ghost Battle 3 - level 1.ym	optimal-cap3	512	6382	0.301	3	2.164
+Ghost Battle 3 - level 1.ym	optimal-cap3	1024	5717	0.274	3	2.077
+Ghost Battle 3 - level 1.ym	patterns-16	32	29240	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-16	64	29240	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-16	128	29240	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-16	256	29240	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-16	512	29240	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-16	1024	29240	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-32	32	26820	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-32	64	26820	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-32	128	26820	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-32	256	26820	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-32	512	26820	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-32	1024	26820	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-64	32	38082	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-64	64	38082	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-64	128	38082	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-64	256	38082	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-64	512	38082	0	0	0.000
+Ghost Battle 3 - level 1.ym	patterns-64	1024	38082	0	0	0.000
+Ghost Battle 3 - level 1.ym	rle	32	73141	0	0	0.520
+Ghost Battle 3 - level 1.ym	rle	64	73141	0	0	0.282
+Ghost Battle 3 - level 1.ym	rle	128	73141	0	0	0.334
+Ghost Battle 3 - level 1.ym	rle	256	73141	0	0	0.459
+Ghost Battle 3 - level 1.ym	rle	512	73141	0	0	0.653
+Ghost Battle 3 - level 1.ym	rle	1024	73141	0	0	0.926
+Ghost Battle 3 - level 1.ym	st4	32	21908	0	0	0.660
+Ghost Battle 3 - level 1.ym	st4	64	14928	0	0	0.629
+Ghost Battle 3 - level 1.ym	st4	128	12924	0	0	0.759
+Ghost Battle 3 - level 1.ym	st4	256	6452	0	0	0.755
+Ghost Battle 3 - level 1.ym	st4	512	4652	0	0	1.018
+Ghost Battle 3 - level 1.ym	st4	1024	3942	0	0	0.818
+Ghost Battle 3 - level 1.ym	st4-copies	32	17952	0	0	2.880
+Ghost Battle 3 - level 1.ym	st4-copies	64	13116	0	0	3.161
+Ghost Battle 3 - level 1.ym	st4-copies	128	11544	0	0	3.844
+Ghost Battle 3 - level 1.ym	st4-copies	256	5964	0	0	4.142
+Ghost Battle 3 - level 1.ym	st4-copies	512	4404	0	0	3.761
+Ghost Battle 3 - level 1.ym	st4-copies	1024	3858	0	0	4.725
+Lethal Xcess 2.ym	both	32	3628	1.525	8	0.027
+Lethal Xcess 2.ym	both	64	2411	1.005	7	0.045
+Lethal Xcess 2.ym	both	128	1998	0.811	6	0.046
+Lethal Xcess 2.ym	both	256	1587	0.517	6	0.094
+Lethal Xcess 2.ym	both	512	1572	0.409	6	0.104
+Lethal Xcess 2.ym	both	1024	1549	0.403	6	0.172
+Lethal Xcess 2.ym	both-cap2	32	3637	1.009	2	0.027
+Lethal Xcess 2.ym	both-cap2	64	2207	0.722	2	0.035
+Lethal Xcess 2.ym	both-cap2	128	2117	0.619	2	0.044
+Lethal Xcess 2.ym	both-cap2	256	1814	0.399	2	0.101
+Lethal Xcess 2.ym	both-cap2	512	1820	0.314	2	0.104
+Lethal Xcess 2.ym	both-cap2	1024	1808	0.305	2	0.173
+Lethal Xcess 2.ym	both-cap3	32	3381	1.226	3	0.021
+Lethal Xcess 2.ym	both-cap3	64	2241	0.853	3	0.035
+Lethal Xcess 2.ym	both-cap3	128	2116	0.722	3	0.043
+Lethal Xcess 2.ym	both-cap3	256	1661	0.434	3	0.094
+Lethal Xcess 2.ym	both-cap3	512	1669	0.340	3	0.104
+Lethal Xcess 2.ym	both-cap3	1024	1644	0.332	3	0.172
+Lethal Xcess 2.ym	both-cap4	32	3545	1.403	4	0.027
+Lethal Xcess 2.ym	both-cap4	64	2360	0.929	4	0.028
+Lethal Xcess 2.ym	both-cap4	128	2020	0.758	4	0.062
+Lethal Xcess 2.ym	both-cap4	256	1623	0.462	4	0.099
+Lethal Xcess 2.ym	both-cap4	512	1610	0.364	4	0.104
+Lethal Xcess 2.ym	both-cap4	1024	1586	0.359	4	0.172
+Lethal Xcess 2.ym	both-lazy	32	3522	1.512	8	0.030
+Lethal Xcess 2.ym	both-lazy	64	2362	1.011	7	0.036
+Lethal Xcess 2.ym	both-lazy	128	2046	0.816	7	0.048
+Lethal Xcess 2.ym	both-lazy	256	1650	0.526	7	0.100
+Lethal Xcess 2.ym	both-lazy	512	1635	0.418	6	0.105
+Lethal Xcess 2.ym	both-lazy	1024	1615	0.414	6	0.174
+Lethal Xcess 2.ym	both-lazy-cap3	32	3342	1.221	3	0.031
+Lethal Xcess 2.ym	both-lazy-cap3	64	2238	0.855	3	0.036
+Lethal Xcess 2.ym	both-lazy-cap3	128	2142	0.719	3	0.046
+Lethal Xcess 2.ym	both-lazy-cap3	256	1706	0.444	3	0.095
+Lethal Xcess 2.ym	both-lazy-cap3	512	1701	0.344	3	0.105
+Lethal Xcess 2.ym	both-lazy-cap3	1024	1674	0.334	3	0.174
+Lethal Xcess 2.ym	calls	32	3765	1.570	8	0.026
+Lethal Xcess 2.ym	calls	64	2507	1.014	7	0.033
+Lethal Xcess 2.ym	calls	128	2076	0.831	6	0.042
+Lethal Xcess 2.ym	calls	256	1605	0.519	6	0.097
+Lethal Xcess 2.ym	calls	512	1573	0.410	6	0.103
+Lethal Xcess 2.ym	calls	1024	1550	0.402	6	0.172
+Lethal Xcess 2.ym	calls-cap3	32	3790	1.234	3	0.021
+Lethal Xcess 2.ym	calls-cap3	64	2723	0.862	3	0.065
+Lethal Xcess 2.ym	calls-cap3	128	2406	0.719	3	0.067
+Lethal Xcess 2.ym	calls-cap3	256	1696	0.431	3	0.098
+Lethal Xcess 2.ym	calls-cap3	512	1669	0.338	3	0.103
+Lethal Xcess 2.ym	calls-cap3	1024	1641	0.332	3	0.172
+Lethal Xcess 2.ym	calls-lazy	32	3691	1.555	8	0.030
+Lethal Xcess 2.ym	calls-lazy	64	2422	1.015	7	0.031
+Lethal Xcess 2.ym	calls-lazy	128	2160	0.848	7	0.045
+Lethal Xcess 2.ym	calls-lazy	256	1668	0.527	7	0.108
+Lethal Xcess 2.ym	calls-lazy	512	1636	0.419	6	0.105
+Lethal Xcess 2.ym	calls-lazy	1024	1616	0.413	6	0.174
+Lethal Xcess 2.ym	copies	32	5381	1.163	6	0.024
+Lethal Xcess 2.ym	copies	64	3575	0.786	6	0.028
+Lethal Xcess 2.ym	copies	128	3025	0.655	6	0.042
+Lethal Xcess 2.ym	copies	256	1931	0.406	6	0.096
+Lethal Xcess 2.ym	copies	512	1624	0.322	6	0.103
+Lethal Xcess 2.ym	copies	1024	1600	0.317	6	0.171
+Lethal Xcess 2.ym	copies-cap3	32	5430	1.041	3	0.019
+Lethal Xcess 2.ym	copies-cap3	64	3632	0.732	3	0.027
+Lethal Xcess 2.ym	copies-cap3	128	3093	0.612	3	0.102
+Lethal Xcess 2.ym	copies-cap3	256	2033	0.384	3	0.099
+Lethal Xcess 2.ym	copies-cap3	512	1725	0.303	3	0.103
+Lethal Xcess 2.ym	copies-cap3	1024	1703	0.299	3	0.172
+Lethal Xcess 2.ym	greedy	32	6087	1.174	6	0.038
+Lethal Xcess 2.ym	greedy	64	4068	0.779	6	0.031
+Lethal Xcess 2.ym	greedy	128	3442	0.654	6	0.057
+Lethal Xcess 2.ym	greedy	256	2045	0.406	6	0.101
+Lethal Xcess 2.ym	greedy	512	1631	0.320	6	0.102
+Lethal Xcess 2.ym	greedy	1024	1601	0.316	6	0.171
+Lethal Xcess 2.ym	greedy-cap3	32	6440	1.097	3	0.024
+Lethal Xcess 2.ym	greedy-cap3	64	4286	0.727	3	0.028
+Lethal Xcess 2.ym	greedy-cap3	128	3662	0.608	3	0.041
+Lethal Xcess 2.ym	greedy-cap3	256	2170	0.385	3	0.095
+Lethal Xcess 2.ym	greedy-cap3	512	1729	0.302	3	0.103
+Lethal Xcess 2.ym	greedy-cap3	1024	1700	0.299	3	0.171
+Lethal Xcess 2.ym	greedy-plain	32	6360	1.153	6	0.018
+Lethal Xcess 2.ym	greedy-plain	64	4252	0.769	6	0.026
+Lethal Xcess 2.ym	greedy-plain	128	3563	0.647	6	0.041
+Lethal Xcess 2.ym	greedy-plain	256	2101	0.404	6	0.092
+Lethal Xcess 2.ym	greedy-plain	512	1668	0.318	6	0.102
+Lethal Xcess 2.ym	greedy-plain	1024	1637	0.315	6	0.171
+Lethal Xcess 2.ym	lazy	32	6077	1.146	6	0.019
+Lethal Xcess 2.ym	lazy	64	4086	0.773	6	0.030
+Lethal Xcess 2.ym	lazy	128	3457	0.651	6	0.042
+Lethal Xcess 2.ym	lazy	256	2051	0.403	6	0.103
+Lethal Xcess 2.ym	lazy	512	1640	0.320	6	0.103
+Lethal Xcess 2.ym	lazy	1024	1610	0.316	6	0.171
+Lethal Xcess 2.ym	minymiser-refill	32	6181	1.067	0	0.730
+Lethal Xcess 2.ym	minymiser-refill	64	4100	0.699	0	0.629
+Lethal Xcess 2.ym	minymiser-refill	128	3430	0.586	0	0.617
+Lethal Xcess 2.ym	minymiser-refill	256	1909	0.320	0	0.601
+Lethal Xcess 2.ym	minymiser-refill	512	1327	0.223	0	0.635
+Lethal Xcess 2.ym	minymiser-refill	1024	1307	0.221	0	0.745
+Lethal Xcess 2.ym	optimal	32	5986	1.113	6	0.202
+Lethal Xcess 2.ym	optimal	64	4019	0.762	6	0.111
+Lethal Xcess 2.ym	optimal	128	3411	0.644	6	0.223
+Lethal Xcess 2.ym	optimal	256	2023	0.418	6	0.205
+Lethal Xcess 2.ym	optimal	512	1604	0.340	6	0.209
+Lethal Xcess 2.ym	optimal	1024	1576	0.337	6	0.267
+Lethal Xcess 2.ym	optimal-cap3	32	6123	1.038	3	0.265
+Lethal Xcess 2.ym	optimal-cap3	64	4084	0.725	3	0.308
+Lethal Xcess 2.ym	optimal-cap3	128	3470	0.608	3	0.559
+Lethal Xcess 2.ym	optimal-cap3	256	2061	0.399	3	0.435
+Lethal Xcess 2.ym	optimal-cap3	512	1634	0.323	3	0.433
+Lethal Xcess 2.ym	optimal-cap3	1024	1606	0.322	3	0.474
+Lethal Xcess 2.ym	patterns-16	32	8648	0	0	0.000
+Lethal Xcess 2.ym	patterns-16	64	8648	0	0	0.000
+Lethal Xcess 2.ym	patterns-16	128	8648	0	0	0.000
+Lethal Xcess 2.ym	patterns-16	256	8648	0	0	0.000
+Lethal Xcess 2.ym	patterns-16	512	8648	0	0	0.000
+Lethal Xcess 2.ym	patterns-16	1024	8648	0	0	0.000
+Lethal Xcess 2.ym	patterns-32	32	8092	0	0	0.000
+Lethal Xcess 2.ym	patterns-32	64	8092	0	0	0.000
+Lethal Xcess 2.ym	patterns-32	128	8092	0	0	0.000
+Lethal Xcess 2.ym	patterns-32	256	8092	0	0	0.000
+Lethal Xcess 2.ym	patterns-32	512	8092	0	0	0.000
+Lethal Xcess 2.ym	patterns-32	1024	8092	0	0	0.000
+Lethal Xcess 2.ym	patterns-64	32	9988	0	0	0.000
+Lethal Xcess 2.ym	patterns-64	64	9988	0	0	0.000
+Lethal Xcess 2.ym	patterns-64	128	9988	0	0	0.000
+Lethal Xcess 2.ym	patterns-64	256	9988	0	0	0.000
+Lethal Xcess 2.ym	patterns-64	512	9988	0	0	0.000
+Lethal Xcess 2.ym	patterns-64	1024	9988	0	0	0.000
+Lethal Xcess 2.ym	rle	32	18978	0	0	0.140
+Lethal Xcess 2.ym	rle	64	18978	0	0	0.082
+Lethal Xcess 2.ym	rle	128	18978	0	0	0.071
+Lethal Xcess 2.ym	rle	256	18978	0	0	0.130
+Lethal Xcess 2.ym	rle	512	18978	0	0	0.142
+Lethal Xcess 2.ym	rle	1024	18978	0	0	0.202
+Lethal Xcess 2.ym	st4	32	5400	0	0	0.296
+Lethal Xcess 2.ym	st4	64	3800	0	0	0.335
+Lethal Xcess 2.ym	st4	128	3260	0	0	0.354
+Lethal Xcess 2.ym	st4	256	1772	0	0	0.408
+Lethal Xcess 2.ym	st4	512	1232	0	0	0.471
+Lethal Xcess 2.ym	st4	1024	1212	0	0	0.390
+Lethal Xcess 2.ym	st4-copies	32	4384	0	0	0.850
+Lethal Xcess 2.ym	st4-copies	64	3144	0	0	0.834
+Lethal Xcess 2.ym	st4-copies	128	2704	0	0	0.980
+Lethal Xcess 2.ym	st4-copies	256	1608	0	0	1.307
+Lethal Xcess 2.ym	st4-copies	512	1220	0	0	1.169
+Lethal Xcess 2.ym	st4-copies	1024	1208	0	0	1.727
+Ocean Loader.ym	both	32	16334	1.274	10	0.156
+Ocean Loader.ym	both	64	10831	0.883	10	0.262
+Ocean Loader.ym	both	128	7746	0.537	10	0.229
+Ocean Loader.ym	both	256	7561	0.516	10	0.472
+Ocean Loader.ym	both	512	7233	0.434	10	0.638
+Ocean Loader.ym	both	1024	7239	0.373	10	1.251
+Ocean Loader.ym	both-cap2	32	13436	0.834	2	0.148
+Ocean Loader.ym	both-cap2	64	11200	0.679	2	0.224
+Ocean Loader.ym	both-cap2	128	8339	0.418	2	0.245
+Ocean Loader.ym	both-cap2	256	8217	0.407	2	0.410
+Ocean Loader.ym	both-cap2	512	8034	0.356	2	0.632
+Ocean Loader.ym	both-cap2	1024	8090	0.293	2	1.152
+Ocean Loader.ym	both-cap3	32	14117	1.015	3	0.254
+Ocean Loader.ym	both-cap3	64	10800	0.780	3	0.249
+Ocean Loader.ym	both-cap3	128	7969	0.482	3	0.224
+Ocean Loader.ym	both-cap3	256	7802	0.465	3	0.447
+Ocean Loader.ym	both-cap3	512	7612	0.403	3	0.626
+Ocean Loader.ym	both-cap3	1024	7633	0.344	3	1.271
+Ocean Loader.ym	both-cap4	32	17681	1.160	4	0.161
+Ocean Loader.ym	both-cap4	64	11652	0.842	4	0.174
+Ocean Loader.ym	both-cap4	128	8356	0.519	4	0.234
+Ocean Loader.ym	both-cap4	256	8094	0.500	4	0.405
+Ocean Loader.ym	both-cap4	512	7530	0.426	4	0.628
+Ocean Loader.ym	both-cap4	1024	7449	0.360	4	1.144
+Ocean Loader.ym	both-lazy	32	15457	1.250	10	0.187
+Ocean Loader.ym	both-lazy	64	10456	0.870	10	0.189
+Ocean Loader.ym	both-lazy	128	7568	0.532	10	0.236
+Ocean Loader.ym	both-lazy	256	7434	0.514	9	0.414
+Ocean Loader.ym	both-lazy	512	7228	0.449	9	0.640
+Ocean Loader.ym	both-lazy	1024	7147	0.388	9	1.159
+Ocean Loader.ym	both-lazy-cap3	32	13865	1.001	3	0.201
+Ocean Loader.ym	both-lazy-cap3	64	10641	0.776	3	0.186
+Ocean Loader.ym	both-lazy-cap3	128	7896	0.483	3	0.243
+Ocean Loader.ym	both-lazy-cap3	256	7775	0.468	3	0.429
+Ocean Loader.ym	both-lazy-cap3	512	7611	0.409	3	0.627
+Ocean Loader.ym	both-lazy-cap3	1024	7600	0.358	3	1.163
+Ocean Loader.ym	calls	32	17633	1.259	10	0.175
+Ocean Loader.ym	calls	64	11326	0.863	10	0.165
+Ocean Loader.ym	calls	128	7818	0.537	10	0.235
+Ocean Loader.ym	calls	256	7622	0.517	10	0.475
+Ocean Loader.ym	calls	512	7274	0.436	10	0.627
+Ocean Loader.ym	calls	1024	7252	0.373	10	1.148
+Ocean Loader.ym	calls-cap3	32	16857	1.006	3	0.160
+Ocean Loader.ym	calls-cap3	64	11669	0.768	3	0.165
+Ocean Loader.ym	calls-cap3	128	8293	0.481	3	0.238
+Ocean Loader.ym	calls-cap3	256	8027	0.464	3	0.406
+Ocean Loader.ym	calls-cap3	512	7736	0.402	3	0.631
+Ocean Loader.ym	calls-cap3	1024	7695	0.343	3	1.151
+Ocean Loader.ym	calls-lazy	32	16731	1.233	10	0.191
+Ocean Loader.ym	calls-lazy	64	10942	0.850	10	0.384
+Ocean Loader.ym	calls-lazy	128	7642	0.531	10	0.255
+Ocean Loader.ym	calls-lazy	256	7494	0.514	9	0.514
+Ocean Loader.ym	calls-lazy	512	7268	0.449	9	0.639
+Ocean Loader.ym	calls-lazy	1024	7160	0.389	9	1.438
+Ocean Loader.ym	copies	32	24814	0.976	10	0.145
+Ocean Loader.ym	copies	64	17621	0.683	10	0.162
+Ocean Loader.ym	copies	128	11569	0.436	10	0.225
+Ocean Loader.ym	copies	256	11103	0.419	10	0.391
+Ocean Loader.ym	copies	512	9893	0.342	10	0.631
+Ocean Loader.ym	copies	1024	8303	0.267	10	1.133
+Ocean Loader.ym	copies-cap3	32	24494	0.850	3	0.144
+Ocean Loader.ym	copies-cap3	64	17684	0.633	3	0.181
+Ocean Loader.ym	copies-cap3	128	11840	0.410	3	0.233
+Ocean Loader.ym	copies-cap3	256	11398	0.395	3	0.572
+Ocean Loader.ym	copies-cap3	512	10209	0.323	3	0.616
+Ocean Loader.ym	copies-cap3	1024	8710	0.256	3	1.136
+Ocean Loader.ym	greedy	32	28212	0.940	10	0.146
+Ocean Loader.ym	greedy	64	18915	0.667	10	0.161
+Ocean Loader.ym	greedy	128	12274	0.435	10	0.226
+Ocean Loader.ym	greedy	256	11768	0.418	10	0.381
+Ocean Loader.ym	greedy	512	10124	0.342	10	0.617
+Ocean Loader.ym	greedy	1024	8357	0.266	10	1.128
+Ocean Loader.ym	greedy-cap3	32	30966	0.839	3	0.153
+Ocean Loader.ym	greedy-cap3	64	20121	0.629	3	0.160
+Ocean Loader.ym	greedy-cap3	128	13243	0.410	3	0.222
+Ocean Loader.ym	greedy-cap3	256	12677	0.397	3	0.403
+Ocean Loader.ym	greedy-cap3	512	10890	0.325	3	0.634
+Ocean Loader.ym	greedy-cap3	1024	8807	0.256	3	1.142
+Ocean Loader.ym	greedy-plain	32	30292	0.882	7	0.138
+Ocean Loader.ym	greedy-plain	64	19979	0.651	6	0.153
+Ocean Loader.ym	greedy-plain	128	12879	0.424	6	0.217
+Ocean Loader.ym	greedy-plain	256	12311	0.409	6	0.389
+Ocean Loader.ym	greedy-plain	512	10530	0.335	6	0.619
+Ocean Loader.ym	greedy-plain	1024	8621	0.260	6	1.246
+Ocean Loader.ym	lazy	32	28335	0.938	10	0.151
+Ocean Loader.ym	lazy	64	18936	0.664	10	0.168
+Ocean Loader.ym	lazy	128	12308	0.434	10	0.222
+Ocean Loader.ym	lazy	256	11787	0.417	9	0.394
+Ocean Loader.ym	lazy	512	10106	0.342	9	0.625
+Ocean Loader.ym	lazy	1024	8309	0.268	9	1.137
+Ocean Loader.ym	minymiser-refill	32	29264	0.816	0	3.517
+Ocean Loader.ym	minymiser-refill	64	18882	0.591	0	3.206
+Ocean Loader.ym	minymiser-refill	128	11453	0.351	0	2.972
+Ocean Loader.ym	minymiser-refill	256	10502	0.310	0	3.058
+Ocean Loader.ym	minymiser-refill	512	8438	0.248	0	3.249
+Ocean Loader.ym	minymiser-refill	1024	5843	0.160	0	5.233
+Ocean Loader.ym	optimal	32	28060	0.929	8	0.722
+Ocean Loader.ym	optimal	64	18752	0.691	8	0.761
+Ocean Loader.ym	optimal	128	12171	0.463	6	0.930
+Ocean Loader.ym	optimal	256	11661	0.448	6	1.098
+Ocean Loader.ym	optimal	512	9952	0.384	6	1.353
+Ocean Loader.ym	optimal	1024	8081	0.315	6	1.949
+Ocean Loader.ym	optimal-cap3	32	28733	0.890	3	2.088
+Ocean Loader.ym	optimal-cap3	64	19101	0.676	3	2.367
+Ocean Loader.ym	optimal-cap3	128	12387	0.454	3	2.525
+Ocean Loader.ym	optimal-cap3	256	11853	0.441	3	3.099
+Ocean Loader.ym	optimal-cap3	512	10109	0.378	3	5.062
+Ocean Loader.ym	optimal-cap3	1024	8187	0.310	3	4.926
+Ocean Loader.ym	patterns-16	32	36168	0	0	0.000
+Ocean Loader.ym	patterns-16	64	36168	0	0	0.000
+Ocean Loader.ym	patterns-16	128	36168	0	0	0.000
+Ocean Loader.ym	patterns-16	256	36168	0	0	0.000
+Ocean Loader.ym	patterns-16	512	36168	0	0	0.000
+Ocean Loader.ym	patterns-16	1024	36168	0	0	0.000
+Ocean Loader.ym	patterns-32	32	33156	0	0	0.000
+Ocean Loader.ym	patterns-32	64	33156	0	0	0.000
+Ocean Loader.ym	patterns-32	128	33156	0	0	0.000
+Ocean Loader.ym	patterns-32	256	33156	0	0	0.000
+Ocean Loader.ym	patterns-32	512	33156	0	0	0.000
+Ocean Loader.ym	patterns-32	1024	33156	0	0	0.000
+Ocean Loader.ym	patterns-64	32	34562	0	0	0.000
+Ocean Loader.ym	patterns-64	64	34562	0	0	0.000
+Ocean Loader.ym	patterns-64	128	34562	0	0	0.000
+Ocean Loader.ym	patterns-64	256	34562	0	0	0.000
+Ocean Loader.ym	patterns-64	512	34562	0	0	0.000
+Ocean Loader.ym	patterns-64	1024	34562	0	0	0.000
+Ocean Loader.ym	rle	32	87442	0	0	0.509
+Ocean Loader.ym	rle	64	87442	0	0	0.457
+Ocean Loader.ym	rle	128	87442	0	0	0.542
+Ocean Loader.ym	rle	256	87442	0	0	0.739
+Ocean Loader.ym	rle	512	87442	0	0	0.918
+Ocean Loader.ym	rle	1024	87442	0	0	1.437
+Ocean Loader.ym	st4	32	26084	0	0	1.061
+Ocean Loader.ym	st4	64	18004	0	0	0.914
+Ocean Loader.ym	st4	128	10900	0	0	1.098
+Ocean Loader.ym	st4	256	9740	0	0	0.709
+Ocean Loader.ym	st4	512	7680	0	0	1.073
+Ocean Loader.ym	st4	1024	5188	0	0	0.865
+Ocean Loader.ym	st4-copies	32	22468	0	0	4.549
+Ocean Loader.ym	st4-copies	64	16108	0	0	5.053
+Ocean Loader.ym	st4-copies	128	9812	0	0	4.629
+Ocean Loader.ym	st4-copies	256	8804	0	0	5.085
+Ocean Loader.ym	st4-copies	512	7300	0	0	5.732
+Ocean Loader.ym	st4-copies	1024	5108	0	0	6.231
+Sid Music #2.ym	both	32	23330	1.571	10	0.452
+Sid Music #2.ym	both	64	19661	1.325	10	0.235
+Sid Music #2.ym	both	128	15430	0.997	9	0.526
+Sid Music #2.ym	both	256	11977	0.733	8	0.465
+Sid Music #2.ym	both	512	10796	0.579	8	1.416
+Sid Music #2.ym	both	1024	10075	0.445	8	1.322
+Sid Music #2.ym	both-cap2	32	23037	0.958	2	0.419
+Sid Music #2.ym	both-cap2	64	20081	0.905	2	0.250
+Sid Music #2.ym	both-cap2	128	16418	0.719	2	0.306
+Sid Music #2.ym	both-cap2	256	13718	0.553	2	0.476
+Sid Music #2.ym	both-cap2	512	12469	0.470	2	1.430
+Sid Music #2.ym	both-cap2	1024	11685	0.372	2	1.333
+Sid Music #2.ym	both-cap3	32	21347	1.218	3	0.426
+Sid Music #2.ym	both-cap3	64	18774	1.095	3	0.272
+Sid Music #2.ym	both-cap3	128	15331	0.863	3	0.388
+Sid Music #2.ym	both-cap3	256	12077	0.645	3	0.554
+Sid Music #2.ym	both-cap3	512	11011	0.528	3	1.417
+Sid Music #2.ym	both-cap3	1024	10234	0.419	3	1.336
+Sid Music #2.ym	both-cap4	32	23117	1.360	4	0.298
+Sid Music #2.ym	both-cap4	64	19322	1.205	4	0.286
+Sid Music #2.ym	both-cap4	128	15931	0.931	4	0.344
+Sid Music #2.ym	both-cap4	256	12562	0.703	4	0.459
+Sid Music #2.ym	both-cap4	512	11014	0.557	4	1.568
+Sid Music #2.ym	both-cap4	1024	10269	0.432	4	1.330
+Sid Music #2.ym	both-lazy	32	19017	1.454	10	0.313
+Sid Music #2.ym	both-lazy	64	15973	1.253	10	0.264
+Sid Music #2.ym	both-lazy	128	14259	0.998	9	0.338
+Sid Music #2.ym	both-lazy	256	11461	0.753	8	0.473
+Sid Music #2.ym	both-lazy	512	10335	0.604	8	1.694
+Sid Music #2.ym	both-lazy	1024	9994	0.495	8	1.345
+Sid Music #2.ym	both-lazy-cap3	32	20155	1.207	3	0.333
+Sid Music #2.ym	both-lazy-cap3	64	17841	1.079	3	0.296
+Sid Music #2.ym	both-lazy-cap3	128	15114	0.866	3	0.366
+Sid Music #2.ym	both-lazy-cap3	256	11990	0.653	3	0.494
+Sid Music #2.ym	both-lazy-cap3	512	10816	0.540	3	1.734
+Sid Music #2.ym	both-lazy-cap3	1024	10216	0.430	3	1.338
+Sid Music #2.ym	calls	32	23880	1.575	10	0.281
+Sid Music #2.ym	calls	64	20219	1.328	10	0.241
+Sid Music #2.ym	calls	128	15879	1.001	9	0.306
+Sid Music #2.ym	calls	256	12411	0.736	8	0.454
+Sid Music #2.ym	calls	512	11161	0.581	8	1.422
+Sid Music #2.ym	calls	1024	10196	0.445	8	1.344
+Sid Music #2.ym	calls-cap3	32	27816	1.236	3	0.300
+Sid Music #2.ym	calls-cap3	64	21475	1.105	3	0.254
+Sid Music #2.ym	calls-cap3	128	17189	0.868	3	0.299
+Sid Music #2.ym	calls-cap3	256	13294	0.648	3	0.455
+Sid Music #2.ym	calls-cap3	512	11689	0.531	3	1.418
+Sid Music #2.ym	calls-cap3	1024	10433	0.415	3	1.328
+Sid Music #2.ym	calls-lazy	32	20354	1.468	10	0.474
+Sid Music #2.ym	calls-lazy	64	16546	1.249	10	0.263
+Sid Music #2.ym	calls-lazy	128	14674	0.995	9	0.335
+Sid Music #2.ym	calls-lazy	256	11902	0.755	8	0.483
+Sid Music #2.ym	calls-lazy	512	10752	0.606	8	1.427
+Sid Music #2.ym	calls-lazy	1024	10136	0.488	8	1.339
+Sid Music #2.ym	copies	32	32564	1.135	8	0.249
+Sid Music #2.ym	copies	64	27590	0.994	8	0.258
+Sid Music #2.ym	copies	128	22197	0.767	8	0.289
+Sid Music #2.ym	copies	256	17474	0.583	8	0.458
+Sid Music #2.ym	copies	512	15709	0.461	8	1.415
+Sid Music #2.ym	copies	1024	13290	0.352	8	1.312
+Sid Music #2.ym	copies-cap3	32	33953	0.987	3	0.273
+Sid Music #2.ym	copies-cap3	64	28868	0.886	3	0.226
+Sid Music #2.ym	copies-cap3	128	22878	0.708	3	0.295
+Sid Music #2.ym	copies-cap3	256	17833	0.541	3	0.493
+Sid Music #2.ym	copies-cap3	512	15940	0.437	3	1.414
+Sid Music #2.ym	copies-cap3	1024	13496	0.339	3	1.303
+Sid Music #2.ym	greedy	32	39128	1.164	8	0.411
+Sid Music #2.ym	greedy	64	32254	0.997	8	0.213
+Sid Music #2.ym	greedy	128	25591	0.764	8	0.270
+Sid Music #2.ym	greedy	256	20095	0.577	8	0.431
+Sid Music #2.ym	greedy	512	17479	0.458	8	1.429
+Sid Music #2.ym	greedy	1024	14033	0.351	8	1.354
+Sid Music #2.ym	greedy-cap3	32	42390	1.046	3	0.244
+Sid Music #2.ym	greedy-cap3	64	34654	0.924	3	0.231
+Sid Music #2.ym	greedy-cap3	128	27271	0.715	3	0.268
+Sid Music #2.ym	greedy-cap3	256	21350	0.541	3	0.435
+Sid Music #2.ym	greedy-cap3	512	18174	0.436	3	1.397
+Sid Music #2.ym	greedy-cap3	1024	14400	0.338	3	1.310
+Sid Music #2.ym	greedy-plain	32	43060	1.121	6	0.227
+Sid Music #2.ym	greedy-plain	64	35242	0.976	7	0.327
+Sid Music #2.ym	greedy-plain	128	27439	0.750	7	0.322
+Sid Music #2.ym	greedy-plain	256	21395	0.564	7	0.443
+Sid Music #2.ym	greedy-plain	512	18303	0.448	6	1.405
+Sid Music #2.ym	greedy-plain	1024	14550	0.344	6	1.310
+Sid Music #2.ym	lazy	32	39285	1.157	8	0.368
+Sid Music #2.ym	lazy	64	32326	0.994	8	0.245
+Sid Music #2.ym	lazy	128	25756	0.767	8	0.270
+Sid Music #2.ym	lazy	256	20155	0.578	8	0.449
+Sid Music #2.ym	lazy	512	17381	0.465	8	1.426
+Sid Music #2.ym	lazy	1024	13947	0.358	8	1.324
+Sid Music #2.ym	minymiser-refill	32	42775	1.042	0	4.189
+Sid Music #2.ym	minymiser-refill	64	34953	0.937	0	4.061
+Sid Music #2.ym	minymiser-refill	128	27070	0.709	0	4.275
+Sid Music #2.ym	minymiser-refill	256	20414	0.496	0	5.383
+Sid Music #2.ym	minymiser-refill	512	16355	0.374	0	3.876
+Sid Music #2.ym	minymiser-refill	1024	12371	0.262	0	4.830
+Sid Music #2.ym	optimal	32	38947	1.093	6	1.676
+Sid Music #2.ym	optimal	64	32067	0.972	6	0.850
+Sid Music #2.ym	optimal	128	25413	0.746	6	0.943
+Sid Music #2.ym	optimal	256	19964	0.569	6	1.162
+Sid Music #2.ym	optimal	512	16949	0.469	5	2.259
+Sid Music #2.ym	optimal	1024	13459	0.373	5	2.150
+Sid Music #2.ym	optimal-cap3	32	40240	1.018	3	2.077
+Sid Music #2.ym	optimal-cap3	64	33379	0.913	3	3.260
+Sid Music #2.ym	optimal-cap3	128	26112	0.713	3	2.460
+Sid Music #2.ym	optimal-cap3	256	20471	0.546	3	2.796
+Sid Music #2.ym	optimal-cap3	512	17261	0.456	3	4.061
+Sid Music #2.ym	optimal-cap3	1024	13657	0.364	3	3.901
+Sid Music #2.ym	patterns-16	32	50928	0	0	0.000
+Sid Music #2.ym	patterns-16	64	50928	0	0	0.000
+Sid Music #2.ym	patterns-16	128	50928	0	0	0.000
+Sid Music #2.ym	patterns-16	256	50928	0	0	0.000
+Sid Music #2.ym	patterns-16	512	50928	0	0	0.000
+Sid Music #2.ym	patterns-16	1024	50928	0	0	0.000
+Sid Music #2.ym	patterns-32	32	48256	0	0	0.000
+Sid Music #2.ym	patterns-32	64	48256	0	0	0.000
+Sid Music #2.ym	patterns-32	128	48256	0	0	0.000
+Sid Music #2.ym	patterns-32	256	48256	0	0	0.000
+Sid Music #2.ym	patterns-32	512	48256	0	0	0.000
+Sid Music #2.ym	patterns-32	1024	48256	0	0	0.000
+Sid Music #2.ym	patterns-64	32	61328	0	0	0.000
+Sid Music #2.ym	patterns-64	64	61328	0	0	0.000
+Sid Music #2.ym	patterns-64	128	61328	0	0	0.000
+Sid Music #2.ym	patterns-64	256	61328	0	0	0.000
+Sid Music #2.ym	patterns-64	512	61328	0	0	0.000
+Sid Music #2.ym	patterns-64	1024	61328	0	0	0.000
+Sid Music #2.ym	rle	32	105494	0	0	0.910
+Sid Music #2.ym	rle	64	105494	0	0	0.526
+Sid Music #2.ym	rle	128	105494	0	0	0.524
+Sid Music #2.ym	rle	256	105494	0	0	0.737
+Sid Music #2.ym	rle	512	105494	0	0	1.923
+Sid Music #2.ym	rle	1024	105494	0	0	1.601
+Sid Music #2.ym	st4	32	36372	0	0	0.781
+Sid Music #2.ym	st4	64	31256	0	0	0.884
+Sid Music #2.ym	st4	128	25228	0	0	0.976
+Sid Music #2.ym	st4	256	18744	0	0	0.632
+Sid Music #2.ym	st4	512	14504	0	0	0.793
+Sid Music #2.ym	st4	1024	10678	0	0	1.097
+Sid Music #2.ym	st4-copies	32	28828	0	0	3.999
+Sid Music #2.ym	st4-copies	64	25682	0	0	4.000
+Sid Music #2.ym	st4-copies	128	21020	0	0	4.971
+Sid Music #2.ym	st4-copies	256	15610	0	0	5.349
+Sid Music #2.ym	st4-copies	512	12718	0	0	6.007
+Sid Music #2.ym	st4-copies	1024	9982	0	0	7.046
+Turrican - world 4-3.ym	both	32	2683	1.549	9	0.029
+Turrican - world 4-3.ym	both	64	1958	1.157	9	0.020
+Turrican - world 4-3.ym	both	128	1515	0.862	8	0.029
+Turrican - world 4-3.ym	both	256	1258	0.594	8	0.045
+Turrican - world 4-3.ym	both	512	1250	0.545	8	0.079
+Turrican - world 4-3.ym	both	1024	1225	0.491	8	0.135
+Turrican - world 4-3.ym	both-cap2	32	2900	1.096	2	0.026
+Turrican - world 4-3.ym	both-cap2	64	2408	0.886	2	0.021
+Turrican - world 4-3.ym	both-cap2	128	1905	0.681	2	0.030
+Turrican - world 4-3.ym	both-cap2	256	1505	0.471	2	0.046
+Turrican - world 4-3.ym	both-cap2	512	1423	0.411	2	0.079
+Turrican - world 4-3.ym	both-cap2	1024	1378	0.356	2	0.135
+Turrican - world 4-3.ym	both-cap3	32	2641	1.344	3	0.023
+Turrican - world 4-3.ym	both-cap3	64	2009	1.001	3	0.021
+Turrican - world 4-3.ym	both-cap3	128	1514	0.749	3	0.029
+Turrican - world 4-3.ym	both-cap3	256	1314	0.556	3	0.045
+Turrican - world 4-3.ym	both-cap3	512	1308	0.513	3	0.079
+Turrican - world 4-3.ym	both-cap3	1024	1281	0.465	3	0.135
+Turrican - world 4-3.ym	both-cap4	32	2811	1.474	4	0.023
+Turrican - world 4-3.ym	both-cap4	64	2060	1.092	4	0.021
+Turrican - world 4-3.ym	both-cap4	128	1542	0.810	4	0.029
+Turrican - world 4-3.ym	both-cap4	256	1270	0.578	4	0.045
+Turrican - world 4-3.ym	both-cap4	512	1262	0.528	4	0.079
+Turrican - world 4-3.ym	both-cap4	1024	1230	0.474	4	0.135
+Turrican - world 4-3.ym	both-lazy	32	2494	1.485	9	0.032
+Turrican - world 4-3.ym	both-lazy	64	1983	1.153	9	0.023
+Turrican - world 4-3.ym	both-lazy	128	1557	0.885	8	0.031
+Turrican - world 4-3.ym	both-lazy	256	1303	0.606	8	0.047
+Turrican - world 4-3.ym	both-lazy	512	1279	0.578	8	0.081
+Turrican - world 4-3.ym	both-lazy	1024	1247	0.537	8	0.137
+Turrican - world 4-3.ym	both-lazy-cap3	32	2694	1.340	3	0.027
+Turrican - world 4-3.ym	both-lazy-cap3	64	2024	0.986	3	0.023
+Turrican - world 4-3.ym	both-lazy-cap3	128	1593	0.772	3	0.031
+Turrican - world 4-3.ym	both-lazy-cap3	256	1358	0.565	3	0.047
+Turrican - world 4-3.ym	both-lazy-cap3	512	1333	0.540	3	0.081
+Turrican - world 4-3.ym	both-lazy-cap3	1024	1308	0.497	3	0.137
+Turrican - world 4-3.ym	calls	32	2715	1.550	9	0.023
+Turrican - world 4-3.ym	calls	64	1976	1.159	9	0.020
+Turrican - world 4-3.ym	calls	128	1515	0.862	8	0.029
+Turrican - world 4-3.ym	calls	256	1258	0.594	8	0.045
+Turrican - world 4-3.ym	calls	512	1250	0.545	8	0.079
+Turrican - world 4-3.ym	calls	1024	1225	0.491	8	0.135
+Turrican - world 4-3.ym	calls-cap3	32	2815	1.357	3	0.023
+Turrican - world 4-3.ym	calls-cap3	64	2072	1.006	3	0.020
+Turrican - world 4-3.ym	calls-cap3	128	1576	0.753	3	0.029
+Turrican - world 4-3.ym	calls-cap3	256	1314	0.556	3	0.045
+Turrican - world 4-3.ym	calls-cap3	512	1308	0.513	3	0.079
+Turrican - world 4-3.ym	calls-cap3	1024	1281	0.465	3	0.135
+Turrican - world 4-3.ym	calls-lazy	32	2494	1.485	9	0.026
+Turrican - world 4-3.ym	calls-lazy	64	1983	1.153	9	0.023
+Turrican - world 4-3.ym	calls-lazy	128	1557	0.885	8	0.031
+Turrican - world 4-3.ym	calls-lazy	256	1303	0.606	8	0.047
+Turrican - world 4-3.ym	calls-lazy	512	1279	0.578	8	0.081
+Turrican - world 4-3.ym	calls-lazy	1024	1247	0.537	8	0.137
+Turrican - world 4-3.ym	copies	32	3599	1.167	8	0.024
+Turrican - world 4-3.ym	copies	64	2971	0.950	8	0.019
+Turrican - world 4-3.ym	copies	128	2176	0.686	8	0.028
+Turrican - world 4-3.ym	copies	256	1503	0.473	8	0.044
+Turrican - world 4-3.ym	copies	512	1346	0.410	8	0.078
+Turrican - world 4-3.ym	copies	1024	1246	0.362	8	0.134
+Turrican - world 4-3.ym	copies-cap3	32	3552	1.047	3	0.021
+Turrican - world 4-3.ym	copies-cap3	64	2937	0.847	3	0.019
+Turrican - world 4-3.ym	copies-cap3	128	2212	0.651	3	0.028
+Turrican - world 4-3.ym	copies-cap3	256	1559	0.458	3	0.045
+Turrican - world 4-3.ym	copies-cap3	512	1400	0.396	3	0.078
+Turrican - world 4-3.ym	copies-cap3	1024	1300	0.349	3	0.134
+Turrican - world 4-3.ym	greedy	32	3580	1.174	8	0.021
+Turrican - world 4-3.ym	greedy	64	2951	0.953	8	0.018
+Turrican - world 4-3.ym	greedy	128	2178	0.686	8	0.028
+Turrican - world 4-3.ym	greedy	256	1513	0.473	8	0.044
+Turrican - world 4-3.ym	greedy	512	1348	0.410	8	0.078
+Turrican - world 4-3.ym	greedy	1024	1246	0.362	8	0.134
+Turrican - world 4-3.ym	greedy-cap3	32	3827	1.084	3	0.020
+Turrican - world 4-3.ym	greedy-cap3	64	3181	0.876	3	0.019
+Turrican - world 4-3.ym	greedy-cap3	128	2306	0.656	3	0.028
+Turrican - world 4-3.ym	greedy-cap3	256	1579	0.458	3	0.044
+Turrican - world 4-3.ym	greedy-cap3	512	1402	0.396	3	0.078
+Turrican - world 4-3.ym	greedy-cap3	1024	1300	0.349	3	0.134
+Turrican - world 4-3.ym	greedy-plain	32	3949	1.170	8	0.020
+Turrican - world 4-3.ym	greedy-plain	64	3199	0.947	8	0.019
+Turrican - world 4-3.ym	greedy-plain	128	2321	0.685	8	0.028
+Turrican - world 4-3.ym	greedy-plain	256	1619	0.472	8	0.044
+Turrican - world 4-3.ym	greedy-plain	512	1436	0.408	8	0.078
+Turrican - world 4-3.ym	greedy-plain	1024	1318	0.361	8	0.134
+Turrican - world 4-3.ym	lazy	32	3637	1.169	8	0.024
+Turrican - world 4-3.ym	lazy	64	2962	0.950	8	0.019
+Turrican - world 4-3.ym	lazy	128	2229	0.692	8	0.028
+Turrican - world 4-3.ym	lazy	256	1555	0.480	8	0.044
+Turrican - world 4-3.ym	lazy	512	1382	0.416	8	0.078
+Turrican - world 4-3.ym	lazy	1024	1260	0.371	8	0.134
+Turrican - world 4-3.ym	minymiser-refill	32	3938	1.136	0	0.607
+Turrican - world 4-3.ym	minymiser-refill	64	3177	0.910	0	0.550
+Turrican - world 4-3.ym	minymiser-refill	128	2311	0.662	0	0.535
+Turrican - world 4-3.ym	minymiser-refill	256	1525	0.408	0	0.489
+Turrican - world 4-3.ym	minymiser-refill	512	1315	0.340	0	0.532
+Turrican - world 4-3.ym	minymiser-refill	1024	1173	0.288	0	0.629
+Turrican - world 4-3.ym	optimal	32	3564	1.178	8	0.080
+Turrican - world 4-3.ym	optimal	64	2912	0.953	8	0.067
+Turrican - world 4-3.ym	optimal	128	2158	0.698	8	0.075
+Turrican - world 4-3.ym	optimal	256	1500	0.487	8	0.100
+Turrican - world 4-3.ym	optimal	512	1333	0.425	8	0.137
+Turrican - world 4-3.ym	optimal	1024	1213	0.381	8	0.198
+Turrican - world 4-3.ym	optimal-cap3	32	3663	1.087	3	0.198
+Turrican - world 4-3.ym	optimal-cap3	64	2996	0.878	3	0.172
+Turrican - world 4-3.ym	optimal-cap3	128	2223	0.669	3	0.176
+Turrican - world 4-3.ym	optimal-cap3	256	1528	0.471	3	0.222
+Turrican - world 4-3.ym	optimal-cap3	512	1353	0.412	3	0.264
+Turrican - world 4-3.ym	optimal-cap3	1024	1233	0.368	3	0.334
+Turrican - world 4-3.ym	patterns-16	32	8576	0	0	0.000
+Turrican - world 4-3.ym	patterns-16	64	8576	0	0	0.000
+Turrican - world 4-3.ym	patterns-16	128	8576	0	0	0.000
+Turrican - world 4-3.ym	patterns-16	256	8576	0	0	0.000
+Turrican - world 4-3.ym	patterns-16	512	8576	0	0	0.000
+Turrican - world 4-3.ym	patterns-16	1024	8576	0	0	0.000
+Turrican - world 4-3.ym	patterns-32	32	8876	0	0	0.000
+Turrican - world 4-3.ym	patterns-32	64	8876	0	0	0.000
+Turrican - world 4-3.ym	patterns-32	128	8876	0	0	0.000
+Turrican - world 4-3.ym	patterns-32	256	8876	0	0	0.000
+Turrican - world 4-3.ym	patterns-32	512	8876	0	0	0.000
+Turrican - world 4-3.ym	patterns-32	1024	8876	0	0	0.000
+Turrican - world 4-3.ym	patterns-64	32	14726	0	0	0.000
+Turrican - world 4-3.ym	patterns-64	64	14726	0	0	0.000
+Turrican - world 4-3.ym	patterns-64	128	14726	0	0	0.000
+Turrican - world 4-3.ym	patterns-64	256	14726	0	0	0.000
+Turrican - world 4-3.ym	patterns-64	512	14726	0	0	0.000
+Turrican - world 4-3.ym	patterns-64	1024	14726	0	0	0.000
+Turrican - world 4-3.ym	rle	32	11482	0	0	0.058
+Turrican - world 4-3.ym	rle	64	11482	0	0	0.043
+Turrican - world 4-3.ym	rle	128	11482	0	0	0.051
+Turrican - world 4-3.ym	rle	256	11482	0	0	0.067
+Turrican - world 4-3.ym	rle	512	11482	0	0	0.101
+Turrican - world 4-3.ym	rle	1024	11482	0	0	0.157
+Turrican - world 4-3.ym	st4	32	3404	0	0	0.289
+Turrican - world 4-3.ym	st4	64	2932	0	0	0.382
+Turrican - world 4-3.ym	st4	128	2336	0	0	0.400
+Turrican - world 4-3.ym	st4	256	1468	0	0	0.582
+Turrican - world 4-3.ym	st4	512	1264	0	0	0.303
+Turrican - world 4-3.ym	st4	1024	1104	0	0	0.484
+Turrican - world 4-3.ym	st4-copies	32	3208	0	0	0.754
+Turrican - world 4-3.ym	st4-copies	64	2756	0	0	0.925
+Turrican - world 4-3.ym	st4-copies	128	2212	0	0	0.992
+Turrican - world 4-3.ym	st4-copies	256	1432	0	0	1.417
+Turrican - world 4-3.ym	st4-copies	512	1260	0	0	1.786
+Turrican - world 4-3.ym	st4-copies	1024	1104	0	0	1.730
+Union Demo - Thundercats.ym	both	32	21059	2.301	12	0.213
+Union Demo - Thundercats.ym	both	64	14494	1.658	12	0.179
+Union Demo - Thundercats.ym	both	128	8822	0.811	12	0.210
+Union Demo - Thundercats.ym	both	256	6417	0.533	7	0.316
+Union Demo - Thundercats.ym	both	512	6167	0.451	7	0.543
+Union Demo - Thundercats.ym	both	1024	5835	0.368	7	1.234
+Union Demo - Thundercats.ym	both-cap2	32	19248	1.396	2	0.194
+Union Demo - Thundercats.ym	both-cap2	64	15354	1.203	2	0.193
+Union Demo - Thundercats.ym	both-cap2	128	9373	0.643	2	0.213
+Union Demo - Thundercats.ym	both-cap2	256	7508	0.428	2	0.393
+Union Demo - Thundercats.ym	both-cap2	512	7317	0.377	2	0.547
+Union Demo - Thundercats.ym	both-cap2	1024	6748	0.303	2	1.255
+Union Demo - Thundercats.ym	both-cap3	32	18748	1.825	3	0.199
+Union Demo - Thundercats.ym	both-cap3	64	14635	1.452	3	0.256
+Union Demo - Thundercats.ym	both-cap3	128	9102	0.743	3	0.216
+Union Demo - Thundercats.ym	both-cap3	256	7054	0.498	3	0.325
+Union Demo - Thundercats.ym	both-cap3	512	6782	0.430	3	0.542
+Union Demo - Thundercats.ym	both-cap3	1024	6253	0.343	3	1.232
+Union Demo - Thundercats.ym	both-cap4	32	20744	2.032	4	0.220
+Union Demo - Thundercats.ym	both-cap4	64	14849	1.578	4	0.188
+Union Demo - Thundercats.ym	both-cap4	128	9055	0.791	4	0.223
+Union Demo - Thundercats.ym	both-cap4	256	6585	0.522	4	0.355
+Union Demo - Thundercats.ym	both-cap4	512	6364	0.447	4	0.543
+Union Demo - Thundercats.ym	both-cap4	1024	5972	0.359	4	1.227
+Union Demo - Thundercats.ym	both-lazy	32	18744	2.227	12	0.214
+Union Demo - Thundercats.ym	both-lazy	64	13694	1.653	12	0.192
+Union Demo - Thundercats.ym	both-lazy	128	8594	0.813	12	0.208
+Union Demo - Thundercats.ym	both-lazy	256	6515	0.546	9	0.361
+Union Demo - Thundercats.ym	both-lazy	512	6320	0.474	9	0.552
+Union Demo - Thundercats.ym	both-lazy	1024	5851	0.386	9	1.237
+Union Demo - Thundercats.ym	both-lazy-cap3	32	18811	1.823	3	0.235
+Union Demo - Thundercats.ym	both-lazy-cap3	64	13820	1.439	3	0.196
+Union Demo - Thundercats.ym	both-lazy-cap3	128	9106	0.750	3	0.237
+Union Demo - Thundercats.ym	both-lazy-cap3	256	7085	0.498	3	0.347
+Union Demo - Thundercats.ym	both-lazy-cap3	512	6840	0.436	3	0.567
+Union Demo - Thundercats.ym	both-lazy-cap3	1024	6258	0.349	3	1.240
+Union Demo - Thundercats.ym	calls	32	24077	2.398	12	0.209
+Union Demo - Thundercats.ym	calls	64	14858	1.658	12	0.184
+Union Demo - Thundercats.ym	calls	128	9058	0.809	12	0.211
+Union Demo - Thundercats.ym	calls	256	6614	0.532	7	0.325
+Union Demo - Thundercats.ym	calls	512	6281	0.452	7	0.544
+Union Demo - Thundercats.ym	calls	1024	5896	0.368	7	1.225
+Union Demo - Thundercats.ym	calls-cap3	32	24968	1.872	3	0.207
+Union Demo - Thundercats.ym	calls-cap3	64	17223	1.466	3	0.384
+Union Demo - Thundercats.ym	calls-cap3	128	10343	0.754	3	0.321
+Union Demo - Thundercats.ym	calls-cap3	256	7726	0.502	3	0.314
+Union Demo - Thundercats.ym	calls-cap3	512	7276	0.435	3	0.542
+Union Demo - Thundercats.ym	calls-cap3	1024	6438	0.345	3	1.227
+Union Demo - Thundercats.ym	calls-lazy	32	22270	2.328	12	0.202
+Union Demo - Thundercats.ym	calls-lazy	64	14068	1.652	12	0.183
+Union Demo - Thundercats.ym	calls-lazy	128	8863	0.812	12	0.213
+Union Demo - Thundercats.ym	calls-lazy	256	6723	0.546	9	0.328
+Union Demo - Thundercats.ym	calls-lazy	512	6414	0.474	9	0.550
+Union Demo - Thundercats.ym	calls-lazy	1024	5920	0.386	9	1.229
+Union Demo - Thundercats.ym	copies	32	37684	1.748	10	0.171
+Union Demo - Thundercats.ym	copies	64	27068	1.282	8	0.167
+Union Demo - Thundercats.ym	copies	128	13883	0.632	8	0.206
+Union Demo - Thundercats.ym	copies	256	9497	0.422	6	0.322
+Union Demo - Thundercats.ym	copies	512	8832	0.364	6	0.532
+Union Demo - Thundercats.ym	copies	1024	7202	0.287	6	1.221
+Union Demo - Thundercats.ym	copies-cap3	32	37082	1.521	3	0.171
+Union Demo - Thundercats.ym	copies-cap3	64	27795	1.227	3	0.157
+Union Demo - Thundercats.ym	copies-cap3	128	14264	0.611	3	0.203
+Union Demo - Thundercats.ym	copies-cap3	256	9811	0.409	3	0.313
+Union Demo - Thundercats.ym	copies-cap3	512	9110	0.356	3	0.547
+Union Demo - Thundercats.ym	copies-cap3	1024	7424	0.281	3	1.222
+Union Demo - Thundercats.ym	greedy	32	45529	1.741	10	0.167
+Union Demo - Thundercats.ym	greedy	64	31874	1.272	8	0.159
+Union Demo - Thundercats.ym	greedy	128	15362	0.624	8	0.194
+Union Demo - Thundercats.ym	greedy	256	10729	0.417	6	0.309
+Union Demo - Thundercats.ym	greedy	512	9788	0.363	6	0.579
+Union Demo - Thundercats.ym	greedy	1024	7612	0.286	6	1.265
+Union Demo - Thundercats.ym	greedy-cap3	32	50191	1.544	3	0.178
+Union Demo - Thundercats.ym	greedy-cap3	64	34259	1.224	3	0.164
+Union Demo - Thundercats.ym	greedy-cap3	128	16138	0.612	3	0.196
+Union Demo - Thundercats.ym	greedy-cap3	256	11267	0.408	3	0.314
+Union Demo - Thundercats.ym	greedy-cap3	512	10227	0.357	3	0.536
+Union Demo - Thundercats.ym	greedy-cap3	1024	7909	0.281	3	1.222
+Union Demo - Thundercats.ym	greedy-plain	32	48786	1.613	6	0.169
+Union Demo - Thundercats.ym	greedy-plain	64	33642	1.227	6	0.143
+Union Demo - Thundercats.ym	greedy-plain	128	15976	0.613	6	0.211
+Union Demo - Thundercats.ym	greedy-plain	256	11101	0.410	6	0.298
+Union Demo - Thundercats.ym	greedy-plain	512	10058	0.358	6	0.546
+Union Demo - Thundercats.ym	greedy-plain	1024	7801	0.281	6	1.219
+Union Demo - Thundercats.ym	lazy	32	45709	1.750	10	0.174
+Union Demo - Thundercats.ym	lazy	64	31991	1.277	7	0.179
+Union Demo - Thundercats.ym	lazy	128	15519	0.630	7	0.190
+Union Demo - Thundercats.ym	lazy	256	10785	0.418	6	0.310
+Union Demo - Thundercats.ym	lazy	512	9808	0.366	6	0.614
+Union Demo - Thundercats.ym	lazy	1024	7627	0.287	6	1.281
+Union Demo - Thundercats.ym	minymiser-refill	32	48734	1.543	0	3.836
+Union Demo - Thundercats.ym	minymiser-refill	64	33489	1.203	0	3.473
+Union Demo - Thundercats.ym	minymiser-refill	128	15480	0.574	0	2.747
+Union Demo - Thundercats.ym	minymiser-refill	256	10052	0.336	0	2.484
+Union Demo - Thundercats.ym	minymiser-refill	512	8373	0.277	0	2.629
+Union Demo - Thundercats.ym	minymiser-refill	1024	5899	0.189	0	3.321
+Union Demo - Thundercats.ym	optimal	32	45265	1.592	6	0.526
+Union Demo - Thundercats.ym	optimal	64	31653	1.236	6	0.528
+Union Demo - Thundercats.ym	optimal	128	15276	0.622	6	0.635
+Union Demo - Thundercats.ym	optimal	256	10684	0.419	6	0.819
+Union Demo - Thundercats.ym	optimal	512	9580	0.374	6	1.773
+Union Demo - Thundercats.ym	optimal	1024	7407	0.297	6	2.041
+Union Demo - Thundercats.ym	optimal-cap3	32	46556	1.518	3	1.175
+Union Demo - Thundercats.ym	optimal-cap3	64	32016	1.215	3	1.279
+Union Demo - Thundercats.ym	optimal-cap3	128	15423	0.614	3	1.598
+Union Demo - Thundercats.ym	optimal-cap3	256	10769	0.414	3	3.234
+Union Demo - Thundercats.ym	optimal-cap3	512	9655	0.370	3	2.277
+Union Demo - Thundercats.ym	optimal-cap3	1024	7459	0.294	3	3.108
+Union Demo - Thundercats.ym	patterns-16	32	29928	0	0	0.000
+Union Demo - Thundercats.ym	patterns-16	64	29928	0	0	0.000
+Union Demo - Thundercats.ym	patterns-16	128	29928	0	0	0.000
+Union Demo - Thundercats.ym	patterns-16	256	29928	0	0	0.000
+Union Demo - Thundercats.ym	patterns-16	512	29928	0	0	0.000
+Union Demo - Thundercats.ym	patterns-16	1024	29928	0	0	0.000
+Union Demo - Thundercats.ym	patterns-32	32	24076	0	0	0.000
+Union Demo - Thundercats.ym	patterns-32	64	24076	0	0	0.000
+Union Demo - Thundercats.ym	patterns-32	128	24076	0	0	0.000
+Union Demo - Thundercats.ym	patterns-32	256	24076	0	0	0.000
+Union Demo - Thundercats.ym	patterns-32	512	24076	0	0	0.000
+Union Demo - Thundercats.ym	patterns-32	1024	24076	0	0	0.000
+Union Demo - Thundercats.ym	patterns-64	32	27990	0	0	0.000
+Union Demo - Thundercats.ym	patterns-64	64	27990	0	0	0.000
+Union Demo - Thundercats.ym	patterns-64	128	27990	0	0	0.000
+Union Demo - Thundercats.ym	patterns-64	256	27990	0	0	0.000
+Union Demo - Thundercats.ym	patterns-64	512	27990	0	0	0.000
+Union Demo - Thundercats.ym	patterns-64	1024	27990	0	0	0.000
+Union Demo - Thundercats.ym	rle	32	103885	0	0	0.390
+Union Demo - Thundercats.ym	rle	64	103885	0	0	0.329
+Union Demo - Thundercats.ym	rle	128	103885	0	0	0.374
+Union Demo - Thundercats.ym	rle	256	103885	0	0	0.494
+Union Demo - Thundercats.ym	rle	512	103885	0	0	0.822
+Union Demo - Thundercats.ym	rle	1024	103885	0	0	1.425
+Union Demo - Thundercats.ym	st4	32	43168	0	0	0.916
+Union Demo - Thundercats.ym	st4	64	32064	0	0	0.649
+Union Demo - Thundercats.ym	st4	128	15316	0	0	0.943
+Union Demo - Thundercats.ym	st4	256	9728	0	0	0.765
+Union Demo - Thundercats.ym	st4	512	7832	0	0	0.793
+Union Demo - Thundercats.ym	st4	1024	5510	0	0	0.684
+Union Demo - Thundercats.ym	st4-copies	32	32940	0	0	3.314
+Union Demo - Thundercats.ym	st4-copies	64	25876	0	0	3.823
+Union Demo - Thundercats.ym	st4-copies	128	13496	0	0	3.679
+Union Demo - Thundercats.ym	st4-copies	256	8440	0	0	4.541
+Union Demo - Thundercats.ym	st4-copies	512	7138	0	0	4.477
+Union Demo - Thundercats.ym	st4-copies	1024	5150	0	0	5.129
