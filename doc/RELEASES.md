@@ -32,6 +32,40 @@ build.
 
 ## Published
 
+### 0.13.0, 2026-12-04
+
+<https://github.com/odipar/DTX/releases/tag/v0.13.0>, built from the commit
+tagged `v0.13.0`.
+
+What a caller reads: a fifth variant, DTX4 (SPEC.md 2.5, R9). It has
+DTX3's layout, a constant column as its value and every live column at its
+slot, and packs each live column with MAAT in place of ST4: an LZ of
+whole-byte tokens at a unit of 1, 2 or 4 bytes, whose decoder reads one
+control byte a token. The payload may set a cap on the tokens a refill of
+`P` rows reads. Files of DTX0 to DTX3 read as they did.
+
+- **`dtx-write -v4`.** `-kK` and `-mN` as under DTX3, at a ring of up to
+  32768 bytes, and `-tT`, the cap: a refill of `P` rows of the first pass
+  reads at most `T` tokens, a refill of a replayed pass at most twice `T`,
+  and the refill the end of a pass falls inside at most three times `T`
+  (SPEC.md 2.5). The live columns pack in parallel, the bytes the same.
+- **`dtx-package`.** Forty-nine images, nine of them DTX4, one a width
+  and a unit, of 1416 to 1444 bytes (BINARIES.md). Init leaves a DTX4
+  image as it is, so it may be in ROM (abi.md 2).
+- **The 68000 reader.** `68k/DTX4.S`, DTX3.S's reader with MAAT's
+  decoder `68k/MAAT_wrap.S`, which reads a token only where the budget of
+  a refill is left. It shares DTX3's state block, decoder state and turn.
+  The rig reads every DTX4 table of its lists on a 68000 and counts the
+  tokens of every refill against the cap.
+- **The three trees.** The Java and C# trees carry MAAT 0.1.1's packer,
+  and the Go module requires `github.com/odipar/maat/go` v0.1.1.
+  ParityTest reads the three against one another on DTX4 files and
+  images.
+- **The research.** doc/research.md and `research/` record the
+  measurements MAAT was designed from, on twelve tunes beside ST4.
+
+The forty images of 0.12.0 are the bytes they were.
+
 ### 0.12.0, 2026-10-21
 
 <https://github.com/odipar/DTX/releases/tag/v0.12.0>, built from the commit
