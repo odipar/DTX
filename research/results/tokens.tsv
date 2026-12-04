@@ -1,0 +1,10 @@
+what a refill decodes	cycles
+sixteen bytes of a match begun before it	306
+sixteen bytes of a literal run begun before it	282
+a token more, a literal run	160
+a match at an offset of one byte	196
+a repeat	206
+a copy	212
+a match at an offset of a word	244
+a call, beyond the tokens it replays	100
+the first token behind a call, beyond that token	20

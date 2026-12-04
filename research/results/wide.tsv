@@ -1,0 +1,865 @@
+tune	width	coding	ring	file	live	most tokens a refill	decoder bytes	seconds
+5TH_1.YM	2	both	32	33254	6	9	220	5.714
+5TH_1.YM	2	both	64	21180	6	9	220	4.158
+5TH_1.YM	2	both	128	14818	6	8	220	3.684
+5TH_1.YM	2	both	256	11488	6	8	220	3.426
+5TH_1.YM	2	both	512	9928	6	8	220	4.053
+5TH_1.YM	2	both	1024	9584	6	7	220	4.074
+5TH_1.YM	2	both-cap2	32	30886	6	2	220	4.568
+5TH_1.YM	2	both-cap2	64	20560	6	2	220	4.173
+5TH_1.YM	2	both-cap2	128	15948	6	2	220	3.686
+5TH_1.YM	2	both-cap2	256	12724	6	2	220	3.639
+5TH_1.YM	2	both-cap2	512	11032	6	2	220	3.066
+5TH_1.YM	2	both-cap2	1024	10572	6	2	220	3.941
+5TH_1.YM	2	both-cap3	32	32968	6	3	220	7.394
+5TH_1.YM	2	both-cap3	64	20790	6	3	220	6.556
+5TH_1.YM	2	both-cap3	128	15490	6	3	220	4.128
+5TH_1.YM	2	both-cap3	256	12130	6	3	220	3.784
+5TH_1.YM	2	both-cap3	512	10354	6	3	220	3.135
+5TH_1.YM	2	both-cap3	1024	9872	6	3	220	3.399
+5TH_1.YM	2	bytes-cap3	32	35078	6	3	228	8.017
+5TH_1.YM	2	bytes-cap3	64	22180	6	3	228	6.460
+5TH_1.YM	2	bytes-cap3	128	15795	6	3	228	5.059
+5TH_1.YM	2	bytes-cap3	256	12444	6	3	228	5.040
+5TH_1.YM	2	bytes-cap3	512	11750	6	3	228	4.430
+5TH_1.YM	2	bytes-cap3	1024	11517	6	3	228	6.056
+5TH_1.YM	2	st4	32	81892	6	0	290	0.842
+5TH_1.YM	2	st4	64	53660	6	0	290	0.961
+5TH_1.YM	2	st4	128	36084	6	0	290	0.705
+5TH_1.YM	2	st4	256	26624	6	0	290	0.526
+5TH_1.YM	2	st4	512	17796	6	0	290	0.809
+5TH_1.YM	2	st4	1024	13620	6	0	290	0.616
+5TH_1.YM	2	st4-copies	32	44082	6	0	308	2.593
+5TH_1.YM	2	st4-copies	64	28586	6	0	308	2.745
+5TH_1.YM	2	st4-copies	128	21008	6	0	308	2.844
+5TH_1.YM	2	st4-copies	256	16776	6	0	308	3.124
+5TH_1.YM	2	st4-copies	512	12980	6	0	308	3.219
+5TH_1.YM	2	st4-copies	1024	10432	6	0	308	3.957
+5TH_1.YM	4	both	32	50880	3	6	226	5.499
+5TH_1.YM	4	both	64	47012	3	6	226	7.678
+5TH_1.YM	4	both	128	38326	3	6	226	4.263
+5TH_1.YM	4	both	256	31708	3	6	226	4.093
+5TH_1.YM	4	both	512	27820	3	6	226	4.347
+5TH_1.YM	4	both	1024	25376	3	6	226	4.088
+5TH_1.YM	4	both-cap2	32	53856	3	2	226	4.442
+5TH_1.YM	4	both-cap2	64	47190	3	2	226	4.103
+5TH_1.YM	4	both-cap2	128	40154	3	2	226	3.586
+5TH_1.YM	4	both-cap2	256	34936	3	2	226	3.693
+5TH_1.YM	4	both-cap2	512	31256	3	2	226	4.580
+5TH_1.YM	4	both-cap2	1024	27924	3	2	226	3.410
+5TH_1.YM	4	both-cap3	32	53584	3	3	226	7.195
+5TH_1.YM	4	both-cap3	64	48602	3	3	226	5.301
+5TH_1.YM	4	both-cap3	128	39508	3	3	226	4.857
+5TH_1.YM	4	both-cap3	256	32968	3	3	226	4.558
+5TH_1.YM	4	both-cap3	512	29202	3	3	226	4.075
+5TH_1.YM	4	both-cap3	1024	26170	3	3	226	3.066
+5TH_1.YM	4	bytes-cap3	32	68760	3	3	228	9.524
+5TH_1.YM	4	bytes-cap3	64	57457	3	3	228	8.281
+5TH_1.YM	4	bytes-cap3	128	43313	3	3	228	7.199
+5TH_1.YM	4	bytes-cap3	256	35974	3	3	228	6.648
+5TH_1.YM	4	bytes-cap3	512	31499	3	3	228	6.806
+5TH_1.YM	4	bytes-cap3	1024	27334	3	3	228	7.829
+5TH_1.YM	4	st4	32	160384	3	0	292	0.569
+5TH_1.YM	4	st4	64	141544	3	0	292	0.506
+5TH_1.YM	4	st4	128	114324	3	0	292	0.577
+5TH_1.YM	4	st4	256	84860	3	0	292	0.569
+5TH_1.YM	4	st4	512	68616	3	0	292	0.621
+5TH_1.YM	4	st4	1024	47864	3	0	292	0.649
+5TH_1.YM	4	st4-copies	32	54586	3	0	314	1.396
+5TH_1.YM	4	st4-copies	64	48716	3	0	314	1.537
+5TH_1.YM	4	st4-copies	128	40516	3	0	314	1.437
+5TH_1.YM	4	st4-copies	256	34902	3	0	314	1.491
+5TH_1.YM	4	st4-copies	512	31764	3	0	314	1.552
+5TH_1.YM	4	st4-copies	1024	28250	3	0	314	1.945
+Amiga Demo - Overscan screen.ym	2	both	32	7860	6	8	220	2.032
+Amiga Demo - Overscan screen.ym	2	both	64	6772	6	8	220	2.062
+Amiga Demo - Overscan screen.ym	2	both	128	4642	6	7	220	1.482
+Amiga Demo - Overscan screen.ym	2	both	256	3714	6	7	220	1.466
+Amiga Demo - Overscan screen.ym	2	both	512	3820	6	6	220	1.293
+Amiga Demo - Overscan screen.ym	2	both	1024	3434	6	6	220	1.265
+Amiga Demo - Overscan screen.ym	2	both-cap2	32	6194	6	2	220	1.813
+Amiga Demo - Overscan screen.ym	2	both-cap2	64	6244	6	2	220	1.913
+Amiga Demo - Overscan screen.ym	2	both-cap2	128	4716	6	2	220	1.362
+Amiga Demo - Overscan screen.ym	2	both-cap2	256	3954	6	2	220	1.017
+Amiga Demo - Overscan screen.ym	2	both-cap2	512	3852	6	2	220	1.010
+Amiga Demo - Overscan screen.ym	2	both-cap2	1024	3666	6	2	220	1.035
+Amiga Demo - Overscan screen.ym	2	both-cap3	32	7088	6	3	220	1.457
+Amiga Demo - Overscan screen.ym	2	both-cap3	64	6378	6	3	220	1.636
+Amiga Demo - Overscan screen.ym	2	both-cap3	128	4690	6	3	220	1.231
+Amiga Demo - Overscan screen.ym	2	both-cap3	256	3736	6	3	220	1.141
+Amiga Demo - Overscan screen.ym	2	both-cap3	512	3748	6	3	220	1.055
+Amiga Demo - Overscan screen.ym	2	both-cap3	1024	3484	6	3	220	1.050
+Amiga Demo - Overscan screen.ym	2	bytes-cap3	32	6951	6	3	228	1.803
+Amiga Demo - Overscan screen.ym	2	bytes-cap3	64	6312	6	3	228	2.040
+Amiga Demo - Overscan screen.ym	2	bytes-cap3	128	4774	6	3	228	1.862
+Amiga Demo - Overscan screen.ym	2	bytes-cap3	256	4267	6	3	228	1.631
+Amiga Demo - Overscan screen.ym	2	bytes-cap3	512	3895	6	3	228	2.054
+Amiga Demo - Overscan screen.ym	2	bytes-cap3	1024	4037	6	3	228	1.685
+Amiga Demo - Overscan screen.ym	2	st4	32	19972	6	0	290	0.437
+Amiga Demo - Overscan screen.ym	2	st4	64	17764	6	0	290	0.442
+Amiga Demo - Overscan screen.ym	2	st4	128	10012	6	0	290	0.360
+Amiga Demo - Overscan screen.ym	2	st4	256	7064	6	0	290	0.676
+Amiga Demo - Overscan screen.ym	2	st4	512	6284	6	0	290	0.399
+Amiga Demo - Overscan screen.ym	2	st4	1024	3004	6	0	290	0.305
+Amiga Demo - Overscan screen.ym	2	st4-copies	32	10628	6	0	308	1.021
+Amiga Demo - Overscan screen.ym	2	st4-copies	64	9872	6	0	308	1.362
+Amiga Demo - Overscan screen.ym	2	st4-copies	128	7196	6	0	308	1.025
+Amiga Demo - Overscan screen.ym	2	st4-copies	256	5284	6	0	308	1.605
+Amiga Demo - Overscan screen.ym	2	st4-copies	512	4836	6	0	308	1.467
+Amiga Demo - Overscan screen.ym	2	st4-copies	1024	2936	6	0	308	2.163
+Amiga Demo - Overscan screen.ym	4	both	32	17350	3	6	226	1.997
+Amiga Demo - Overscan screen.ym	4	both	64	13858	3	6	226	2.587
+Amiga Demo - Overscan screen.ym	4	both	128	12336	3	6	226	1.933
+Amiga Demo - Overscan screen.ym	4	both	256	8862	3	6	226	1.345
+Amiga Demo - Overscan screen.ym	4	both	512	6998	3	6	226	1.221
+Amiga Demo - Overscan screen.ym	4	both	1024	6864	3	6	226	1.236
+Amiga Demo - Overscan screen.ym	4	both-cap2	32	17230	3	2	226	1.625
+Amiga Demo - Overscan screen.ym	4	both-cap2	64	12924	3	2	226	1.568
+Amiga Demo - Overscan screen.ym	4	both-cap2	128	12334	3	2	226	1.458
+Amiga Demo - Overscan screen.ym	4	both-cap2	256	9390	3	2	226	1.094
+Amiga Demo - Overscan screen.ym	4	both-cap2	512	7958	3	2	226	1.127
+Amiga Demo - Overscan screen.ym	4	both-cap2	1024	7958	3	2	226	1.270
+Amiga Demo - Overscan screen.ym	4	both-cap3	32	15922	3	3	226	2.454
+Amiga Demo - Overscan screen.ym	4	both-cap3	64	13112	3	3	226	2.196
+Amiga Demo - Overscan screen.ym	4	both-cap3	128	12868	3	3	226	1.706
+Amiga Demo - Overscan screen.ym	4	both-cap3	256	8798	3	3	226	1.387
+Amiga Demo - Overscan screen.ym	4	both-cap3	512	7320	3	3	226	1.345
+Amiga Demo - Overscan screen.ym	4	both-cap3	1024	7204	3	3	226	1.610
+Amiga Demo - Overscan screen.ym	4	bytes-cap3	32	21326	3	3	228	3.012
+Amiga Demo - Overscan screen.ym	4	bytes-cap3	64	15099	3	3	228	3.125
+Amiga Demo - Overscan screen.ym	4	bytes-cap3	128	14261	3	3	228	2.426
+Amiga Demo - Overscan screen.ym	4	bytes-cap3	256	11647	3	3	228	2.440
+Amiga Demo - Overscan screen.ym	4	bytes-cap3	512	7612	3	3	228	1.993
+Amiga Demo - Overscan screen.ym	4	bytes-cap3	1024	7407	3	3	228	2.499
+Amiga Demo - Overscan screen.ym	4	st4	32	57540	3	0	292	0.341
+Amiga Demo - Overscan screen.ym	4	st4	64	41780	3	0	292	0.338
+Amiga Demo - Overscan screen.ym	4	st4	128	37392	3	0	292	0.326
+Amiga Demo - Overscan screen.ym	4	st4	256	22260	3	0	292	0.562
+Amiga Demo - Overscan screen.ym	4	st4	512	16496	3	0	292	0.334
+Amiga Demo - Overscan screen.ym	4	st4	1024	15376	3	0	292	0.420
+Amiga Demo - Overscan screen.ym	4	st4-copies	32	16370	3	0	314	0.689
+Amiga Demo - Overscan screen.ym	4	st4-copies	64	13676	3	0	314	0.823
+Amiga Demo - Overscan screen.ym	4	st4-copies	128	13080	3	0	314	0.962
+Amiga Demo - Overscan screen.ym	4	st4-copies	256	10272	3	0	314	0.788
+Amiga Demo - Overscan screen.ym	4	st4-copies	512	8516	3	0	314	0.914
+Amiga Demo - Overscan screen.ym	4	st4-copies	1024	8100	3	0	314	0.882
+Big - Battle of Britain.ym	2	both	32	18406	6	7	220	3.164
+Big - Battle of Britain.ym	2	both	64	16486	6	7	220	4.037
+Big - Battle of Britain.ym	2	both	128	13202	6	7	220	2.803
+Big - Battle of Britain.ym	2	both	256	11832	6	7	220	2.711
+Big - Battle of Britain.ym	2	both	512	10732	6	8	220	3.049
+Big - Battle of Britain.ym	2	both	1024	9930	6	8	220	3.374
+Big - Battle of Britain.ym	2	both-cap2	32	17238	6	2	220	4.519
+Big - Battle of Britain.ym	2	both-cap2	64	17194	6	2	220	3.520
+Big - Battle of Britain.ym	2	both-cap2	128	13390	6	2	220	2.290
+Big - Battle of Britain.ym	2	both-cap2	256	12350	6	2	220	2.743
+Big - Battle of Britain.ym	2	both-cap2	512	11908	6	2	220	3.291
+Big - Battle of Britain.ym	2	both-cap2	1024	11146	6	2	220	2.200
+Big - Battle of Britain.ym	2	both-cap3	32	18606	6	3	220	2.941
+Big - Battle of Britain.ym	2	both-cap3	64	15994	6	3	220	2.730
+Big - Battle of Britain.ym	2	both-cap3	128	13198	6	3	220	2.619
+Big - Battle of Britain.ym	2	both-cap3	256	12042	6	3	220	2.556
+Big - Battle of Britain.ym	2	both-cap3	512	11308	6	3	220	2.405
+Big - Battle of Britain.ym	2	both-cap3	1024	10460	6	3	220	2.613
+Big - Battle of Britain.ym	2	bytes-cap3	32	20734	6	3	228	4.599
+Big - Battle of Britain.ym	2	bytes-cap3	64	17771	6	3	228	3.440
+Big - Battle of Britain.ym	2	bytes-cap3	128	13915	6	3	228	3.928
+Big - Battle of Britain.ym	2	bytes-cap3	256	13030	6	3	228	3.459
+Big - Battle of Britain.ym	2	bytes-cap3	512	12032	6	3	228	3.649
+Big - Battle of Britain.ym	2	bytes-cap3	1024	11287	6	3	228	4.097
+Big - Battle of Britain.ym	2	st4	32	39716	6	0	290	0.564
+Big - Battle of Britain.ym	2	st4	64	33400	6	0	290	0.612
+Big - Battle of Britain.ym	2	st4	128	21200	6	0	290	0.721
+Big - Battle of Britain.ym	2	st4	256	18656	6	0	290	0.534
+Big - Battle of Britain.ym	2	st4	512	15496	6	0	290	0.626
+Big - Battle of Britain.ym	2	st4	1024	11960	6	0	290	0.619
+Big - Battle of Britain.ym	2	st4-copies	32	25384	6	0	308	2.119
+Big - Battle of Britain.ym	2	st4-copies	64	21800	6	0	308	2.406
+Big - Battle of Britain.ym	2	st4-copies	128	15064	6	0	308	2.399
+Big - Battle of Britain.ym	2	st4-copies	256	13696	6	0	308	2.518
+Big - Battle of Britain.ym	2	st4-copies	512	11892	6	0	308	2.472
+Big - Battle of Britain.ym	2	st4-copies	1024	10128	6	0	308	3.027
+Big - Battle of Britain.ym	4	both	32	29620	3	6	226	3.307
+Big - Battle of Britain.ym	4	both	64	23084	3	6	226	3.938
+Big - Battle of Britain.ym	4	both	128	20984	3	6	226	3.196
+Big - Battle of Britain.ym	4	both	256	18074	3	6	226	2.744
+Big - Battle of Britain.ym	4	both	512	17242	3	6	226	3.320
+Big - Battle of Britain.ym	4	both	1024	16784	3	6	226	2.501
+Big - Battle of Britain.ym	4	both-cap2	32	30114	3	2	226	3.423
+Big - Battle of Britain.ym	4	both-cap2	64	25482	3	2	226	3.628
+Big - Battle of Britain.ym	4	both-cap2	128	24450	3	2	226	3.385
+Big - Battle of Britain.ym	4	both-cap2	256	20454	3	2	226	2.436
+Big - Battle of Britain.ym	4	both-cap2	512	19938	3	2	226	2.173
+Big - Battle of Britain.ym	4	both-cap2	1024	19592	3	2	226	2.753
+Big - Battle of Britain.ym	4	both-cap3	32	32650	3	3	226	4.068
+Big - Battle of Britain.ym	4	both-cap3	64	26940	3	3	226	3.963
+Big - Battle of Britain.ym	4	both-cap3	128	22294	3	3	226	2.861
+Big - Battle of Britain.ym	4	both-cap3	256	19122	3	3	226	2.250
+Big - Battle of Britain.ym	4	both-cap3	512	18450	3	3	226	2.668
+Big - Battle of Britain.ym	4	both-cap3	1024	18000	3	3	226	2.740
+Big - Battle of Britain.ym	4	bytes-cap3	32	35989	3	3	228	5.431
+Big - Battle of Britain.ym	4	bytes-cap3	64	27481	3	3	228	4.158
+Big - Battle of Britain.ym	4	bytes-cap3	128	21819	3	3	228	3.935
+Big - Battle of Britain.ym	4	bytes-cap3	256	21853	3	3	228	3.996
+Big - Battle of Britain.ym	4	bytes-cap3	512	18656	3	3	228	4.275
+Big - Battle of Britain.ym	4	bytes-cap3	1024	18136	3	3	228	4.726
+Big - Battle of Britain.ym	4	st4	32	75084	3	0	292	0.575
+Big - Battle of Britain.ym	4	st4	64	58420	3	0	292	0.402
+Big - Battle of Britain.ym	4	st4	128	49076	3	0	292	0.430
+Big - Battle of Britain.ym	4	st4	256	34316	3	0	292	0.598
+Big - Battle of Britain.ym	4	st4	512	32556	3	0	292	0.483
+Big - Battle of Britain.ym	4	st4	1024	29692	3	0	292	0.407
+Big - Battle of Britain.ym	4	st4-copies	32	30294	3	0	314	1.228
+Big - Battle of Britain.ym	4	st4-copies	64	27092	3	0	314	1.453
+Big - Battle of Britain.ym	4	st4-copies	128	24328	3	0	314	1.352
+Big - Battle of Britain.ym	4	st4-copies	256	19664	3	0	314	1.431
+Big - Battle of Britain.ym	4	st4-copies	512	19024	3	0	314	1.442
+Big - Battle of Britain.ym	4	st4-copies	1024	17952	3	0	314	1.858
+Big - Gremlin Music Demo 5.ym	2	both	32	7502	6	6	220	1.171
+Big - Gremlin Music Demo 5.ym	2	both	64	6232	6	6	220	1.057
+Big - Gremlin Music Demo 5.ym	2	both	128	5918	6	7	220	1.525
+Big - Gremlin Music Demo 5.ym	2	both	256	4936	6	7	220	1.387
+Big - Gremlin Music Demo 5.ym	2	both	512	4488	6	6	220	1.297
+Big - Gremlin Music Demo 5.ym	2	both	1024	4318	6	7	220	1.018
+Big - Gremlin Music Demo 5.ym	2	both-cap2	32	7650	6	2	220	1.243
+Big - Gremlin Music Demo 5.ym	2	both-cap2	64	7128	6	2	220	1.118
+Big - Gremlin Music Demo 5.ym	2	both-cap2	128	6548	6	2	220	1.106
+Big - Gremlin Music Demo 5.ym	2	both-cap2	256	5504	6	2	220	0.882
+Big - Gremlin Music Demo 5.ym	2	both-cap2	512	4946	6	2	220	1.400
+Big - Gremlin Music Demo 5.ym	2	both-cap2	1024	4722	6	2	220	1.246
+Big - Gremlin Music Demo 5.ym	2	both-cap3	32	7840	6	3	220	1.097
+Big - Gremlin Music Demo 5.ym	2	both-cap3	64	6580	6	3	220	1.332
+Big - Gremlin Music Demo 5.ym	2	both-cap3	128	6094	6	3	220	1.107
+Big - Gremlin Music Demo 5.ym	2	both-cap3	256	5056	6	3	220	0.966
+Big - Gremlin Music Demo 5.ym	2	both-cap3	512	4596	6	3	220	1.000
+Big - Gremlin Music Demo 5.ym	2	both-cap3	1024	4392	6	3	220	1.054
+Big - Gremlin Music Demo 5.ym	2	bytes-cap3	32	9817	6	3	228	1.478
+Big - Gremlin Music Demo 5.ym	2	bytes-cap3	64	8050	6	3	228	1.302
+Big - Gremlin Music Demo 5.ym	2	bytes-cap3	128	7070	6	3	228	1.741
+Big - Gremlin Music Demo 5.ym	2	bytes-cap3	256	6051	6	3	228	1.459
+Big - Gremlin Music Demo 5.ym	2	bytes-cap3	512	5759	6	3	228	1.503
+Big - Gremlin Music Demo 5.ym	2	bytes-cap3	1024	5269	6	3	228	1.817
+Big - Gremlin Music Demo 5.ym	2	st4	32	18228	6	0	290	0.360
+Big - Gremlin Music Demo 5.ym	2	st4	64	15308	6	0	290	0.718
+Big - Gremlin Music Demo 5.ym	2	st4	128	14212	6	0	290	0.358
+Big - Gremlin Music Demo 5.ym	2	st4	256	7596	6	0	290	0.310
+Big - Gremlin Music Demo 5.ym	2	st4	512	6308	6	0	290	0.621
+Big - Gremlin Music Demo 5.ym	2	st4	1024	5032	6	0	290	0.325
+Big - Gremlin Music Demo 5.ym	2	st4-copies	32	7656	6	0	308	1.158
+Big - Gremlin Music Demo 5.ym	2	st4-copies	64	7036	6	0	308	1.160
+Big - Gremlin Music Demo 5.ym	2	st4-copies	128	6336	6	0	308	1.196
+Big - Gremlin Music Demo 5.ym	2	st4-copies	256	4652	6	0	308	1.405
+Big - Gremlin Music Demo 5.ym	2	st4-copies	512	4396	6	0	308	1.557
+Big - Gremlin Music Demo 5.ym	2	st4-copies	1024	4104	6	0	308	1.491
+Big - Gremlin Music Demo 5.ym	4	both	32	20280	3	6	226	1.476
+Big - Gremlin Music Demo 5.ym	4	both	64	13224	3	6	226	1.654
+Big - Gremlin Music Demo 5.ym	4	both	128	12486	3	6	226	1.319
+Big - Gremlin Music Demo 5.ym	4	both	256	11988	3	6	226	1.436
+Big - Gremlin Music Demo 5.ym	4	both	512	11138	3	6	226	1.198
+Big - Gremlin Music Demo 5.ym	4	both	1024	10660	3	6	226	0.920
+Big - Gremlin Music Demo 5.ym	4	both-cap2	32	23044	3	2	226	1.162
+Big - Gremlin Music Demo 5.ym	4	both-cap2	64	15022	3	2	226	1.388
+Big - Gremlin Music Demo 5.ym	4	both-cap2	128	14198	3	2	226	1.014
+Big - Gremlin Music Demo 5.ym	4	both-cap2	256	13812	3	2	226	1.472
+Big - Gremlin Music Demo 5.ym	4	both-cap2	512	12490	3	2	226	1.203
+Big - Gremlin Music Demo 5.ym	4	both-cap2	1024	12056	3	2	226	1.072
+Big - Gremlin Music Demo 5.ym	4	both-cap3	32	22282	3	3	226	1.557
+Big - Gremlin Music Demo 5.ym	4	both-cap3	64	14178	3	3	226	1.221
+Big - Gremlin Music Demo 5.ym	4	both-cap3	128	13298	3	3	226	1.597
+Big - Gremlin Music Demo 5.ym	4	both-cap3	256	13012	3	3	226	1.063
+Big - Gremlin Music Demo 5.ym	4	both-cap3	512	11614	3	3	226	0.983
+Big - Gremlin Music Demo 5.ym	4	both-cap3	1024	11152	3	3	226	1.284
+Big - Gremlin Music Demo 5.ym	4	bytes-cap3	32	24072	3	3	228	2.272
+Big - Gremlin Music Demo 5.ym	4	bytes-cap3	64	16444	3	3	228	2.011
+Big - Gremlin Music Demo 5.ym	4	bytes-cap3	128	15282	3	3	228	2.183
+Big - Gremlin Music Demo 5.ym	4	bytes-cap3	256	14893	3	3	228	1.966
+Big - Gremlin Music Demo 5.ym	4	bytes-cap3	512	12836	3	3	228	1.785
+Big - Gremlin Music Demo 5.ym	4	bytes-cap3	1024	12260	3	3	228	2.616
+Big - Gremlin Music Demo 5.ym	4	st4	32	51308	3	0	292	0.298
+Big - Gremlin Music Demo 5.ym	4	st4	64	29844	3	0	292	0.349
+Big - Gremlin Music Demo 5.ym	4	st4	128	26576	3	0	292	0.292
+Big - Gremlin Music Demo 5.ym	4	st4	256	25784	3	0	292	0.260
+Big - Gremlin Music Demo 5.ym	4	st4	512	16560	3	0	292	0.240
+Big - Gremlin Music Demo 5.ym	4	st4	1024	14976	3	0	292	0.280
+Big - Gremlin Music Demo 5.ym	4	st4-copies	32	14972	3	0	314	0.416
+Big - Gremlin Music Demo 5.ym	4	st4-copies	64	12988	3	0	314	0.563
+Big - Gremlin Music Demo 5.ym	4	st4-copies	128	12396	3	0	314	0.717
+Big - Gremlin Music Demo 5.ym	4	st4-copies	256	11816	3	0	314	0.669
+Big - Gremlin Music Demo 5.ym	4	st4-copies	512	10844	3	0	314	0.907
+Big - Gremlin Music Demo 5.ym	4	st4-copies	1024	10500	3	0	314	0.877
+Big - W.a.r.ym	2	both	32	32990	6	9	220	7.233
+Big - W.a.r.ym	2	both	64	22302	6	9	220	5.004
+Big - W.a.r.ym	2	both	128	18752	6	9	220	5.950
+Big - W.a.r.ym	2	both	256	16468	6	9	220	4.210
+Big - W.a.r.ym	2	both	512	15834	6	9	220	4.604
+Big - W.a.r.ym	2	both	1024	15006	6	9	220	4.870
+Big - W.a.r.ym	2	both-cap2	32	33106	6	2	220	6.677
+Big - W.a.r.ym	2	both-cap2	64	23770	6	2	220	5.162
+Big - W.a.r.ym	2	both-cap2	128	20772	6	2	220	4.696
+Big - W.a.r.ym	2	both-cap2	256	18574	6	2	220	4.195
+Big - W.a.r.ym	2	both-cap2	512	17668	6	2	220	4.277
+Big - W.a.r.ym	2	both-cap2	1024	16746	6	2	220	4.720
+Big - W.a.r.ym	2	both-cap3	32	31500	6	3	220	7.940
+Big - W.a.r.ym	2	both-cap3	64	23182	6	3	220	5.205
+Big - W.a.r.ym	2	both-cap3	128	19262	6	3	220	4.057
+Big - W.a.r.ym	2	both-cap3	256	16838	6	3	220	4.958
+Big - W.a.r.ym	2	both-cap3	512	16238	6	3	220	4.003
+Big - W.a.r.ym	2	both-cap3	1024	15502	6	3	220	4.005
+Big - W.a.r.ym	2	bytes-cap3	32	32240	6	3	228	8.255
+Big - W.a.r.ym	2	bytes-cap3	64	24444	6	3	228	7.679
+Big - W.a.r.ym	2	bytes-cap3	128	20543	6	3	228	6.011
+Big - W.a.r.ym	2	bytes-cap3	256	20474	6	3	228	7.428
+Big - W.a.r.ym	2	bytes-cap3	512	18634	6	3	228	7.815
+Big - W.a.r.ym	2	bytes-cap3	1024	17451	6	3	228	6.705
+Big - W.a.r.ym	2	st4	32	74648	6	0	290	2.130
+Big - W.a.r.ym	2	st4	64	51060	6	0	290	2.823
+Big - W.a.r.ym	2	st4	128	41996	6	0	290	2.786
+Big - W.a.r.ym	2	st4	256	25916	6	0	290	2.397
+Big - W.a.r.ym	2	st4	512	21084	6	0	290	0.787
+Big - W.a.r.ym	2	st4	1024	17628	6	0	290	0.661
+Big - W.a.r.ym	2	st4-copies	32	40524	6	0	308	8.206
+Big - W.a.r.ym	2	st4-copies	64	27964	6	0	308	8.411
+Big - W.a.r.ym	2	st4-copies	128	22376	6	0	308	8.216
+Big - W.a.r.ym	2	st4-copies	256	17604	6	0	308	5.833
+Big - W.a.r.ym	2	st4-copies	512	15220	6	0	308	6.088
+Big - W.a.r.ym	2	st4-copies	1024	14064	6	0	308	5.819
+Big - W.a.r.ym	4	both	32	69208	3	6	226	7.280
+Big - W.a.r.ym	4	both	64	62378	3	6	226	6.039
+Big - W.a.r.ym	4	both	128	54148	3	6	226	7.274
+Big - W.a.r.ym	4	both	256	50184	3	6	226	5.362
+Big - W.a.r.ym	4	both	512	46564	3	6	226	4.665
+Big - W.a.r.ym	4	both	1024	45730	3	6	226	4.620
+Big - W.a.r.ym	4	both-cap2	32	73796	3	2	226	6.785
+Big - W.a.r.ym	4	both-cap2	64	65048	3	2	226	6.203
+Big - W.a.r.ym	4	both-cap2	128	58148	3	2	226	5.686
+Big - W.a.r.ym	4	both-cap2	256	54242	3	2	226	4.237
+Big - W.a.r.ym	4	both-cap2	512	50586	3	2	226	4.239
+Big - W.a.r.ym	4	both-cap2	1024	49626	3	2	226	4.798
+Big - W.a.r.ym	4	both-cap3	32	71160	3	3	226	8.312
+Big - W.a.r.ym	4	both-cap3	64	62674	3	3	226	6.584
+Big - W.a.r.ym	4	both-cap3	128	55012	3	3	226	4.406
+Big - W.a.r.ym	4	both-cap3	256	51278	3	3	226	5.066
+Big - W.a.r.ym	4	both-cap3	512	47646	3	3	226	4.057
+Big - W.a.r.ym	4	both-cap3	1024	46906	3	3	226	4.463
+Big - W.a.r.ym	4	bytes-cap3	32	85788	3	3	228	12.013
+Big - W.a.r.ym	4	bytes-cap3	64	75382	3	3	228	9.829
+Big - W.a.r.ym	4	bytes-cap3	128	62995	3	3	228	7.790
+Big - W.a.r.ym	4	bytes-cap3	256	58835	3	3	228	9.003
+Big - W.a.r.ym	4	bytes-cap3	512	49637	3	3	228	7.973
+Big - W.a.r.ym	4	bytes-cap3	1024	48211	3	3	228	8.335
+Big - W.a.r.ym	4	st4	32	191528	3	0	292	0.581
+Big - W.a.r.ym	4	st4	64	165232	3	0	292	0.569
+Big - W.a.r.ym	4	st4	128	117632	3	0	292	0.779
+Big - W.a.r.ym	4	st4	256	102360	3	0	292	0.588
+Big - W.a.r.ym	4	st4	512	73304	3	0	292	0.576
+Big - W.a.r.ym	4	st4	1024	65372	3	0	292	0.548
+Big - W.a.r.ym	4	st4-copies	32	78142	3	0	314	1.567
+Big - W.a.r.ym	4	st4-copies	64	70876	3	0	314	1.758
+Big - W.a.r.ym	4	st4-copies	128	60008	3	0	314	1.720
+Big - W.a.r.ym	4	st4-copies	256	55716	3	0	314	1.704
+Big - W.a.r.ym	4	st4-copies	512	51154	3	0	314	2.088
+Big - W.a.r.ym	4	st4-copies	1024	49154	3	0	314	2.200
+Dragon Flight  2 - King Halfton 2.ym	2	both	32	4126	6	6	220	0.803
+Dragon Flight  2 - King Halfton 2.ym	2	both	64	3548	6	6	220	1.113
+Dragon Flight  2 - King Halfton 2.ym	2	both	128	2896	6	6	220	1.081
+Dragon Flight  2 - King Halfton 2.ym	2	both	256	2414	6	6	220	0.669
+Dragon Flight  2 - King Halfton 2.ym	2	both	512	2164	6	6	220	0.795
+Dragon Flight  2 - King Halfton 2.ym	2	both	1024	2008	6	5	220	0.675
+Dragon Flight  2 - King Halfton 2.ym	2	both-cap2	32	4328	6	2	220	0.682
+Dragon Flight  2 - King Halfton 2.ym	2	both-cap2	64	4106	6	2	220	0.907
+Dragon Flight  2 - King Halfton 2.ym	2	both-cap2	128	3282	6	2	220	0.782
+Dragon Flight  2 - King Halfton 2.ym	2	both-cap2	256	2722	6	2	220	0.594
+Dragon Flight  2 - King Halfton 2.ym	2	both-cap2	512	2448	6	2	220	0.827
+Dragon Flight  2 - King Halfton 2.ym	2	both-cap2	1024	2224	6	2	220	1.095
+Dragon Flight  2 - King Halfton 2.ym	2	both-cap3	32	4242	6	3	220	1.019
+Dragon Flight  2 - King Halfton 2.ym	2	both-cap3	64	4132	6	3	220	0.705
+Dragon Flight  2 - King Halfton 2.ym	2	both-cap3	128	3148	6	3	220	0.740
+Dragon Flight  2 - King Halfton 2.ym	2	both-cap3	256	2540	6	3	220	0.815
+Dragon Flight  2 - King Halfton 2.ym	2	both-cap3	512	2292	6	3	220	0.777
+Dragon Flight  2 - King Halfton 2.ym	2	both-cap3	1024	2106	6	3	220	0.681
+Dragon Flight  2 - King Halfton 2.ym	2	bytes-cap3	32	4936	6	3	228	1.389
+Dragon Flight  2 - King Halfton 2.ym	2	bytes-cap3	64	4178	6	3	228	0.967
+Dragon Flight  2 - King Halfton 2.ym	2	bytes-cap3	128	2976	6	3	228	1.218
+Dragon Flight  2 - King Halfton 2.ym	2	bytes-cap3	256	2659	6	3	228	1.213
+Dragon Flight  2 - King Halfton 2.ym	2	bytes-cap3	512	2341	6	3	228	1.187
+Dragon Flight  2 - King Halfton 2.ym	2	bytes-cap3	1024	2171	6	3	228	1.380
+Dragon Flight  2 - King Halfton 2.ym	2	st4	32	9708	6	0	290	0.384
+Dragon Flight  2 - King Halfton 2.ym	2	st4	64	8184	6	0	290	0.328
+Dragon Flight  2 - King Halfton 2.ym	2	st4	128	5900	6	0	290	0.595
+Dragon Flight  2 - King Halfton 2.ym	2	st4	256	4532	6	0	290	0.327
+Dragon Flight  2 - King Halfton 2.ym	2	st4	512	3036	6	0	290	0.361
+Dragon Flight  2 - King Halfton 2.ym	2	st4	1024	1968	6	0	290	0.378
+Dragon Flight  2 - King Halfton 2.ym	2	st4-copies	32	3924	6	0	308	0.588
+Dragon Flight  2 - King Halfton 2.ym	2	st4-copies	64	3812	6	0	308	0.879
+Dragon Flight  2 - King Halfton 2.ym	2	st4-copies	128	3352	6	0	308	0.837
+Dragon Flight  2 - King Halfton 2.ym	2	st4-copies	256	3004	6	0	308	0.832
+Dragon Flight  2 - King Halfton 2.ym	2	st4-copies	512	2436	6	0	308	0.949
+Dragon Flight  2 - King Halfton 2.ym	2	st4-copies	1024	1836	6	0	308	1.443
+Dragon Flight  2 - King Halfton 2.ym	4	both	32	10512	3	6	226	1.310
+Dragon Flight  2 - King Halfton 2.ym	4	both	64	8662	3	6	226	1.757
+Dragon Flight  2 - King Halfton 2.ym	4	both	128	7752	3	6	226	1.057
+Dragon Flight  2 - King Halfton 2.ym	4	both	256	6894	3	6	226	1.145
+Dragon Flight  2 - King Halfton 2.ym	4	both	512	6496	3	6	226	1.563
+Dragon Flight  2 - King Halfton 2.ym	4	both	1024	6200	3	6	226	0.621
+Dragon Flight  2 - King Halfton 2.ym	4	both-cap2	32	13660	3	2	226	1.315
+Dragon Flight  2 - King Halfton 2.ym	4	both-cap2	64	10732	3	2	226	0.870
+Dragon Flight  2 - King Halfton 2.ym	4	both-cap2	128	9404	3	2	226	0.700
+Dragon Flight  2 - King Halfton 2.ym	4	both-cap2	256	7706	3	2	226	0.816
+Dragon Flight  2 - King Halfton 2.ym	4	both-cap2	512	7266	3	2	226	1.252
+Dragon Flight  2 - King Halfton 2.ym	4	both-cap2	1024	6770	3	2	226	0.646
+Dragon Flight  2 - King Halfton 2.ym	4	both-cap3	32	11066	3	3	226	1.428
+Dragon Flight  2 - King Halfton 2.ym	4	both-cap3	64	9174	3	3	226	1.600
+Dragon Flight  2 - King Halfton 2.ym	4	both-cap3	128	8246	3	3	226	1.179
+Dragon Flight  2 - King Halfton 2.ym	4	both-cap3	256	7116	3	3	226	0.705
+Dragon Flight  2 - King Halfton 2.ym	4	both-cap3	512	6700	3	3	226	0.649
+Dragon Flight  2 - King Halfton 2.ym	4	both-cap3	1024	6378	3	3	226	0.715
+Dragon Flight  2 - King Halfton 2.ym	4	bytes-cap3	32	16193	3	3	228	1.842
+Dragon Flight  2 - King Halfton 2.ym	4	bytes-cap3	64	11259	3	3	228	1.647
+Dragon Flight  2 - King Halfton 2.ym	4	bytes-cap3	128	9914	3	3	228	1.504
+Dragon Flight  2 - King Halfton 2.ym	4	bytes-cap3	256	8486	3	3	228	1.162
+Dragon Flight  2 - King Halfton 2.ym	4	bytes-cap3	512	7353	3	3	228	1.614
+Dragon Flight  2 - King Halfton 2.ym	4	bytes-cap3	1024	6804	3	3	228	1.770
+Dragon Flight  2 - King Halfton 2.ym	4	st4	32	31032	3	0	292	0.233
+Dragon Flight  2 - King Halfton 2.ym	4	st4	64	22500	3	0	292	0.320
+Dragon Flight  2 - King Halfton 2.ym	4	st4	128	18836	3	0	292	0.244
+Dragon Flight  2 - King Halfton 2.ym	4	st4	256	14320	3	0	292	0.458
+Dragon Flight  2 - King Halfton 2.ym	4	st4	512	11720	3	0	292	0.320
+Dragon Flight  2 - King Halfton 2.ym	4	st4	1024	8664	3	0	292	0.451
+Dragon Flight  2 - King Halfton 2.ym	4	st4-copies	32	9620	3	0	314	0.459
+Dragon Flight  2 - King Halfton 2.ym	4	st4-copies	64	7800	3	0	314	0.430
+Dragon Flight  2 - King Halfton 2.ym	4	st4-copies	128	7608	3	0	314	0.741
+Dragon Flight  2 - King Halfton 2.ym	4	st4-copies	256	7180	3	0	314	0.686
+Dragon Flight  2 - King Halfton 2.ym	4	st4-copies	512	6968	3	0	314	0.907
+Dragon Flight  2 - King Halfton 2.ym	4	st4-copies	1024	6558	3	0	314	0.945
+Ghost Battle 3 - level 1.ym	2	both	32	20048	7	7	220	4.239
+Ghost Battle 3 - level 1.ym	2	both	64	15054	7	6	220	3.749
+Ghost Battle 3 - level 1.ym	2	both	128	9436	7	6	220	2.897
+Ghost Battle 3 - level 1.ym	2	both	256	8262	7	6	220	2.803
+Ghost Battle 3 - level 1.ym	2	both	512	6606	7	6	220	2.421
+Ghost Battle 3 - level 1.ym	2	both	1024	6428	7	6	220	3.231
+Ghost Battle 3 - level 1.ym	2	both-cap2	32	20218	7	2	220	3.865
+Ghost Battle 3 - level 1.ym	2	both-cap2	64	15324	7	2	220	3.115
+Ghost Battle 3 - level 1.ym	2	both-cap2	128	10004	7	2	220	3.518
+Ghost Battle 3 - level 1.ym	2	both-cap2	256	8902	7	2	220	2.785
+Ghost Battle 3 - level 1.ym	2	both-cap2	512	7216	7	2	220	2.433
+Ghost Battle 3 - level 1.ym	2	both-cap2	1024	7078	7	2	220	2.526
+Ghost Battle 3 - level 1.ym	2	both-cap3	32	21288	7	3	220	4.546
+Ghost Battle 3 - level 1.ym	2	both-cap3	64	14564	7	3	220	3.786
+Ghost Battle 3 - level 1.ym	2	both-cap3	128	9356	7	3	220	3.625
+Ghost Battle 3 - level 1.ym	2	both-cap3	256	8266	7	3	220	2.670
+Ghost Battle 3 - level 1.ym	2	both-cap3	512	6824	7	3	220	2.296
+Ghost Battle 3 - level 1.ym	2	both-cap3	1024	6660	7	3	220	2.528
+Ghost Battle 3 - level 1.ym	2	bytes-cap3	32	26040	7	3	228	4.885
+Ghost Battle 3 - level 1.ym	2	bytes-cap3	64	14649	7	3	228	4.390
+Ghost Battle 3 - level 1.ym	2	bytes-cap3	128	9678	7	3	228	3.978
+Ghost Battle 3 - level 1.ym	2	bytes-cap3	256	8558	7	3	228	3.531
+Ghost Battle 3 - level 1.ym	2	bytes-cap3	512	7765	7	3	228	3.210
+Ghost Battle 3 - level 1.ym	2	bytes-cap3	1024	7854	7	3	228	4.404
+Ghost Battle 3 - level 1.ym	2	st4	32	47828	7	0	290	0.626
+Ghost Battle 3 - level 1.ym	2	st4	64	28280	7	0	290	0.714
+Ghost Battle 3 - level 1.ym	2	st4	128	17536	7	0	290	0.511
+Ghost Battle 3 - level 1.ym	2	st4	256	14680	7	0	290	0.493
+Ghost Battle 3 - level 1.ym	2	st4	512	8124	7	0	290	0.501
+Ghost Battle 3 - level 1.ym	2	st4	1024	6368	7	0	290	0.566
+Ghost Battle 3 - level 1.ym	2	st4-copies	32	26280	7	0	308	2.244
+Ghost Battle 3 - level 1.ym	2	st4-copies	64	19492	7	0	308	2.600
+Ghost Battle 3 - level 1.ym	2	st4-copies	128	13656	7	0	308	2.107
+Ghost Battle 3 - level 1.ym	2	st4-copies	256	11880	7	0	308	2.916
+Ghost Battle 3 - level 1.ym	2	st4-copies	512	7196	7	0	308	2.564
+Ghost Battle 3 - level 1.ym	2	st4-copies	1024	5824	7	0	308	2.734
+Ghost Battle 3 - level 1.ym	4	both	32	35684	4	6	226	6.144
+Ghost Battle 3 - level 1.ym	4	both	64	27646	4	6	226	4.628
+Ghost Battle 3 - level 1.ym	4	both	128	22250	4	6	226	4.293
+Ghost Battle 3 - level 1.ym	4	both	256	17314	4	6	226	3.384
+Ghost Battle 3 - level 1.ym	4	both	512	14840	4	6	226	3.156
+Ghost Battle 3 - level 1.ym	4	both	1024	12848	4	6	226	2.972
+Ghost Battle 3 - level 1.ym	4	both-cap2	32	45688	4	2	226	3.934
+Ghost Battle 3 - level 1.ym	4	both-cap2	64	31170	4	2	226	5.284
+Ghost Battle 3 - level 1.ym	4	both-cap2	128	24268	4	2	226	3.098
+Ghost Battle 3 - level 1.ym	4	both-cap2	256	18206	4	2	226	3.041
+Ghost Battle 3 - level 1.ym	4	both-cap2	512	16048	4	2	226	2.658
+Ghost Battle 3 - level 1.ym	4	both-cap2	1024	13914	4	2	226	2.517
+Ghost Battle 3 - level 1.ym	4	both-cap3	32	39920	4	3	226	6.229
+Ghost Battle 3 - level 1.ym	4	both-cap3	64	30972	4	3	226	4.773
+Ghost Battle 3 - level 1.ym	4	both-cap3	128	23562	4	3	226	3.823
+Ghost Battle 3 - level 1.ym	4	both-cap3	256	18480	4	3	226	3.475
+Ghost Battle 3 - level 1.ym	4	both-cap3	512	15502	4	3	226	3.564
+Ghost Battle 3 - level 1.ym	4	both-cap3	1024	13172	4	3	226	3.041
+Ghost Battle 3 - level 1.ym	4	bytes-cap3	32	46790	4	3	228	6.960
+Ghost Battle 3 - level 1.ym	4	bytes-cap3	64	33570	4	3	228	6.540
+Ghost Battle 3 - level 1.ym	4	bytes-cap3	128	23338	4	3	228	5.230
+Ghost Battle 3 - level 1.ym	4	bytes-cap3	256	16518	4	3	228	4.076
+Ghost Battle 3 - level 1.ym	4	bytes-cap3	512	14960	4	3	228	5.101
+Ghost Battle 3 - level 1.ym	4	bytes-cap3	1024	13828	4	3	228	5.760
+Ghost Battle 3 - level 1.ym	4	st4	32	109440	4	0	292	0.418
+Ghost Battle 3 - level 1.ym	4	st4	64	75448	4	0	292	0.462
+Ghost Battle 3 - level 1.ym	4	st4	128	51452	4	0	292	0.582
+Ghost Battle 3 - level 1.ym	4	st4	256	34356	4	0	292	0.501
+Ghost Battle 3 - level 1.ym	4	st4	512	25580	4	0	292	0.451
+Ghost Battle 3 - level 1.ym	4	st4	1024	16728	4	0	292	0.467
+Ghost Battle 3 - level 1.ym	4	st4-copies	32	35392	4	0	314	1.615
+Ghost Battle 3 - level 1.ym	4	st4-copies	64	29140	4	0	314	1.723
+Ghost Battle 3 - level 1.ym	4	st4-copies	128	23764	4	0	314	1.940
+Ghost Battle 3 - level 1.ym	4	st4-copies	256	19304	4	0	314	1.841
+Ghost Battle 3 - level 1.ym	4	st4-copies	512	17524	4	0	314	1.587
+Ghost Battle 3 - level 1.ym	4	st4-copies	1024	13556	4	0	314	1.982
+Lethal Xcess 2.ym	2	both	32	6126	7	7	220	1.197
+Lethal Xcess 2.ym	2	both	64	4696	7	6	220	1.350
+Lethal Xcess 2.ym	2	both	128	3620	7	6	220	1.199
+Lethal Xcess 2.ym	2	both	256	2850	7	6	220	0.465
+Lethal Xcess 2.ym	2	both	512	2432	7	6	220	0.359
+Lethal Xcess 2.ym	2	both	1024	2406	7	6	220	0.381
+Lethal Xcess 2.ym	2	both-cap2	32	6316	7	2	220	0.979
+Lethal Xcess 2.ym	2	both-cap2	64	4890	7	2	220	1.207
+Lethal Xcess 2.ym	2	both-cap2	128	3808	7	2	220	0.825
+Lethal Xcess 2.ym	2	both-cap2	256	3196	7	2	220	0.392
+Lethal Xcess 2.ym	2	both-cap2	512	2688	7	2	220	0.349
+Lethal Xcess 2.ym	2	both-cap2	1024	2652	7	2	220	0.371
+Lethal Xcess 2.ym	2	both-cap3	32	6408	7	3	220	0.762
+Lethal Xcess 2.ym	2	both-cap3	64	4962	7	3	220	0.893
+Lethal Xcess 2.ym	2	both-cap3	128	3448	7	3	220	0.661
+Lethal Xcess 2.ym	2	both-cap3	256	2932	7	3	220	0.445
+Lethal Xcess 2.ym	2	both-cap3	512	2512	7	3	220	0.363
+Lethal Xcess 2.ym	2	both-cap3	1024	2484	7	3	220	0.380
+Lethal Xcess 2.ym	2	bytes-cap3	32	6757	7	3	228	0.951
+Lethal Xcess 2.ym	2	bytes-cap3	64	5124	7	3	228	1.224
+Lethal Xcess 2.ym	2	bytes-cap3	128	3829	7	3	228	0.823
+Lethal Xcess 2.ym	2	bytes-cap3	256	2909	7	3	228	0.971
+Lethal Xcess 2.ym	2	bytes-cap3	512	2726	7	3	228	0.537
+Lethal Xcess 2.ym	2	bytes-cap3	1024	2680	7	3	228	0.614
+Lethal Xcess 2.ym	2	st4	32	13708	7	0	290	0.319
+Lethal Xcess 2.ym	2	st4	64	9204	7	0	290	0.287
+Lethal Xcess 2.ym	2	st4	128	6180	7	0	290	0.265
+Lethal Xcess 2.ym	2	st4	256	4420	7	0	290	0.282
+Lethal Xcess 2.ym	2	st4	512	2772	7	0	290	0.403
+Lethal Xcess 2.ym	2	st4	1024	2196	7	0	290	0.382
+Lethal Xcess 2.ym	2	st4-copies	32	7216	7	0	308	0.627
+Lethal Xcess 2.ym	2	st4-copies	64	5624	7	0	308	0.930
+Lethal Xcess 2.ym	2	st4-copies	128	4132	7	0	308	0.672
+Lethal Xcess 2.ym	2	st4-copies	256	3256	7	0	308	0.823
+Lethal Xcess 2.ym	2	st4-copies	512	2428	7	0	308	0.982
+Lethal Xcess 2.ym	2	st4-copies	1024	2136	7	0	308	1.063
+Lethal Xcess 2.ym	4	both	32	10458	4	6	226	0.902
+Lethal Xcess 2.ym	4	both	64	10232	4	6	226	1.238
+Lethal Xcess 2.ym	4	both	128	8766	4	6	226	0.823
+Lethal Xcess 2.ym	4	both	256	6412	4	6	226	0.508
+Lethal Xcess 2.ym	4	both	512	5664	4	6	226	0.569
+Lethal Xcess 2.ym	4	both	1024	4894	4	5	226	0.422
+Lethal Xcess 2.ym	4	both-cap2	32	12644	4	2	226	1.020
+Lethal Xcess 2.ym	4	both-cap2	64	12156	4	2	226	0.761
+Lethal Xcess 2.ym	4	both-cap2	128	10278	4	2	226	0.541
+Lethal Xcess 2.ym	4	both-cap2	256	7670	4	2	226	0.456
+Lethal Xcess 2.ym	4	both-cap2	512	6498	4	2	226	0.422
+Lethal Xcess 2.ym	4	both-cap2	1024	5644	4	2	226	0.385
+Lethal Xcess 2.ym	4	both-cap3	32	11300	4	3	226	1.664
+Lethal Xcess 2.ym	4	both-cap3	64	10840	4	3	226	1.486
+Lethal Xcess 2.ym	4	both-cap3	128	9052	4	3	226	0.643
+Lethal Xcess 2.ym	4	both-cap3	256	6698	4	3	226	0.487
+Lethal Xcess 2.ym	4	both-cap3	512	5874	4	3	226	0.459
+Lethal Xcess 2.ym	4	both-cap3	1024	5120	4	3	226	0.409
+Lethal Xcess 2.ym	4	bytes-cap3	32	14850	4	3	228	1.805
+Lethal Xcess 2.ym	4	bytes-cap3	64	12999	4	3	228	2.136
+Lethal Xcess 2.ym	4	bytes-cap3	128	9699	4	3	228	1.504
+Lethal Xcess 2.ym	4	bytes-cap3	256	6737	4	3	228	0.728
+Lethal Xcess 2.ym	4	bytes-cap3	512	5757	4	3	228	0.728
+Lethal Xcess 2.ym	4	bytes-cap3	1024	4837	4	3	228	0.750
+Lethal Xcess 2.ym	4	st4	32	30528	4	0	292	0.269
+Lethal Xcess 2.ym	4	st4	64	27696	4	0	292	0.307
+Lethal Xcess 2.ym	4	st4	128	20124	4	0	292	0.272
+Lethal Xcess 2.ym	4	st4	256	13024	4	0	292	0.312
+Lethal Xcess 2.ym	4	st4	512	9652	4	0	292	0.264
+Lethal Xcess 2.ym	4	st4	1024	6312	4	0	292	0.278
+Lethal Xcess 2.ym	4	st4-copies	32	8816	4	0	314	0.476
+Lethal Xcess 2.ym	4	st4-copies	64	8468	4	0	314	0.577
+Lethal Xcess 2.ym	4	st4-copies	128	7680	4	0	314	0.476
+Lethal Xcess 2.ym	4	st4-copies	256	6452	4	0	314	0.602
+Lethal Xcess 2.ym	4	st4-copies	512	6044	4	0	314	0.666
+Lethal Xcess 2.ym	4	st4-copies	1024	5468	4	0	314	0.596
+Ocean Loader.ym	2	both	32	20690	7	7	220	4.553
+Ocean Loader.ym	2	both	64	16284	7	7	220	3.308
+Ocean Loader.ym	2	both	128	13004	7	7	220	2.938
+Ocean Loader.ym	2	both	256	10096	7	7	220	2.607
+Ocean Loader.ym	2	both	512	9764	7	7	220	2.745
+Ocean Loader.ym	2	both	1024	9458	7	7	220	3.232
+Ocean Loader.ym	2	both-cap2	32	17426	7	2	220	4.093
+Ocean Loader.ym	2	both-cap2	64	14032	7	2	220	3.964
+Ocean Loader.ym	2	both-cap2	128	12066	7	2	220	3.069
+Ocean Loader.ym	2	both-cap2	256	10112	7	2	220	2.961
+Ocean Loader.ym	2	both-cap2	512	9998	7	2	220	3.156
+Ocean Loader.ym	2	both-cap2	1024	9714	7	2	220	2.545
+Ocean Loader.ym	2	both-cap3	32	18620	7	3	220	3.534
+Ocean Loader.ym	2	both-cap3	64	16176	7	3	220	4.223
+Ocean Loader.ym	2	both-cap3	128	12746	7	3	220	3.073
+Ocean Loader.ym	2	both-cap3	256	9990	7	3	220	2.727
+Ocean Loader.ym	2	both-cap3	512	9682	7	3	220	2.531
+Ocean Loader.ym	2	both-cap3	1024	9436	7	3	220	3.691
+Ocean Loader.ym	2	bytes-cap3	32	19696	7	3	228	4.748
+Ocean Loader.ym	2	bytes-cap3	64	16675	7	3	228	5.279
+Ocean Loader.ym	2	bytes-cap3	128	12338	7	3	228	5.186
+Ocean Loader.ym	2	bytes-cap3	256	11692	7	3	228	4.019
+Ocean Loader.ym	2	bytes-cap3	512	10266	7	3	228	3.961
+Ocean Loader.ym	2	bytes-cap3	1024	10236	7	3	228	4.261
+Ocean Loader.ym	2	st4	32	41828	7	0	290	0.636
+Ocean Loader.ym	2	st4	64	33644	7	0	290	0.699
+Ocean Loader.ym	2	st4	128	21920	7	0	290	0.766
+Ocean Loader.ym	2	st4	256	13852	7	0	290	0.646
+Ocean Loader.ym	2	st4	512	12476	7	0	290	0.655
+Ocean Loader.ym	2	st4	1024	10156	7	0	290	0.707
+Ocean Loader.ym	2	st4-copies	32	26660	7	0	308	2.564
+Ocean Loader.ym	2	st4-copies	64	22492	7	0	308	2.724
+Ocean Loader.ym	2	st4-copies	128	16724	7	0	308	2.689
+Ocean Loader.ym	2	st4-copies	256	11376	7	0	308	2.823
+Ocean Loader.ym	2	st4-copies	512	10368	7	0	308	2.906
+Ocean Loader.ym	2	st4-copies	1024	9192	7	0	308	3.546
+Ocean Loader.ym	4	both	32	48970	4	6	226	5.554
+Ocean Loader.ym	4	both	64	40996	4	6	226	5.650
+Ocean Loader.ym	4	both	128	36102	4	6	226	4.242
+Ocean Loader.ym	4	both	256	31378	4	6	226	4.337
+Ocean Loader.ym	4	both	512	27294	4	6	226	4.219
+Ocean Loader.ym	4	both	1024	26626	4	6	226	3.391
+Ocean Loader.ym	4	both-cap2	32	47360	4	2	226	4.134
+Ocean Loader.ym	4	both-cap2	64	40740	4	2	226	3.632
+Ocean Loader.ym	4	both-cap2	128	36812	4	2	226	3.604
+Ocean Loader.ym	4	both-cap2	256	33460	4	2	226	4.141
+Ocean Loader.ym	4	both-cap2	512	29508	4	2	226	3.773
+Ocean Loader.ym	4	both-cap2	1024	29064	4	2	226	3.618
+Ocean Loader.ym	4	both-cap3	32	49458	4	3	226	5.773
+Ocean Loader.ym	4	both-cap3	64	42526	4	3	226	4.355
+Ocean Loader.ym	4	both-cap3	128	36830	4	3	226	4.212
+Ocean Loader.ym	4	both-cap3	256	32182	4	3	226	3.440
+Ocean Loader.ym	4	both-cap3	512	27924	4	3	226	3.138
+Ocean Loader.ym	4	both-cap3	1024	27370	4	3	226	2.843
+Ocean Loader.ym	4	bytes-cap3	32	53701	4	3	228	7.187
+Ocean Loader.ym	4	bytes-cap3	64	41111	4	3	228	7.752
+Ocean Loader.ym	4	bytes-cap3	128	35411	4	3	228	5.864
+Ocean Loader.ym	4	bytes-cap3	256	31961	4	3	228	5.399
+Ocean Loader.ym	4	bytes-cap3	512	27610	4	3	228	5.580
+Ocean Loader.ym	4	bytes-cap3	1024	26669	4	3	228	5.923
+Ocean Loader.ym	4	st4	32	125156	4	0	292	0.569
+Ocean Loader.ym	4	st4	64	95052	4	0	292	0.674
+Ocean Loader.ym	4	st4	128	80104	4	0	292	0.629
+Ocean Loader.ym	4	st4	256	63088	4	0	292	0.498
+Ocean Loader.ym	4	st4	512	40784	4	0	292	0.536
+Ocean Loader.ym	4	st4	1024	37272	4	0	292	0.707
+Ocean Loader.ym	4	st4-copies	32	48516	4	0	314	2.356
+Ocean Loader.ym	4	st4-copies	64	42240	4	0	314	2.245
+Ocean Loader.ym	4	st4-copies	128	39124	4	0	314	2.507
+Ocean Loader.ym	4	st4-copies	256	35628	4	0	314	2.078
+Ocean Loader.ym	4	st4-copies	512	29400	4	0	314	2.497
+Ocean Loader.ym	4	st4-copies	1024	28100	4	0	314	2.248
+Sid Music #2.ym	2	both	32	38708	8	8	220	6.711
+Sid Music #2.ym	2	both	64	25160	8	8	220	6.251
+Sid Music #2.ym	2	both	128	22036	8	8	220	4.130
+Sid Music #2.ym	2	both	256	18208	8	7	220	4.519
+Sid Music #2.ym	2	both	512	15234	8	7	220	4.401
+Sid Music #2.ym	2	both	1024	13528	8	7	220	3.605
+Sid Music #2.ym	2	both-cap2	32	41256	8	2	220	5.807
+Sid Music #2.ym	2	both-cap2	64	26464	8	2	220	4.139
+Sid Music #2.ym	2	both-cap2	128	22488	8	2	220	3.715
+Sid Music #2.ym	2	both-cap2	256	19324	8	2	220	3.706
+Sid Music #2.ym	2	both-cap2	512	15842	8	2	220	3.451
+Sid Music #2.ym	2	both-cap2	1024	14284	8	2	220	3.654
+Sid Music #2.ym	2	both-cap3	32	38660	8	3	220	6.941
+Sid Music #2.ym	2	both-cap3	64	26198	8	3	220	6.535
+Sid Music #2.ym	2	both-cap3	128	22538	8	3	220	5.055
+Sid Music #2.ym	2	both-cap3	256	19094	8	3	220	5.032
+Sid Music #2.ym	2	both-cap3	512	15688	8	3	220	5.078
+Sid Music #2.ym	2	both-cap3	1024	13812	8	3	220	3.346
+Sid Music #2.ym	2	bytes-cap3	32	42723	8	3	228	6.730
+Sid Music #2.ym	2	bytes-cap3	64	25976	8	3	228	6.712
+Sid Music #2.ym	2	bytes-cap3	128	22888	8	3	228	6.497
+Sid Music #2.ym	2	bytes-cap3	256	19918	8	3	228	5.609
+Sid Music #2.ym	2	bytes-cap3	512	17004	8	3	228	5.697
+Sid Music #2.ym	2	bytes-cap3	1024	15166	8	3	228	5.230
+Sid Music #2.ym	2	st4	32	88936	8	0	290	0.607
+Sid Music #2.ym	2	st4	64	49956	8	0	290	0.768
+Sid Music #2.ym	2	st4	128	40356	8	0	290	0.924
+Sid Music #2.ym	2	st4	256	32972	8	0	290	0.600
+Sid Music #2.ym	2	st4	512	26576	8	0	290	0.595
+Sid Music #2.ym	2	st4	1024	19896	8	0	290	0.454
+Sid Music #2.ym	2	st4-copies	32	44372	8	0	308	2.514
+Sid Music #2.ym	2	st4-copies	64	29974	8	0	308	2.962
+Sid Music #2.ym	2	st4-copies	128	26526	8	0	308	2.397
+Sid Music #2.ym	2	st4-copies	256	22556	8	0	308	2.954
+Sid Music #2.ym	2	st4-copies	512	18602	8	0	308	3.066
+Sid Music #2.ym	2	st4-copies	1024	15490	8	0	308	2.860
+Sid Music #2.ym	4	both	32	65746	4	6	226	6.107
+Sid Music #2.ym	4	both	64	61176	4	6	226	7.475
+Sid Music #2.ym	4	both	128	54988	4	6	226	5.114
+Sid Music #2.ym	4	both	256	52602	4	6	226	5.248
+Sid Music #2.ym	4	both	512	47478	4	6	226	4.249
+Sid Music #2.ym	4	both	1024	44170	4	6	226	4.544
+Sid Music #2.ym	4	both-cap2	32	70400	4	2	226	4.817
+Sid Music #2.ym	4	both-cap2	64	66136	4	2	226	5.382
+Sid Music #2.ym	4	both-cap2	128	59368	4	2	226	4.688
+Sid Music #2.ym	4	both-cap2	256	56914	4	2	226	5.315
+Sid Music #2.ym	4	both-cap2	512	51888	4	2	226	4.319
+Sid Music #2.ym	4	both-cap2	1024	48378	4	2	226	3.608
+Sid Music #2.ym	4	both-cap3	32	66472	4	3	226	6.053
+Sid Music #2.ym	4	both-cap3	64	61946	4	3	226	5.325
+Sid Music #2.ym	4	both-cap3	128	55560	4	3	226	4.629
+Sid Music #2.ym	4	both-cap3	256	53982	4	3	226	5.223
+Sid Music #2.ym	4	both-cap3	512	48816	4	3	226	4.101
+Sid Music #2.ym	4	both-cap3	1024	45416	4	3	226	3.847
+Sid Music #2.ym	4	bytes-cap3	32	78158	4	3	228	8.678
+Sid Music #2.ym	4	bytes-cap3	64	73275	4	3	228	9.618
+Sid Music #2.ym	4	bytes-cap3	128	63943	4	3	228	7.875
+Sid Music #2.ym	4	bytes-cap3	256	58385	4	3	228	8.064
+Sid Music #2.ym	4	bytes-cap3	512	52983	4	3	228	6.932
+Sid Music #2.ym	4	bytes-cap3	1024	49926	4	3	228	7.216
+Sid Music #2.ym	4	st4	32	167704	4	0	292	0.658
+Sid Music #2.ym	4	st4	64	149616	4	0	292	0.437
+Sid Music #2.ym	4	st4	128	123492	4	0	292	0.476
+Sid Music #2.ym	4	st4	256	110092	4	0	292	0.599
+Sid Music #2.ym	4	st4	512	92544	4	0	292	0.497
+Sid Music #2.ym	4	st4	1024	81036	4	0	292	0.492
+Sid Music #2.ym	4	st4-copies	32	64936	4	0	314	1.135
+Sid Music #2.ym	4	st4-copies	64	62080	4	0	314	1.119
+Sid Music #2.ym	4	st4-copies	128	55192	4	0	314	1.323
+Sid Music #2.ym	4	st4-copies	256	53148	4	0	314	1.615
+Sid Music #2.ym	4	st4-copies	512	49454	4	0	314	1.731
+Sid Music #2.ym	4	st4-copies	1024	46528	4	0	314	1.620
+Turrican - world 4-3.ym	2	both	32	3808	8	7	220	0.438
+Turrican - world 4-3.ym	2	both	64	2742	8	7	220	0.351
+Turrican - world 4-3.ym	2	both	128	2294	8	6	220	0.330
+Turrican - world 4-3.ym	2	both	256	1920	8	6	220	0.390
+Turrican - world 4-3.ym	2	both	512	1728	8	4	220	0.295
+Turrican - world 4-3.ym	2	both	1024	1708	8	4	220	0.321
+Turrican - world 4-3.ym	2	both-cap2	32	4210	8	2	220	0.398
+Turrican - world 4-3.ym	2	both-cap2	64	2990	8	2	220	0.335
+Turrican - world 4-3.ym	2	both-cap2	128	2634	8	2	220	0.315
+Turrican - world 4-3.ym	2	both-cap2	256	2272	8	2	220	0.296
+Turrican - world 4-3.ym	2	both-cap2	512	1974	8	2	220	0.288
+Turrican - world 4-3.ym	2	both-cap2	1024	1852	8	2	220	0.394
+Turrican - world 4-3.ym	2	both-cap3	32	3878	8	3	220	0.410
+Turrican - world 4-3.ym	2	both-cap3	64	2746	8	3	220	0.354
+Turrican - world 4-3.ym	2	both-cap3	128	2338	8	3	220	0.326
+Turrican - world 4-3.ym	2	both-cap3	256	1932	8	3	220	0.302
+Turrican - world 4-3.ym	2	both-cap3	512	1728	8	3	220	0.298
+Turrican - world 4-3.ym	2	both-cap3	1024	1708	8	3	220	0.307
+Turrican - world 4-3.ym	2	bytes-cap3	32	4044	8	3	228	0.699
+Turrican - world 4-3.ym	2	bytes-cap3	64	2653	8	3	228	0.433
+Turrican - world 4-3.ym	2	bytes-cap3	128	2334	8	3	228	0.408
+Turrican - world 4-3.ym	2	bytes-cap3	256	1939	8	3	228	0.400
+Turrican - world 4-3.ym	2	bytes-cap3	512	1816	8	3	228	0.419
+Turrican - world 4-3.ym	2	bytes-cap3	1024	1804	8	3	228	0.491
+Turrican - world 4-3.ym	2	st4	32	6584	8	0	290	0.334
+Turrican - world 4-3.ym	2	st4	64	4076	8	0	290	0.317
+Turrican - world 4-3.ym	2	st4	128	3548	8	0	290	0.290
+Turrican - world 4-3.ym	2	st4	256	3020	8	0	290	0.303
+Turrican - world 4-3.ym	2	st4	512	1932	8	0	290	0.434
+Turrican - world 4-3.ym	2	st4	1024	1652	8	0	290	0.517
+Turrican - world 4-3.ym	2	st4-copies	32	4556	8	0	308	0.688
+Turrican - world 4-3.ym	2	st4-copies	64	3224	8	0	308	0.721
+Turrican - world 4-3.ym	2	st4-copies	128	2768	8	0	308	0.676
+Turrican - world 4-3.ym	2	st4-copies	256	2360	8	0	308	0.791
+Turrican - world 4-3.ym	2	st4-copies	512	1776	8	0	308	1.058
+Turrican - world 4-3.ym	2	st4-copies	1024	1624	8	0	308	1.369
+Turrican - world 4-3.ym	4	both	32	6704	4	6	226	0.484
+Turrican - world 4-3.ym	4	both	64	6168	4	6	226	0.444
+Turrican - world 4-3.ym	4	both	128	5136	4	6	226	0.376
+Turrican - world 4-3.ym	4	both	256	4700	4	6	226	0.351
+Turrican - world 4-3.ym	4	both	512	4262	4	6	226	0.327
+Turrican - world 4-3.ym	4	both	1024	4004	4	6	226	0.287
+Turrican - world 4-3.ym	4	both-cap2	32	7472	4	2	226	0.376
+Turrican - world 4-3.ym	4	both-cap2	64	7374	4	2	226	0.369
+Turrican - world 4-3.ym	4	both-cap2	128	6102	4	2	226	0.418
+Turrican - world 4-3.ym	4	both-cap2	256	5398	4	2	226	0.301
+Turrican - world 4-3.ym	4	both-cap2	512	5086	4	2	226	0.286
+Turrican - world 4-3.ym	4	both-cap2	1024	4618	4	2	226	0.257
+Turrican - world 4-3.ym	4	both-cap3	32	6942	4	3	226	0.424
+Turrican - world 4-3.ym	4	both-cap3	64	6510	4	3	226	0.411
+Turrican - world 4-3.ym	4	both-cap3	128	5418	4	3	226	0.350
+Turrican - world 4-3.ym	4	both-cap3	256	4974	4	3	226	0.330
+Turrican - world 4-3.ym	4	both-cap3	512	4528	4	3	226	0.311
+Turrican - world 4-3.ym	4	both-cap3	1024	4178	4	3	226	0.272
+Turrican - world 4-3.ym	4	bytes-cap3	32	6787	4	3	228	0.742
+Turrican - world 4-3.ym	4	bytes-cap3	64	6712	4	3	228	0.560
+Turrican - world 4-3.ym	4	bytes-cap3	128	4466	4	3	228	0.488
+Turrican - world 4-3.ym	4	bytes-cap3	256	4114	4	3	228	0.474
+Turrican - world 4-3.ym	4	bytes-cap3	512	3990	4	3	228	0.498
+Turrican - world 4-3.ym	4	bytes-cap3	1024	3790	4	3	228	0.603
+Turrican - world 4-3.ym	4	st4	32	12440	4	0	292	0.309
+Turrican - world 4-3.ym	4	st4	64	11672	4	0	292	0.227
+Turrican - world 4-3.ym	4	st4	128	7732	4	0	292	0.572
+Turrican - world 4-3.ym	4	st4	256	6732	4	0	292	0.242
+Turrican - world 4-3.ym	4	st4	512	6024	4	0	292	0.373
+Turrican - world 4-3.ym	4	st4	1024	4384	4	0	292	0.242
+Turrican - world 4-3.ym	4	st4-copies	32	6560	4	0	314	0.520
+Turrican - world 4-3.ym	4	st4-copies	64	6264	4	0	314	0.814
+Turrican - world 4-3.ym	4	st4-copies	128	5300	4	0	314	0.395
+Turrican - world 4-3.ym	4	st4-copies	256	4864	4	0	314	0.477
+Turrican - world 4-3.ym	4	st4-copies	512	4448	4	0	314	0.407
+Turrican - world 4-3.ym	4	st4-copies	1024	3972	4	0	314	0.651
+Union Demo - Thundercats.ym	2	both	32	23104	6	7	220	4.716
+Union Demo - Thundercats.ym	2	both	64	17312	6	8	220	4.451
+Union Demo - Thundercats.ym	2	both	128	13948	6	7	220	3.668
+Union Demo - Thundercats.ym	2	both	256	8872	6	7	220	2.615
+Union Demo - Thundercats.ym	2	both	512	6784	6	9	220	3.715
+Union Demo - Thundercats.ym	2	both	1024	6318	6	7	220	2.263
+Union Demo - Thundercats.ym	2	both-cap2	32	17608	6	2	220	4.074
+Union Demo - Thundercats.ym	2	both-cap2	64	15960	6	2	220	4.131
+Union Demo - Thundercats.ym	2	both-cap2	128	14058	6	2	220	3.495
+Union Demo - Thundercats.ym	2	both-cap2	256	9264	6	2	220	2.258
+Union Demo - Thundercats.ym	2	both-cap2	512	7512	6	2	220	2.310
+Union Demo - Thundercats.ym	2	both-cap2	1024	7172	6	2	220	3.004
+Union Demo - Thundercats.ym	2	both-cap3	32	19590	6	3	220	3.821
+Union Demo - Thundercats.ym	2	both-cap3	64	16316	6	3	220	4.152
+Union Demo - Thundercats.ym	2	both-cap3	128	13906	6	3	220	3.425
+Union Demo - Thundercats.ym	2	both-cap3	256	8810	6	3	220	3.272
+Union Demo - Thundercats.ym	2	both-cap3	512	6904	6	3	220	2.350
+Union Demo - Thundercats.ym	2	both-cap3	1024	6508	6	3	220	3.207
+Union Demo - Thundercats.ym	2	bytes-cap3	32	22358	6	3	228	4.739
+Union Demo - Thundercats.ym	2	bytes-cap3	64	16732	6	3	228	4.640
+Union Demo - Thundercats.ym	2	bytes-cap3	128	14193	6	3	228	4.202
+Union Demo - Thundercats.ym	2	bytes-cap3	256	9299	6	3	228	3.676
+Union Demo - Thundercats.ym	2	bytes-cap3	512	8123	6	3	228	3.217
+Union Demo - Thundercats.ym	2	bytes-cap3	1024	7870	6	3	228	4.768
+Union Demo - Thundercats.ym	2	st4	32	63804	6	0	290	0.521
+Union Demo - Thundercats.ym	2	st4	64	51236	6	0	290	0.651
+Union Demo - Thundercats.ym	2	st4	128	38380	6	0	290	0.709
+Union Demo - Thundercats.ym	2	st4	256	17552	6	0	290	0.469
+Union Demo - Thundercats.ym	2	st4	512	11744	6	0	290	0.690
+Union Demo - Thundercats.ym	2	st4	1024	8692	6	0	290	0.623
+Union Demo - Thundercats.ym	2	st4-copies	32	30408	6	0	308	2.064
+Union Demo - Thundercats.ym	2	st4-copies	64	25228	6	0	308	2.034
+Union Demo - Thundercats.ym	2	st4-copies	128	21056	6	0	308	2.283
+Union Demo - Thundercats.ym	2	st4-copies	256	11608	6	0	308	2.125
+Union Demo - Thundercats.ym	2	st4-copies	512	8120	6	0	308	2.582
+Union Demo - Thundercats.ym	2	st4-copies	1024	6874	6	0	308	3.393
+Union Demo - Thundercats.ym	4	both	32	40428	3	6	226	3.605
+Union Demo - Thundercats.ym	4	both	64	36846	3	6	226	4.176
+Union Demo - Thundercats.ym	4	both	128	34632	3	6	226	3.537
+Union Demo - Thundercats.ym	4	both	256	32616	3	6	226	3.112
+Union Demo - Thundercats.ym	4	both	512	28164	3	6	226	3.095
+Union Demo - Thundercats.ym	4	both	1024	26468	3	6	226	2.737
+Union Demo - Thundercats.ym	4	both-cap2	32	39616	3	2	226	3.957
+Union Demo - Thundercats.ym	4	both-cap2	64	38338	3	2	226	3.952
+Union Demo - Thundercats.ym	4	both-cap2	128	35826	3	2	226	3.085
+Union Demo - Thundercats.ym	4	both-cap2	256	34602	3	2	226	3.596
+Union Demo - Thundercats.ym	4	both-cap2	512	31368	3	2	226	3.352
+Union Demo - Thundercats.ym	4	both-cap2	1024	29226	3	2	226	2.724
+Union Demo - Thundercats.ym	4	both-cap3	32	39628	3	3	226	3.130
+Union Demo - Thundercats.ym	4	both-cap3	64	36490	3	3	226	3.599
+Union Demo - Thundercats.ym	4	both-cap3	128	34656	3	3	226	3.765
+Union Demo - Thundercats.ym	4	both-cap3	256	33254	3	3	226	3.790
+Union Demo - Thundercats.ym	4	both-cap3	512	28996	3	3	226	3.118
+Union Demo - Thundercats.ym	4	both-cap3	1024	27320	3	3	226	2.490
+Union Demo - Thundercats.ym	4	bytes-cap3	32	50123	3	3	228	6.183
+Union Demo - Thundercats.ym	4	bytes-cap3	64	44483	3	3	228	6.307
+Union Demo - Thundercats.ym	4	bytes-cap3	128	40399	3	3	228	5.375
+Union Demo - Thundercats.ym	4	bytes-cap3	256	37596	3	3	228	6.034
+Union Demo - Thundercats.ym	4	bytes-cap3	512	32485	3	3	228	5.032
+Union Demo - Thundercats.ym	4	bytes-cap3	1024	29512	3	3	228	5.338
+Union Demo - Thundercats.ym	4	st4	32	135764	3	0	292	0.393
+Union Demo - Thundercats.ym	4	st4	64	119636	3	0	292	0.437
+Union Demo - Thundercats.ym	4	st4	128	108668	3	0	292	0.447
+Union Demo - Thundercats.ym	4	st4	256	95896	3	0	292	0.457
+Union Demo - Thundercats.ym	4	st4	512	68128	3	0	292	0.428
+Union Demo - Thundercats.ym	4	st4	1024	55780	3	0	292	0.412
+Union Demo - Thundercats.ym	4	st4-copies	32	41192	3	0	314	1.015
+Union Demo - Thundercats.ym	4	st4-copies	64	39268	3	0	314	1.092
+Union Demo - Thundercats.ym	4	st4-copies	128	37592	3	0	314	1.029
+Union Demo - Thundercats.ym	4	st4-copies	256	36108	3	0	314	1.204
+Union Demo - Thundercats.ym	4	st4-copies	512	31384	3	0	314	1.349
+Union Demo - Thundercats.ym	4	st4-copies	1024	29342	3	0	314	1.312
