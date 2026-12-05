@@ -32,6 +32,20 @@ build.
 
 ## Published
 
+### 0.13.1, 2026-12-05
+
+<https://github.com/odipar/DTX/releases/tag/v0.13.1>, built from the commit
+tagged `v0.13.1`.
+
+MAAT 0.1.2's packer: under a cap, MAAT parses without the cap first and
+writes that stream where every refill keeps the cap, so `dtx-write -v4
+-tT` costs about what `-v4` costs where the cap does not bind. The
+program under the cap, whose work grows with T, runs only where a refill
+reads more. The Java and C# trees carry MAAT 0.1.2's packer, and the Go
+module requires `github.com/odipar/maat/go` v0.1.2. A DTX4 file under a
+cap has the size of 0.13.0's and can differ in bytes where two parses
+under the cap are the fewest bytes. The images are 0.13.0's bytes.
+
 ### 0.13.0, 2026-12-04
 
 <https://github.com/odipar/DTX/releases/tag/v0.13.0>, built from the commit
