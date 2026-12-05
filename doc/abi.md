@@ -340,9 +340,9 @@ refill reads. ST4 and MAAT keep different values in the eight:
 
 | at in the decoder state | ST4, under DTX2 and DTX3 | MAAT, under DTX4 |
 |---|---|---|
-| +0 | `d0`, the bit queue in the low word | `d0`, the negated ring start in the low word |
+| +0 | `d0`, the bit queue in the low word | `d0`, the negated ring start in the low word with the ring's bytes above it |
 | +4 | `d1`, the remaining count with the negated ring start above it | `d1`, the units left of the token in hand |
-| +8 | `d2`, the byte offset with the ring's bytes above it | `d2`, the negated offset or 0 with the ring's bytes above it |
+| +8 | `d2`, the byte offset with the ring's bytes above it | `d2`, the negated offset or 0 in the low word |
 | +12 | `a0`, the position in stream A | `a0`, the next byte of the stream |
 | +16 | `a1`, the write pointer | `a1`, the write pointer |
 | +20 | `a2`, the position in stream B | `a2`, the stream source of a literal run or a copy |
@@ -358,10 +358,10 @@ refill reads. ST4 and MAAT keep different values in the eight:
 | +44 | the mark, a long: the units left before that row, 0 where no such row is ahead |
 
 A turn past `C` minus one has a state whose budget is 0, and nothing else
-in it is read. `d1` and `d2` are stored and put back as longs: ST4's ring
-decoders keep the ring's bounds in their high words, and MAAT's keeps the
-ring's bytes in `d2`'s, so the low words alone would decode into another
-column's ring.
+in it is read. `d0`, `d1` and `d2` are stored and put back as longs: ST4's
+ring decoders keep the ring's bounds in the high words of `d1` and `d2`,
+and MAAT's keeps the ring's bytes in `d0`'s, so the low words alone would
+decode into another column's ring.
 
 Under DTX3 and DTX4 one such state follows the last slot's, the **idle
 state**: every turn past `L` minus one reads it and leaves the next state

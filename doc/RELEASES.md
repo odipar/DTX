@@ -32,6 +32,22 @@ build.
 
 ## Published
 
+### 0.13.2, 2026-12-05
+
+<https://github.com/odipar/DTX/releases/tag/v0.13.2>, built from the commit
+tagged `v0.13.2`.
+
+MAAT 0.1.3's `MAAT_wrap.S`: the decoder keeps the ring's bytes in the
+upper word of `d0`, and the negated offset alone in `d2` (abi.md, the
+decoder state at +0 and +8). A match with a one-byte offset loads it into
+`d2` with no move after, a far match branches once, and the ladder for 17
+units or more is a short branch from the segment. On MAAT's capped
+setups a call costs 1.3 to 1.7 per cent fewer cycles on the mean. The
+nine DTX4 images are 1412 to 1436 bytes, 4 to 8 bytes shorter
+(BINARIES.md), and the forty images of DTX0 to DTX3 are 0.13.1's bytes.
+The Go module requires `github.com/odipar/maat/go` v0.1.3, whose packer
+is 0.1.2's, so a file packed by 0.13.1 or 0.13.2 is the same.
+
 ### 0.13.1, 2026-12-05
 
 <https://github.com/odipar/DTX/releases/tag/v0.13.1>, built from the commit
