@@ -1,6 +1,4 @@
-github.com/odipar/maat/go v0.1.1 h1:LmqMbqQzUAl1FAkBmn0YdnWoq3flXAMHWG5Uusa0SjM=
-github.com/odipar/maat/go v0.1.1/go.mod h1:bv8P5vDtDp9pvnEPo4myD3q1MbjvDWdVRIEumdAOQ5s=
-github.com/odipar/maat/go v0.1.2 h1:5PTH7A4vlAhEtaHjQvxNUxtaBygYmAK1MCynmUusres=
-github.com/odipar/maat/go v0.1.2/go.mod h1:bv8P5vDtDp9pvnEPo4myD3q1MbjvDWdVRIEumdAOQ5s=
+github.com/odipar/maat/go v0.1.3 h1:K9dfRlVXqVQOXidiaxAFpa3xJ2+jK0+/zFGZK3/yISg=
+github.com/odipar/maat/go v0.1.3/go.mod h1:bv8P5vDtDp9pvnEPo4myD3q1MbjvDWdVRIEumdAOQ5s=
 github.com/odipar/st4/go v0.1.11 h1:9qClv/Q0+R3O1eFINqpUzxByEhgJ/TU4vAXmge2GeS0=
 github.com/odipar/st4/go v0.1.11/go.mod h1:xD8FllM+rAb/78hl9IFd7L3AIz+IQuNT++L7fuBSiNM=

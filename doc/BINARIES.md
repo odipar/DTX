@@ -32,7 +32,7 @@ widths by three units is nine. Forty-nine in all (abi.md 5).
 `W` is 1, 2 or 4, and `K` the same three. Each file is the code with its
 four slots and format block in front, and no table behind it: 176 bytes
 for DTX0, 124 for a DTX1 image, 1436 to 1484 for a DTX2 image, 1448 to
-1500 for a DTX3 image and 1416 to 1444 for a DTX4 image.
+1500 for a DTX3 image and 1412 to 1436 for a DTX4 image.
 `bin/dtx-blobs` prints each figure as it writes the file.
 
 The six fields of an image's format block that come from a table - the state
