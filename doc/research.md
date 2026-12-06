@@ -1175,6 +1175,14 @@ The read of one pair a row, by the caller above:
 For each of the three tones the deltas of the period pack larger than the
 pair as it is, and their read costs more than that of byte deltas.
 
+Deltas are not adopted. The best of the forms above, byte deltas summed by
+the caller, saves a few per cent of file and rings; for it the column map
+marks each column of deltas, a change of the format, and every caller
+reads a column in one of two ways, with 8 cycles a row for each column of
+deltas. Summed in the advance, deltas raise the costliest refill and need
+a second ring, and the deltas of a period pack larger than the pair as it
+is.
+
 ### The packer
 
 Seconds to pack the twelve tunes at a ring of 256 bytes. ST4 is the Java
