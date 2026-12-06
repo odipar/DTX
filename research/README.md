@@ -12,6 +12,7 @@ reader or of the build.
 | `MAAT.S` | MAAT's 68000 decoder, a period a call, assembled for a unit of 1, 2 or 4 |
 | `miny.py` | MinYMiser's packer, ported to Python from its Go source |
 | `minyfill.S` | a 68000 decoder for MinYMiser's tokens, a period a call |
+| `delta.S` | the 68000 running sum of a column packed as deltas, a period a call |
 | `rig.py` | runs the decoders, the DTX3 reader and MinYMiser's player under emulation and counts cycles |
 | `bench.py` | runs every coding on every tune, and prints the tables of the document |
 | `results/` | what the last run measured, as tab-separated text |
@@ -21,15 +22,17 @@ reader or of the build.
     YM_CORPUS=<directory of .ym dumps> MINYMISER=<clone> \
         python3 research/bench.py run
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py wide
+    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py delta
     python3 research/bench.py tables
     python3 research/bench.py claims
     python3 research/bench.py check
 
-`wide` measures the part of `run` that is the tables of words and of longs.
-`run` needs Python 3 with numpy and unicorn, rmac on the path, and the Java
-classes of this repository built, for the packager. The dumps are not in
-this repository: the twelve the document measures are every 45th by name of
-the 517 in `ym_example` of odipar/jm2149. `$MINYMISER` is a clone of
+`wide` measures the part of `run` that is the tables of words and of longs,
+and `delta` the part that is the columns as deltas. `run` needs Python 3
+with numpy and unicorn, rmac on the path, and the Java classes of this
+repository built, for the packager. The dumps are not in this repository:
+the twelve the document measures are every 45th by name of the 517 in
+`ym_example` of odipar/jm2149. `$MINYMISER` is a clone of
 <https://github.com/tattlemuss/minymiser> at commit `62121e0`; the bench
 assembles its `player/ymp.s` after checking the file's SHA-256, and without
 the clone it measures the packer's bytes and leaves the player's cycles out.

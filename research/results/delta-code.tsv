@@ -1,0 +1,7 @@
+routine	ring	bytes
+delta	32	76
+delta	64	76
+delta	128	76
+delta	256	76
+delta	512	76
+delta	1024	76

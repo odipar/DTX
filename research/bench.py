@@ -4,12 +4,14 @@ MinYMiser and of MAAT, on YM2149 register dumps, at small rings.
 
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py run
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py wide
+    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py delta
     python3 research/bench.py tables
     python3 research/bench.py claims
     python3 research/bench.py check
 
-`run` measures and writes research/results/, and `wide` the part of it
-that is the tables of words and of longs. The tunes are every 45th dump
+`run` measures and writes research/results/, `wide` the part of it that
+is the tables of words and of longs, and `delta` the part that is the
+columns as deltas. The tunes are every 45th dump
 of the directory in the order of their names. $MINYMISER names a clone of
 MinYMiser for the cycles of its player; without it the sizes of its packer
 are measured and the cycles are left out. `tables` prints the tables of the
@@ -30,6 +32,7 @@ each other and not with the tables of sixteen columns.
 """
 
 import collections
+import functools
 import multiprocessing
 import os
 import sys
@@ -370,6 +373,117 @@ def job_wide_maat(corpus, name, width):
     return "wide-maat", name, width, rows, cycles
 
 
+# name, cap: the variants a column is packed under, as it is and as deltas
+DELTA_VARIANTS = (("both", None), ("both-cap3", 3))
+# the low and the high register of each period: the three tones and the
+# envelope
+PAIRS = ((0, 1), (2, 3), (4, 5), (11, 12))
+
+
+def job_delta(corpus, name):
+    """Each live column through one pass with copies and calls, as it is
+    and as deltas. Under a cap of 3, the column a writer would pack:
+    the deltas where their stream is the smaller. Its refills run MAAT.S
+    and, for a column of deltas, delta.S behind it, and a caller reads
+    every row of it, as the columns are and with the deltas summed in the
+    read. Then each pair of a period whose two registers are live, as
+    the deltas of the period where its two streams are the smaller, summed
+    in the read."""
+    import rig
+    dump = ym.load(os.path.join(corpus, name))
+    live = live_of(dump)
+    rows, cycles = [], {}
+    streams = {}
+    forms = [(register, form, data) for register in live
+             for form, data in (("plain", bytes(dump.columns[register])),
+                                ("delta",
+                                 maat.delta(dump.columns[register])))]
+    pairs = [(low, high) for low, high in PAIRS
+             if low in live and high in live]
+    for low, high in pairs:
+        both = maat.period_delta(dump.columns[low], dump.columns[high])
+        forms += [(low, "period", both[0]), (high, "period", both[1])]
+    for register, form, data in forms:
+        tables = maat.tables(data, set(RINGS))
+        for ring in RINGS:
+            for label, cap in DELTA_VARIANTS:
+                stream, _ = maat.pack(data, tables[ring], ring,
+                                      parse="greedy", cap=cap, calls=True,
+                                      copies=True)
+                rows.append((name, register, form, label, ring,
+                             len(stream)))
+                if cap == 3:
+                    streams[(register, form, ring)] = stream
+    sums = {}
+    rows_of = len(dump.columns[0])
+    for ring in RINGS:
+        decoder = rig.Maat(ring)
+        summer = rig.DeltaSum(ring)
+        refills, alone = [], []
+        chosen = set()
+        for register in live:
+            column = bytes(dump.columns[register])
+            plain = streams[(register, "plain", ring)]
+            deltas = streams[(register, "delta", ring)]
+            if len(deltas) < len(plain):
+                chosen.add(register)
+                back, got = decoder.column(deltas, len(column), PERIOD)
+                values, added = summer.column(back, PERIOD)
+                assert values == column, "the 68000 summed another column"
+                got = [a + b for a, b in zip(got, added)]
+            else:
+                back, got = decoder.column(plain, len(column), PERIOD)
+                assert back == column, "the 68000 read another column"
+                added = []
+            refills.append(got)
+            alone.append(added)
+        # delta.S a row: the row whose turn is slot j runs that slot's
+        # next refill, as `run` composes an advance
+        in_advance = []
+        for r in range(rows_of):
+            slot, refill = r % PERIOD, r // PERIOD + 1
+            in_advance.append(
+                alone[slot][refill] if slot < len(live)
+                and refill < len(alone[slot]) else 0)
+        reads = rig.CallerRow(live, set(), ring).rows(dump.columns)
+        summed = rig.CallerRow(live, chosen, ring).rows(dump.columns)
+        # the caller sums: MAAT alone in each refill. A pair goes as the
+        # deltas of its period where those two streams are the smaller
+        def size(register):
+            return len(streams[(register, "delta" if register in chosen
+                                else "plain", ring)])
+        periods = {low: high for low, high in pairs
+                   if len(streams[(low, "period", ring)])
+                   + len(streams[(high, "period", ring)])
+                   < size(low) + size(high)}
+        highs = set(periods.values())
+        bytewise, periodwise = [], []
+        for register in live:
+            column = bytes(dump.columns[register])
+            form = "delta" if register in chosen else "plain"
+            _, got = decoder.column(streams[(register, form, ring)],
+                                    len(column), PERIOD)
+            bytewise.append(got)
+            if register in periods or register in highs:
+                low = register if register in periods else \
+                    next(l for l, h in periods.items() if h == register)
+                want = maat.period_delta(dump.columns[low],
+                                         dump.columns[periods[low]])
+                back, got = decoder.column(
+                    streams[(register, "period", ring)], len(column),
+                    PERIOD)
+                assert back == want[0 if register == low else 1], \
+                    "the 68000 read another column"
+            periodwise.append(got)
+        paired = rig.CallerRow(live, chosen - set(periods) - highs, ring,
+                               periods).rows(dump.columns)
+        cycles[ring] = (refills, [a for a in alone if a], in_advance,
+                        reads, summed, bytewise, periodwise, paired,
+                        len(periods))
+        sums[ring] = summer.bytes
+    return "delta", name, rows, cycles, sums
+
+
 def work(job):
     return globals()[job[0]](*job[1:])
 
@@ -577,6 +691,81 @@ def wide():
     print("results in %s, %.0f s" % (RESULTS, time.time() - began))
 
 
+def delta():
+    """Columns as deltas: results/delta.tsv, results/delta-cycles.tsv and
+    results/delta-code.tsv."""
+    corpus = os.environ.get("YM_CORPUS")
+    if not corpus:
+        raise SystemExit("YM_CORPUS is the directory of the dumps")
+    names = tunes(corpus)
+    os.makedirs(RESULTS, exist_ok=True)
+    frames = {n: ym.load(os.path.join(corpus, n)).frames for n in names}
+    jobs = sorted((("job_delta", corpus, n) for n in names),
+                  key=lambda j: -frames[j[2]])
+    rows, code = [], {}
+    histogram = collections.Counter()
+    began = time.time()
+    with multiprocessing.Pool(max(1, (os.cpu_count() or 2) - 1)) as pool:
+        for done, got in enumerate(pool.imap_unordered(work, jobs), 1):
+            rows += got[2]
+            # a column's first refill is the one init runs, left out as
+            # `run` leaves it out
+            for ring, (refills, alone, in_advance, reads, summed,
+                       bytewise, periodwise, paired, count) in \
+                    got[3].items():
+                for label, each in (("caller-bytes", bytewise),
+                                    ("caller-period", periodwise)):
+                    for column in each:
+                        for c in column[1:]:
+                            histogram[("refill", label, ring, c)] += 1
+                for plain, c in zip(reads, paired):
+                    histogram[("read", "caller-period", ring, c)] += 1
+                    histogram[("sum in the read", "caller-period", ring,
+                               c - plain)] += 1
+                histogram[("periods", "caller-period", ring, count)] += 1
+                for column in refills:
+                    for c in column[1:]:
+                        histogram[("refill", "delta-cap3", ring, c)] += 1
+                for column in alone:
+                    for c in column[1:]:
+                        histogram[("sum", "delta-cap3", ring, c)] += 1
+                # a row: delta.S in its advance, the caller's read of it,
+                # and what summing in the read adds to that read
+                for c in in_advance:
+                    histogram[("sum a row", "delta-cap3", ring, c)] += 1
+                for c in reads:
+                    histogram[("read", "plain", ring, c)] += 1
+                for plain, c in zip(reads, summed):
+                    histogram[("read", "delta-cap3", ring, c)] += 1
+                    histogram[("sum in the read", "delta-cap3", ring,
+                               c - plain)] += 1
+            code.update(got[4])
+            print("%4d of %d jobs, %4.0f s  delta %s" % (
+                done, len(jobs), time.time() - began, got[1]), flush=True)
+    tsv("delta.tsv", ("tune", "register", "form", "coding", "ring",
+                      "streams"), sorted(rows))
+    tsv("delta-cycles.tsv", ("what", "coding", "ring", "cycles", "count"),
+        [key + (count,) for key, count in sorted(histogram.items())])
+    tsv("delta-code.tsv", ("routine", "ring", "bytes"),
+        [("delta", ring, size) for ring, size in sorted(code.items())])
+    # what the read of one pair of a period costs a row: the read of R7
+    # in slot 0 and the pair in slots 1 and 2, less the read of R7 alone,
+    # at a stride of 256
+    import random
+    import rig
+    rng = random.Random(1)
+    columns = [bytes(rng.randrange(256) for _ in range(64))
+               for _ in range(16)]
+    alone = rig.CallerRow([7], set(), 256).rows(columns)[-1]
+    tsv("delta-read.tsv", ("the pair", "cycles a row"),
+        [(label, rig.CallerRow([7, 0, 1], deltas, 256, pairs)
+          .rows(columns)[-1] - alone)
+         for label, deltas, pairs in (
+             ("as it is", set(), {}), ("as byte deltas", {0, 1}, {}),
+             ("as the deltas of its period", set(), {0: 1}))])
+    print("results in %s, %.0f s" % (RESULTS, time.time() - began))
+
+
 # --------------------------------------------------------------------------
 # tables, check
 
@@ -676,6 +865,75 @@ def wide_results():
         histogram[(row["what"], int(row["width"]), row["coding"],
                    int(row["ring"]))][int(row["cycles"])] += int(row["count"])
     return total, histogram, code
+
+
+DELTA_SETS = (
+    ("tone periods, R0 to R5", {0, 1, 2, 3, 4, 5}),
+    ("volumes, R8 to R10", {8, 9, 10}),
+    ("every live column", set(range(16))),
+)
+
+
+def delta_results():
+    """The files of the twelve tunes with columns as deltas, by coding,
+    ring and the set of columns as deltas, the smaller of each column under
+    `smaller`; the streams of each column, the live columns of each tune,
+    the histograms of cycles, and the bytes of delta.S."""
+    live = {t["tune"]: int(t["live"]) for t in load("tunes.tsv")}
+    streams = {}
+    registers = collections.defaultdict(set)
+    for row in load("delta.tsv"):
+        streams[(row["tune"], int(row["register"]), row["form"],
+                 row["coding"], int(row["ring"]))] = int(row["streams"])
+        registers[row["tune"]].add(int(row["register"]))
+    total = collections.Counter()
+    chosen = collections.Counter()
+    for coding, _ in DELTA_VARIANTS:
+        for ring in RINGS:
+            for tune, regs in registers.items():
+                head = fixed(16, live[tune], 4)
+                for name, columns in (("plain", set()),) + DELTA_SETS:
+                    total[(coding, ring, name)] += head + sum(
+                        streams[(tune, r,
+                                 "delta" if r in columns else "plain",
+                                 coding, ring)] for r in regs)
+                total[(coding, ring, "smaller")] += head
+                least = {}
+                for r in regs:
+                    plain = streams[(tune, r, "plain", coding, ring)]
+                    deltas = streams[(tune, r, "delta", coding, ring)]
+                    least[r] = min(plain, deltas)
+                    total[(coding, ring, "smaller")] += least[r]
+                    chosen[(coding, ring)] += deltas < plain
+                # a pair of a period as the deltas of the period where its
+                # two streams are less than the smaller of each column
+                total[(coding, ring, "periods")] += head + sum(least.values())
+                for low, high in PAIRS:
+                    if (tune, low, "period", coding, ring) not in streams:
+                        continue
+                    both = streams[(tune, low, "period", coding, ring)] \
+                        + streams[(tune, high, "period", coding, ring)]
+                    if both < least[low] + least[high]:
+                        total[(coding, ring, "periods")] += \
+                            both - least[low] - least[high]
+                        chosen[(coding, ring, "periods")] += 1
+                    chosen[(coding, ring, "pairs")] += 1
+    histogram = collections.defaultdict(collections.Counter)
+    for row in load("delta-cycles.tsv"):
+        key = row["what"] if row["coding"] == "delta-cap3" \
+            else row["what"] + ", " + row["coding"]
+        histogram[(key, int(row["ring"]))][int(row["cycles"])] += \
+            int(row["count"])
+    code = max(int(row["bytes"]) for row in load("delta-code.tsv"))
+    return total, chosen, streams, registers, histogram, code
+
+
+PAIR_NAMES = {(0, 1): "R0 and R1, tone A", (2, 3): "R2 and R3, tone B",
+              (4, 5): "R4 and R5, tone C", (11, 12): "R11 and R12, envelope"}
+
+
+def column_name(register):
+    return "R%d" % register if register < 14 else "column %d" % register
 
 
 def tables():
@@ -849,6 +1107,89 @@ def tables():
           str(wide_code[(4, "st4-copies")])),
          ("`MAAT.S`", made["maat"], str(wide_code[(2, "both")]),
           str(wide_code[(4, "both")]))])
+    # columns as deltas
+    dtotal, chosen, dstreams, registers, dcycles, _ = delta_results()
+    out["deltas"] = grid(
+        ["ring", "as they are"] + ["%s as deltas" % name
+                                   for name, _ in DELTA_SETS]
+        + ["the smaller of each column"],
+        [[str(r)] + [figure(dtotal[("both-cap3", r, name)])
+                     for name in ["plain"] + [n for n, _ in DELTA_SETS]
+                     + ["smaller"]] for r in RINGS])
+    rows = []
+    for register in range(16):
+        within = [t for t, regs in registers.items() if register in regs]
+        if not within:
+            continue
+        plain = sum(dstreams[(t, register, "plain", "both-cap3", 256)]
+                    for t in within)
+        deltas = sum(dstreams[(t, register, "delta", "both-cap3", 256)]
+                     for t in within)
+        fewer = sum(dstreams[(t, register, "delta", "both-cap3", 256)]
+                    < dstreams[(t, register, "plain", "both-cap3", 256)]
+                    for t in within)
+        rows.append((column_name(register), str(len(within)), figure(plain),
+                     figure(deltas), str(fewer)))
+    out["deltas by column"] = grid(
+        ("column", "tunes it is live in", "streams as they are",
+         "streams as deltas", "tunes where the deltas are smaller"), rows)
+    rows = []
+    for r in RINGS:
+        plain = histogram[("refill", "both-cap3", r)]
+        mixed = dcycles[("refill", r)]
+        for label, size, rings, cycles in (
+                ("MAAT, 3 tokens a refill", dtotal[("both-cap3", r, "plain")],
+                 slots * r, plain),
+                ("the same, deltas where smaller",
+                 dtotal[("both-cap3", r, "smaller")],
+                 (slots + chosen[("both-cap3", r)]) * r, mixed)):
+            mean, median, p99, most = of(cycles)
+            rows.append((str(r), label, figure(size), figure(size + rings),
+                         figure(mean), figure(p99), figure(most)))
+    out["deltas, cycles"] = grid(
+        ("ring", "coding", "file bytes", "file and rings",
+         "cycles a refill, mean", "99th percentile", "most"), rows)
+    rows = []
+    for r in RINGS:
+        size = dtotal[("both-cap3", r, "smaller")]
+        for label, rings, what in (
+                ("`delta.S`, in the advance",
+                 (slots + chosen[("both-cap3", r)]) * r, "sum a row"),
+                ("the caller, in its read", slots * r, "sum in the read")):
+            mean, _, _, most = of(dcycles[(what, r)])
+            rows.append((str(r), label, figure(size + rings), figure(mean),
+                         figure(most)))
+    out["deltas, the sum"] = grid(
+        ("ring", "where the deltas are summed", "file and rings",
+         "cycles a row, mean", "most"), rows)
+    rows = []
+    for low, high in PAIRS:
+        within = [t for t, regs in registers.items()
+                  if (t, low, "period", "both-cap3", 256) in dstreams]
+        if not within:
+            continue
+
+        def summed(form):
+            return sum(dstreams[(t, r, form, "both-cap3", 256)]
+                       for t in within for r in (low, high))
+        least = {t: sum(min(dstreams[(t, r, "plain", "both-cap3", 256)],
+                            dstreams[(t, r, "delta", "both-cap3", 256)])
+                        for r in (low, high)) for t in within}
+        period = {t: sum(dstreams[(t, r, "period", "both-cap3", 256)]
+                         for r in (low, high)) for t in within}
+        rows.append((PAIR_NAMES[(low, high)], str(len(within)),
+                     figure(summed("plain")),
+                     figure(sum(least.values())),
+                     figure(sum(period.values())),
+                     str(sum(period[t] < least[t] for t in within))))
+    out["deltas of a period"] = grid(
+        ("pair", "tunes both are live in", "streams as they are",
+         "the smaller of each column", "the deltas of the period",
+         "tunes where those are the smaller"), rows)
+    out["the read of a pair"] = grid(
+        ("the pair", "cycles a row"),
+        [(row["the pair"], row["cycles a row"])
+         for row in load("delta-read.tsv")])
     return out
 
 
@@ -1178,6 +1519,105 @@ def claims():
             long3["mean"], long4["mean"],
             wrefill(4, "both-cap2", 256)["deviation"]),
     ]
+    # columns as deltas
+    dtotal, chosen, _, _, dcycles, dcode = delta_results()
+
+    def saved(coding, name):
+        shares = [100.0 * (dtotal[(coding, r, "plain")]
+                           - dtotal[(coding, r, name)])
+                  / dtotal[(coding, r, "plain")] for r in RINGS]
+        return "%.1f" % min(shares), "%.1f" % max(shares)
+
+    def dtogether(r, name):
+        if name == "plain":
+            return dtotal[("both-cap3", r, "plain")] + slots * r
+        return dtotal[("both-cap3", r, "smaller")] \
+            + (slots + chosen[("both-cap3", r)]) * r
+
+    plain256 = cycles("refill", "both-cap3", 256)
+    mixed256 = of(dcycles[("refill", 256)])
+    rise = [max(dcycles[("refill", r)])
+            - max(histogram[("refill", "both-cap3", r)]) for r in RINGS]
+    fewer = [r for r in RINGS
+             if dtogether(r, "smaller") < dtogether(r, "plain")]
+    dleast = min(RINGS, key=lambda r: dtogether(r, "smaller"))
+    pleast = min(RINGS, key=lambda r: dtogether(r, "plain"))
+    every = saved("both-cap3", "every live column")
+    out["deltas"] = [
+        "Under a cap of 3 the smaller of each column packs the twelve tunes "
+        "%s to %s per cent smaller than the columns as they are, and "
+        "without a cap %s to %s per cent smaller. Every live column as "
+        "deltas packs %s to %s per cent larger under the cap." % (
+            saved("both-cap3", "smaller") + saved("both", "smaller")
+            + ("%.1f" % -float(every[1]), "%.1f" % -float(every[0]))),
+        "At a ring of 256, %d of the %d live columns pack smaller as "
+        "deltas." % (chosen[("both-cap3", 256)], slots),
+    ]
+    out["deltas, cycles"] = [
+        "`delta.S` is %d bytes, and a refill of 16 bytes costs %s cycles in "
+        "it." % (dcode, figure(max(dcycles[("sum", 256)]))),
+        "At a ring of 256 the mean refill rises from %s to %s cycles, the "
+        "99th percentile from %s to %s and the costliest from %s to %s. "
+        "Over the six rings the costliest rises by %d to %d cycles." % (
+            plain256["mean"], figure(mixed256[0]), plain256["p99"],
+            figure(mixed256[2]), plain256["most"], figure(mixed256[3]),
+            min(rise), max(rise)),
+        "With its second ring a column of deltas makes file and rings "
+        "smaller at %s only. File and rings together are least at a ring "
+        "of %d, %s bytes, against %s at %d for the columns as they "
+        "are." % (
+            ("rings of " + " and ".join(map(str, fewer))) if len(fewer) > 1
+            else "a ring of %d" % fewer[0], dleast,
+            figure(dtogether(dleast, "smaller")),
+            figure(dtogether(pleast, "plain")), pleast),
+    ]
+    import math
+    steps = functools.reduce(math.gcd, (
+        c for r in RINGS for c in dcycles[("sum in the read", r)]))
+    read = {r: of(dcycles[("sum in the read", r)]) for r in RINGS}
+    advance = {r: of(dcycles[("sum a row", r)]) for r in RINGS}
+    plain_read = of(dcycles[("read, plain", 256)])
+    caller = {r: dtotal[("both-cap3", r, "smaller")] + slots * r
+              for r in RINGS}
+    cleast = min(RINGS, key=caller.get)
+    saving = [dtotal[(c, r, "smaller")] - dtotal[(c, r, "periods")]
+              for c, _ in DELTA_VARIANTS for r in RINGS]
+    picked = [chosen[(c, r, "periods")] for c, _ in DELTA_VARIANTS
+              for r in RINGS]
+    envelope = sum(1 for row in load("delta.tsv")
+                   if row["register"] == "11" and row["form"] == "period"
+                   and row["coding"] == "both" and row["ring"] == "32")
+    out["deltas of a period"] = [
+        "Over the six rings and both variants the writer packs at most %d "
+        "of the %d pairs as the deltas of their period, and the files are "
+        "at most %d bytes smaller for it." % (
+            max(picked), chosen[("both", 32, "pairs")], max(saving)),
+        "%s of the twelve tunes has R11 and R12 both live." % (
+            "None" if envelope == 0 else str(envelope)),
+    ]
+    out["deltas, the sum"] = [
+        "A sum in the read costs %d cycles a column of deltas a row. At a "
+        "ring of 256 the read of a row costs %s cycles on the mean as the "
+        "columns are and %s with the deltas summed in it." % (
+            steps, figure(plain_read[0]),
+            figure(of(dcycles[("read", 256)])[0])),
+        "Summed in the read, the deltas cost %s to %s cycles a row on the "
+        "mean over the six rings and %s at the most; summed by `delta.S` "
+        "in the advance, %s to %s on the mean and %s at the most." % (
+            figure(min(m[0] for m in read.values())),
+            figure(max(m[0] for m in read.values())),
+            figure(max(m[3] for m in read.values())),
+            figure(min(m[0] for m in advance.values())),
+            figure(max(m[0] for m in advance.values())),
+            figure(max(m[3] for m in advance.values()))),
+        "Without the second ring, file and rings are smaller than the "
+        "columns as they are at %s of the six rings, and least at a ring "
+        "of %d, %s bytes." % (
+            "every one" if all(caller[r] < dtogether(r, "plain")
+                               for r in RINGS) else
+            "%d" % sum(caller[r] < dtogether(r, "plain") for r in RINGS),
+            cleast, figure(caller[cleast])),
+    ]
     return out
 
 
@@ -1209,8 +1649,11 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["run"]:
         run()
         wide()
+        delta()
     elif sys.argv[1:] == ["wide"]:
         wide()
+    elif sys.argv[1:] == ["delta"]:
+        delta()
     elif sys.argv[1:] == ["tables"]:
         for name, table in tables().items():
             print("\n%s\n\n%s" % (name, table))

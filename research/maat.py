@@ -71,6 +71,24 @@ def head(unit):
     return 1 if unit == 1 else 2
 
 
+def delta(column):
+    """A column as deltas: its first byte, then each byte less the one
+    before it, modulo 256. A reader adds each to the value before it."""
+    return bytes((v - (column[i - 1] if i else 0)) & 255
+                 for i, v in enumerate(column))
+
+
+def period_delta(low, high):
+    """Two columns, the low and the high byte of one value, as the deltas
+    of that value modulo 65536: the low bytes of the deltas and the high
+    bytes. A reader adds the low byte to the low value, and the high byte
+    and the carry to the high value."""
+    values = [h << 8 | l for l, h in zip(low, high)]
+    deltas = [(v - (values[i - 1] if i else 0)) & 0xFFFF
+              for i, v in enumerate(values)]
+    return bytes(d & 255 for d in deltas), bytes(d >> 8 for d in deltas)
+
+
 # --------------------------------------------------------------------------
 # What the ring reaches from every position of a column.
 
