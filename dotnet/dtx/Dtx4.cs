@@ -67,7 +67,7 @@ public static class Dtx4
         int reach = ring / unit;
         bool replayed = loop >= 0 && bytes / unit - loop > reach;
         MaatPacker.Options options = MaatPacker.Options.Of(unit).WithReach(reach)
-                .WithLoop(loop);
+                .WithLoop(loop).WithDepth(1);
         if (cap > 0)
         {
             int period = Pack.Period(table.Rows, table.Repeat, table.Columns, width,

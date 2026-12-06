@@ -38,23 +38,24 @@ final class Help {
     }
 
     static final String WRITE = """
-            dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-pPACKER] [-copies[S]] [-text]
+            dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER] [-copies[S]] [-text]
 
             Writes the table on standard input to standard output. The input is a DTX
             file of any variant, or comma separated text; the output is a DTX file of
             variant V, or comma separated text under -text.
 
-              -vV          the variant to write, 0 to 4 (the one read, or 0 for
+              -vV          the variant to write, 0 to 5 (the one read, or 0 for
                            text)
               -wW          text: the bytes of every value, 1, 2 or 4 (what the
                            text's first comment declares, or else the narrowest
                            that fits every value)
               -rRR         the repeat: the row an advance past the last steps to, R for
                            none (what the file or the text's first comment declares, or R)
-              -kK          DTX2 to DTX4: the unit, 1, 2 or 4 (1)
-              -mN          DTX2 to DTX4: the ring, in bytes (960)
-              -tT          DTX4: the cap, the most tokens a refill of P rows reads
-                           (0, no cap)
+              -kK          DTX2 to DTX5: the unit, 1, 2 or 4 (1)
+              -mN          DTX2 to DTX5: the ring, in bytes (960, and 96 under DTX5)
+              -tT          DTX4 and DTX5: the cap, the most tokens a refill of P
+                           rows reads (0, no cap)
+              -dD          DTX5: the most calls open at once, 1 to 255 (6)
               -pPACKER     DTX2 and DTX3: an ST4 executable to pack with (the copy
                            carried here)
               -copies[S]   copies from the literal stream, with S seconds of search
@@ -96,6 +97,9 @@ final class Help {
                   text into a DTX4 file: DTX3's layout with each live column
                   packed by MAAT, a refill of P rows reading three tokens at
                   most
+              dtx-write -v5 -t3 < t.csv > t.dtx
+                  text into a DTX5 file: DTX4 with calls inside a call, at
+                  most 6 open at once, through a ring of 96 bytes
 
             doc/tools.md, Write.
             """;
