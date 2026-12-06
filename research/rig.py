@@ -42,13 +42,15 @@ from unicorn import (                                       # noqa: E402
     Uc, UC_ARCH_M68K, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MODE_BIG_ENDIAN)
 from unicorn.m68k_const import (                            # noqa: E402
     UC_CPU_M68K_M68000, UC_M68K_REG_A0, UC_M68K_REG_A1, UC_M68K_REG_A2,
-    UC_M68K_REG_A4, UC_M68K_REG_A5, UC_M68K_REG_A7, UC_M68K_REG_D0,
+    UC_M68K_REG_A4, UC_M68K_REG_A5, UC_M68K_REG_A6, UC_M68K_REG_A7,
+    UC_M68K_REG_D0,
     UC_M68K_REG_D1, UC_M68K_REG_D2, UC_M68K_REG_D3, UC_M68K_REG_D4)
 
 CODE = 0x10000
 RING = 0x30000
 STACK = 0x40000
 DONE = 0x50000
+CALLS = STACK + 0x4000      # the top of a decoder's stack of calls
 STREAM = 0x100000
 
 # packer/../player/ymp.s of MinYMiser at commit 62121e0
@@ -139,14 +141,19 @@ class Bare:
 class Refill:
     """A decoder that a call refills a ring with, built for one ring: the
     source `name`.S of this directory, its ring in the symbol `prefix`_RING
-    and its entry at `prefix`_resume."""
+    and its entry at `prefix`_resume. A `depth` above 1 sets
+    `prefix`_DEPTH, and a6 is then the top of a stack of calls of `depth`
+    entries of 8 bytes."""
 
-    def __init__(self, name, prefix, ring, unit=1):
-        code, at = assemble("%s_RING equ %d\n%s_UNIT equ %d\n"
+    def __init__(self, name, prefix, ring, unit=1, depth=1):
+        deep = "%s_DEPTH equ %d\n" % (prefix, depth) if depth > 1 else ""
+        code, at = assemble("%s_RING equ %d\n%s_UNIT equ %d\n%s"
                             "\tinclude \"%s.S\"\n"
-                            % (prefix, ring, prefix, unit, name), [HERE])
+                            % (prefix, ring, prefix, unit, deep, name),
+                            [HERE])
         self.ring = ring
         self.unit = unit
+        self.depth = depth
         self.bytes = len(code)
         self.resume = at[prefix + "_resume"]
         self.machine = Bare(code)
@@ -161,8 +168,9 @@ class Refill:
         for register, value in ((UC_M68K_REG_A0, STREAM),
                                 (UC_M68K_REG_A1, RING), (UC_M68K_REG_A2, 0),
                                 (UC_M68K_REG_A4, RING + self.ring),
-                                (UC_M68K_REG_A5, 0), (UC_M68K_REG_D0, 0),
-                                (UC_M68K_REG_D1, 0), (UC_M68K_REG_D2, 0)):
+                                (UC_M68K_REG_A5, 0), (UC_M68K_REG_A6, CALLS),
+                                (UC_M68K_REG_D0, 0), (UC_M68K_REG_D1, 0),
+                                (UC_M68K_REG_D2, 0)):
             mu.reg_write(register, value)
         out = bytearray()
         cycles = []
@@ -178,12 +186,17 @@ class Refill:
             if write == RING + self.ring:
                 write = RING
                 mu.reg_write(UC_M68K_REG_A1, write)
+            if self.depth > 1:
+                assert CALLS - 8 * self.depth \
+                    <= mu.reg_read(UC_M68K_REG_A6) <= CALLS, \
+                    "a stack of calls beyond its depth"
         return bytes(out), cycles
 
 
-def Maat(ring, unit=1):
-    """The decoder of research/MAAT.S, built for one ring and one unit."""
-    return Refill("maat", "MAAT", ring, unit)
+def Maat(ring, unit=1, depth=1):
+    """The decoder of research/MAAT.S, built for one ring, one unit and a
+    depth of calls."""
+    return Refill("maat", "MAAT", ring, unit, depth)
 
 
 class DeltaSum:

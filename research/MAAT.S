@@ -15,6 +15,10 @@
 ; reads the format of that unit, where a count is in units, a literal run
 ; is $80, its count and its units, and the repeat token is absent.
 ;
+; MAAT_DEPTH is 1 where it is not set: a span does not contain a call. A
+; build of 2 or more reads a span that contains calls, and keeps a stack of
+; calls in a6: a call pushes a5 and d0, and the end of a span pops them.
+;
 ; THE STATE, which the caller seeds and keeps between calls:
 ;
 ;   a0.l  the next byte of the stream   a1.l  the write pointer
@@ -26,9 +30,12 @@
 ;   d2.w  negative where the source is in the ring, zero where it is the
 ;         stream
 ;
+;   a6.l  at a MAAT_DEPTH of 2 or more, the top of the column's stack of
+;         calls, 8 bytes a call, which grows down
+;
 ;   resume in    d3.w   this call's budget in units, 1 to 16
 ;   clobbered    d3.w d4.l d5.l a3.l
-;   untouched    d6 d7 a6
+;   untouched    d6 d7, and a6 at a MAAT_DEPTH of 1
 ;
 ; ASSUMPTIONS, unchecked:
 ;
@@ -40,7 +47,9 @@
 ;   3. an offset of one byte is MAAT_RING at most, and an offset of a word
 ;      32767 at most
 ;   4. the span of a call begins at most 32767 bytes before the call ends
-;      and is 1 to 255 bytes of whole tokens, none of them a call
+;      and is 1 to 255 bytes of whole tokens, none of them a call at a
+;      MAAT_DEPTH of 1, and calls MAAT_DEPTH deep at most above it, with
+;      room for MAAT_DEPTH entries below a6
 ;   5. at a unit of 2 or 4 the stream and the ring begin at even addresses,
 ;      and a match's offset is a whole number of units: a wide move faults
 ;      on an odd address
@@ -53,6 +62,10 @@
         .if ^^defined MAAT_UNIT
         .else
 MAAT_UNIT        equ     1
+        .endif
+        .if ^^defined MAAT_DEPTH
+        .else
+MAAT_DEPTH       equ     1
         .endif
 
 ; One unit copied at this build's size.
@@ -187,6 +200,10 @@ maat_call:
         move.b  (a0)+,-(sp)
         move.w  (sp)+,d5
         move.b  (a0)+,d5                ; how far back the span begins
+        .if MAAT_DEPTH>1
+        move.l  a5,-(a6)                ; the call around it, if any, onto
+        move.l  d0,-(a6)                ; the stack
+        .endif
         moveq   #0,d0
         move.b  (a0)+,d0                ; and how many bytes it is
         movea.l a0,a5
@@ -196,5 +213,12 @@ maat_call:
 
 maat_back:
         movea.l a5,a0
+        .if MAAT_DEPTH>1
+        move.l  (a6)+,d0                ; the call around it, or zero
+        movea.l (a6)+,a5
+        cmpa.l  d0,a0                   ; its span may end here too
+        beq.s   maat_back
+        .else
         moveq   #0,d0
+        .endif
         bra.s   maat_read

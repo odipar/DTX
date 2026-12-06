@@ -1183,6 +1183,78 @@ deltas. Summed in the advance, deltas raise the costliest refill and need
 a second ring, and the deltas of a period pack larger than the pair as it
 is.
 
+### Calls inside a call
+
+At a depth of 1 the span of a call does not contain a call, and one return
+address is the whole of the stack. In the bench a span may contain calls,
+`d` deep at most. The pass replays a call in a span whole, checks every
+token of it against the column and the cap, and writes the outer call where
+it covers more. A call pushes the return address and the span end of the
+call around it, a span end of zero outside one, and the end of a span pops
+them; where a call is the last token of a span, two ends come at one read
+and the decoder pops twice. `MAAT.S` assembled with `MAAT_DEPTH` above 1
+keeps the stack in `a6`, 8 bytes an entry. Every slot of a tune has a stack
+of the deepest any column of the tune needs, and its state block a long
+more for `a6`.
+
+The pass tries a call at the 16 latest tokens that begin with the four
+bytes at the write position, or at 64. Files of the twelve tunes under a
+cap of 3, one pass with copies and calls:
+
+| coding | 32 | 48 | 64 | 96 | 128 | 256 |
+|---|---|---|---|---|---|---|
+| calls 1 deep, as DTX4 packs | 149,577 | 133,985 | 118,006 | 102,294 | 94,327 | 81,581 |
+| calls 2 deep | 115,201 | 107,245 | 95,566 | 85,852 | 80,246 | 73,015 |
+| calls 3 deep | 98,379 | 92,533 | 86,217 | 80,015 | 76,094 | 71,010 |
+| calls 4 deep | 93,939 | 88,599 | 83,253 | 77,759 | 74,967 | 70,460 |
+| calls 6 deep | 92,786 | 87,425 | 82,158 | 77,353 | 74,714 | 70,314 |
+| calls 8 deep | 92,762 | 87,391 | 82,148 | 77,353 | 74,714 | 70,314 |
+| calls 6 deep, 64 tokens tried | 90,728 | 85,861 | 81,072 | 76,425 | 74,108 | 69,901 |
+
+File, rings and stacks:
+
+| coding | 32 | 48 | 64 | 96 | 128 | 256 |
+|---|---|---|---|---|---|---|
+| calls 1 deep, as DTX4 packs | 154,057 | 140,705 | 126,966 | 115,734 | 112,247 | 117,421 |
+| calls 2 deep | 122,481 | 116,765 | 107,326 | 102,092 | 100,966 | 111,655 |
+| calls 3 deep | 106,779 | 103,173 | 99,097 | 97,375 | 97,934 | 110,666 |
+| calls 4 deep | 103,459 | 100,359 | 97,157 | 96,039 | 97,727 | 110,956 |
+| calls 6 deep | 104,162 | 100,657 | 97,838 | 96,873 | 98,602 | 111,650 |
+| calls 8 deep | 104,522 | 101,007 | 98,124 | 96,873 | 98,602 | 111,650 |
+| calls 6 deep, 64 tokens tried | 102,104 | 99,093 | 96,840 | 95,945 | 97,908 | 111,237 |
+
+File, rings and stacks are least at a ring of 96 with calls 6 deep, 64
+tokens tried, 95,945 bytes, 18.3 per cent under the 117,421 of DTX4, which
+packs with calls 1 deep at a ring of 256. With calls 1 deep they are least
+at a ring of 128, 112,247 bytes, 4.4 per cent under DTX4. No column of the
+twelve tunes needs a stack of more than 8 calls. Built for a depth above 1,
+`MAAT.S` is 238 bytes, 10 more than with calls 1 deep.
+
+Cycles of `MAAT.S` a refill, from the same runs:
+
+| ring | coding | file, rings and stacks | cycles a refill, mean | 99th percentile | most |
+|---|---|---|---|---|---|
+| 32 | calls 1 deep, as DTX4 packs | 154,057 | 542 | 950 | 1,038 |
+| 32 | calls 6 deep, 64 tokens tried | 102,104 | 552 | 980 | 1,124 |
+| 48 | calls 1 deep, as DTX4 packs | 140,705 | 513 | 944 | 1,038 |
+| 48 | calls 6 deep, 64 tokens tried | 99,093 | 523 | 974 | 1,120 |
+| 64 | calls 1 deep, as DTX4 packs | 126,966 | 483 | 926 | 1,028 |
+| 64 | calls 6 deep, 64 tokens tried | 96,840 | 492 | 950 | 1,102 |
+| 96 | calls 1 deep, as DTX4 packs | 115,734 | 455 | 914 | 1,018 |
+| 96 | calls 6 deep, 64 tokens tried | 95,945 | 461 | 932 | 1,118 |
+| 128 | calls 1 deep, as DTX4 packs | 112,247 | 434 | 906 | 1,028 |
+| 128 | calls 6 deep, 64 tokens tried | 97,908 | 440 | 926 | 1,106 |
+| 256 | calls 1 deep, as DTX4 packs | 117,421 | 408 | 894 | 1,006 |
+| 256 | calls 6 deep, 64 tokens tried | 111,237 | 413 | 910 | 1,070 |
+
+At a ring of 96 with calls 6 deep, 64 tokens tried the mean refill is 461
+cycles, the 99th percentile 932 and the costliest 1,118, against 408, 894
+and 1,006 for DTX4.
+
+Calls inside a call are adopted at a depth of 6, with 64 tokens tried, at a
+ring of 96. MAAT's format version 2 defines them, with the depth in its
+header, and a DTX5 payload has such streams, beside DTX4.
+
 ### The packer
 
 Seconds to pack the twelve tunes at a ring of 256 bytes. ST4 is the Java
@@ -1255,6 +1327,7 @@ calls in 4.
         python3 research/bench.py run
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py wide
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py delta
+    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py nest
     python3 research/bench.py tables
     python3 research/bench.py claims
     python3 research/bench.py check
