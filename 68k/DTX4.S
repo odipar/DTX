@@ -1,14 +1,16 @@
 ; -----------------------------------------------------------------------------
-; DTX4.S - a DTX4 table read on the 68000: four calls, one table, PC relative
+; DTX4.S - a DTX4 or DTX5 table read on the 68000: four calls, one table, PC
+; relative
 ;
 ; By Robbert van Dalen. Written by Claude (Anthropic's Claude Code) under
 ; Robbert's direction. Use it freely, including commercially, as long as your
 ; documentation says you used DTX (see LICENSE).
 ;
 ; doc/abi.md defines the calls, the format block and the state block. One
-; template a variant: this file reads only DTX4, so no call in it tests which
-; variant it contains. dtx-blobs assembles this once a width and a unit, and
-; a packager combines that code with the table (doc/abi.md 5).
+; template a variant: this file reads only DTX4, or only DTX5 where DTX5.S
+; includes it, so no call in it tests which variant it contains. dtx-blobs
+; assembles this once a width and a unit, and a packager combines that code
+; with the table (doc/abi.md 5).
 ;
 ; DTX4 is DTX3's layout with every live column a MAAT stream, and this
 ; reader is DTX3.S's with MAAT_wrap.S for its decoder. A live column is a
@@ -65,7 +67,19 @@
 ;
 ; A TABLE OF CONSTANT COLUMNS ALONE has L of 0: init skips the seed, every
 ; turn is idle, and a caller reads every value of a row out of the payload.
+;
+; DTX5 is DTX4 with D, the most calls open at once, at +8 of the payload and
+; the column map at +10 (SPEC.md 2.6). DTX5.S sets DTX_VARIANT to 5 and
+; MAAT_DEPTH above 1 and includes this file: MAAT_wrap.S then keeps the open
+; calls of a slot on a stack in the state block, 8D bytes a slot, which init
+; places and the seed points a5 at. Every other line is DTX4's, and a DTX4
+; build assembles to the bytes it did before DTX5.
 ; -----------------------------------------------------------------------------
+
+        .if     ^^defined DTX_VARIANT
+        .else
+DTX_VARIANT         equ     4
+        .endif
 
         .68000
         .text
@@ -104,7 +118,17 @@ DTX_NEXT            equ     56              ; the decoder state whose turn
                                             ; the next row is
 DTX_RING0           equ     60              ; slot 0's ring, the pointer's
 DTX_RINGEND0        equ     64              ; one past its last byte
+DTX_STACKFIG        equ     68              ; under DTX5, 8D: the bytes of
+                                            ; a slot's stack, a word
 DTX_DECODERS        equ     72
+
+; Where the column map is in the payload: behind the cap under DTX4, and
+; behind D under DTX5.
+        .if     DTX_VARIANT=5
+DTX_MAP             equ     10
+        .else
+DTX_MAP             equ     8
+        .endif
 
 ; One decoder state: the eight registers in movem's order, then the ring's
 ; end, where the registers go at a loop, the budget, the phase and the
@@ -123,14 +147,14 @@ DTX_D_SIZE          equ     48
 
 ; -----------------------------------------------------------------------------
         include "DTX_image.S"
-        DTX_IMAGE 4,MAAT_UNIT,DTX_WIDTH
+        DTX_IMAGE DTX_VARIANT,MAAT_UNIT,DTX_WIDTH
 
 ; -----------------------------------------------------------------------------
 ; The first stream record in a3, out of the payload in a1 and the header in
-; a2. The records follow the map, a byte a column at +8, and the constant
-; values, the width a constant column, up to a long (SPEC.md 2.5). Init is
-; seeded on the header of the one table to read, and the payload defines
-; where its records are.
+; a2. The records follow the map, a byte a column at DTX_MAP, and the
+; constant values, the width a constant column, up to a long (SPEC.md 2.5
+; and 2.6). Init is seeded on the header of the one table to read, and the
+; payload defines where its records are.
 
 DTX_columns:
         moveq   #0,d0
@@ -147,7 +171,7 @@ DTX_columns:
         .endif
         add.l   d5,d0                   ; the map and the values
         addq.l  #8,d0
-        addq.l  #3,d0
+        addq.l  #DTX_MAP-8+3,d0         ; the rest of DTX_MAP, and 3
         andi.l  #-4,d0                  ; up to a long
         lea     (a1,d0.l),a3
         rts
@@ -319,6 +343,13 @@ seed_slot:
         movea.l DTX_PAYLOAD(a6),a0
         adda.l  (a3),a0                 ; the slot's stream
         move.w  DTX_NFIG+2(a6),d3       ; N, a ring's bytes, in a word
+        .if     DTX_VARIANT=5
+        move.w  DTX_FILL(a6),d4
+        mulu.w  DTX_STACKFIG(a6),d4     ; the stacks of the slots before
+        movea.l a6,a5
+        adda.l  DTX_RINGS(a6),a5
+        suba.l  d4,a5                   ; where the slot's stack ends
+        .endif
         bsr     MAAT_init
         movea.l (a7)+,a3                ; the state
         move.l  a3,DTX_NEXT(a6)         ; the refill reads the state here
@@ -397,6 +428,17 @@ DTX_init:
         addq.w  #1,d2
         mulu.w  #DTX_D_SIZE,d2
         addi.w  #DTX_DECODERS,d2
+
+; Under DTX5 the stacks of open calls come between the idle state and the
+; rings, 8D bytes a slot and slot 0's last: slot j's stack ends 8D times j
+; bytes before the rings, and grows down from there.
+        .if     DTX_VARIANT=5
+        move.w  8(a1),d3                ; D
+        lsl.w   #3,d3                   ; 8 bytes an open call
+        move.w  d3,DTX_STACKFIG(a6)
+        mulu.w  d1,d3                   ; a stack a slot
+        add.l   d3,d2
+        .endif
         move.l  d2,DTX_RINGS(a6)
         add.l   a6,d2
         move.l  d2,DTX_RING0(a6)
@@ -559,7 +601,8 @@ DTX_advance:
         rts
 
 ; -----------------------------------------------------------------------------
-; The carried decoder, MAAT_wrap.S at this payload's unit.
+; The carried decoder, MAAT_wrap.S at this payload's unit, and under DTX5 at
+; the MAAT_DEPTH DTX5.S sets.
 
         .align  4
         include "MAAT_wrap.S"

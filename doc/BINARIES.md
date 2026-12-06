@@ -1,9 +1,9 @@
 # binaries
 
-The forty-nine 68000 images a DTX table is packaged behind, and how a tool
+The fifty-eight 68000 images a DTX table is packaged behind, and how a tool
 combines one with a table.
 
-## The forty-nine
+## The fifty-eight
 
 One variant is one code. `R`, `C` and `RR` reach the code at run time, out
 of the table's header, so a variant assembles to one code at any number of
@@ -16,8 +16,9 @@ bytes, so its code is the same at every width and one file is every DTX0
 table's. DTX1 has one file a width. DTX2 and DTX3 each have one a width and
 an ST4 build, and ST4 is built for a unit and with the copy code or
 without: three widths by three units, twice each, is eighteen each. DTX4
-has one a width and a MAAT build, and MAAT has one build a unit: three
-widths by three units is nine. Forty-nine in all (abi.md 5).
+and DTX5 each have one a width and a MAAT build, and MAAT has one build a
+unit: three widths by three units is nine each. Fifty-eight in all
+(abi.md 5).
 
 | image | contains |
 |---|---|
@@ -28,11 +29,13 @@ widths by three units is nine. Forty-nine in all (abi.md 5).
 | `DTX3-wW-kK.bin` | the reader of a table with constant columns as values and the others packed, at width `W`, with a decoder at unit `K` |
 | `DTX3-wW-kK-copies.bin` | the same, with the copy code built in |
 | `DTX4-wW-kK.bin` | DTX3's reader with MAAT's decoder at unit `K`, at width `W` |
+| `DTX5-wW-kK.bin` | DTX4's reader with a stack of open calls a slot, for a MAAT stream whose calls contain calls, at unit `K` and width `W` |
 
 `W` is 1, 2 or 4, and `K` the same three. Each file is the code with its
 four slots and format block in front, and no table behind it: 176 bytes
 for DTX0, 124 for a DTX1 image, 1436 to 1484 for a DTX2 image, 1448 to
-1500 for a DTX3 image and 1412 to 1436 for a DTX4 image.
+1500 for a DTX3 image, 1412 to 1436 for a DTX4 image and 1444 to 1468 for
+a DTX5 image.
 `bin/dtx-blobs` prints each figure as it writes the file.
 
 The six fields of an image's format block that come from a table - the state
@@ -42,7 +45,7 @@ uncombined does not define a table, rather than the one it was built from.
 
 ## Where they are
 
-Each tree contains the forty-nine: the Java jar on its classpath, the Go
+Each tree contains the fifty-eight: the Java jar on its classpath, the Go
 executables through `go:embed`, the C# assembly as embedded resources. A
 release packs them in one zip beside the tools' zips, named by the release.
 `bin/dtx-blobs`, `dtx-blobs` and `dtx dtx-blobs` build them, and are the one
@@ -52,18 +55,18 @@ the tree.
 ## Combining
 
 A tool reads the image for the table - the variant from the header, the
-width at header byte 14, under DTX2 to DTX4 the unit at payload byte 2, and
+width at header byte 14, under DTX2 to DTX5 the unit at payload byte 2, and
 under DTX2 and DTX3 the copies flag at byte 3 - writes the six fields, and
 appends the table's bytes behind the code. Under DTX2 a column table is
-between the two, one stream record a column and nothing else; DTX0, DTX1,
-DTX3 and DTX4 do not have one, so there the table's header is the first
+between the two, one stream record a column and nothing else; DTX0, DTX1
+and DTX3 to DTX5 do not have one, so there the table's header is the first
 byte behind the code. An image of several DTX3 tables is the build with the
 copy code where any of them sets the flag.
 
 What a combine does not write it checks: the variant, the width under DTX1
-to DTX4, and under DTX2 to DTX4 the unit the decoder built into the code
+to DTX5, and under DTX2 to DTX5 the unit the decoder built into the code
 decodes at. Where the code was built for another, it fails the package
 rather than writing an image that reads wrong. The combine reads the image
 and the table alone, so the result is their bytes. abi.md 1 lays the image
-out, abi.md 5 defines the combine, and abi.md 4 defines the rules a DTX2,
-DTX3 or DTX4 table is checked against first.
+out, abi.md 5 defines the combine, and abi.md 4 defines the rules a DTX2
+to DTX5 table is checked against first.

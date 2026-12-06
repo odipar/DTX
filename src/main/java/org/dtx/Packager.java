@@ -64,6 +64,9 @@ public final class Packager {
     /** What a packed reader's state block contains before its decoder states. */
     static final int PACKED_HEAD = 72;
 
+    /** What one open call costs on a DTX5 slot's stack: two positions. */
+    static final int CALL = 8;
+
     /** The state block DTX0 and DTX1 need: the head, and one pointer. */
     static final int PLAIN = POINTER + 4;
 
@@ -73,42 +76,45 @@ public final class Packager {
     /**
      * What a packed payload defines: the ring, the unit, whether its columns
      * contain copies from the literal stream, whether its loop is replayed,
-     * the columns with a ring and a decoder, and under DTX2 where each data
-     * set begins.
+     * the columns with a ring and a decoder, under DTX5 the most calls open
+     * at once and 0 under every other variant, and under DTX2 where each
+     * data set begins.
      */
     record Packed(int ring, int unit, boolean copies, boolean replayed,
-            int live, int[] at) {}
+            int live, int depth, int[] at) {}
 
     /** What a table of a plain variant has: no ring, no unit, no decoder. */
     private static final Packed PLAIN_PAYLOAD =
-            new Packed(0, 0, false, false, 0, new int[0]);
+            new Packed(0, 0, false, false, 0, 0, new int[0]);
 
-    /** Whether {@code variant} packs its columns, DTX2, DTX3 or DTX4. */
+    /** Whether {@code variant} packs its columns, DTX2 to DTX5. */
     static boolean packs(int variant) {
-        return variant == Dtx.DTX2 || variant == Dtx.DTX3
-                || variant == Dtx.DTX4;
+        return variant == Dtx.DTX2 || slots(variant);
     }
 
-    /** Whether {@code variant} reads its live columns by slot, DTX3 or
-     *  DTX4. */
+    /** Whether {@code variant} reads its live columns by slot, DTX3 to
+     *  DTX5. */
     static boolean slots(int variant) {
-        return variant == Dtx.DTX3 || variant == Dtx.DTX4;
+        return variant == Dtx.DTX3 || variant == Dtx.DTX4
+                || variant == Dtx.DTX5;
     }
 
     /** What the payload of a table of any variant defines. */
     static Packed given(byte[] file, Dtx.Header header) {
         return switch (header.variant()) {
             case Dtx.DTX2 -> packed(file, header);
-            case Dtx.DTX4 -> {
+            case Dtx.DTX4, Dtx.DTX5 -> {
                 Dtx4.Payload payload = Dtx4.payload(file, header);
                 yield new Packed(payload.ring(), payload.unit(), false,
-                        payload.replayed(), payload.live(), new int[0]);
+                        payload.replayed(), payload.live(),
+                        header.variant() == Dtx.DTX5 ? payload.depth() : 0,
+                        new int[0]);
             }
             case Dtx.DTX3 -> {
                 Dtx3.Payload payload = Dtx3.payload(file, header);
                 yield new Packed(payload.ring(), payload.unit(),
                         payload.copies(), payload.replayed(), payload.live(),
-                        new int[0]);
+                        0, new int[0]);
             }
             default -> PLAIN_PAYLOAD;
         };
@@ -149,7 +155,7 @@ public final class Packager {
                         i, said, signature));
             }
         }
-        return new Packed(ring, unit, copies, replayed, at.length, at);
+        return new Packed(ring, unit, copies, replayed, at.length, 0, at);
     }
 
     /**
@@ -214,11 +220,12 @@ public final class Packager {
     }
 
     /**
-     * The state block a packaged DTX2, DTX3 or DTX4 reader needs, in
-     * bytes. A replayed payload adds a copy of the registers a column with
-     * a ring behind the rings, where the reader puts them at the row its
-     * loop begins (abi.md 4). DTX2 has a ring for every column; DTX3 and
-     * DTX4 for their live columns alone.
+     * The state block a packaged DTX2 to DTX5 reader needs, in bytes. A
+     * replayed payload adds a copy of the registers a column with a ring
+     * behind the rings, where the reader puts them at the row its loop
+     * begins (abi.md 4). DTX2 has a ring for every column; DTX3 to DTX5 for
+     * their live columns alone. DTX5 adds a stack of {@code D} open calls a
+     * live column, before the rings.
      */
     static int stateBytes(Dtx.Header header, Packed packed) {
         if (!packs(header.variant())) {
@@ -252,12 +259,14 @@ public final class Packager {
 
     /**
      * Where the rings are in the state block: under DTX2 behind a decoder
-     * state a turn, and under DTX3 behind a decoder state a live column and
-     * the one every idle turn reads (abi.md 3).
+     * state a turn, under DTX3 and DTX4 behind a decoder state a live column
+     * and the one every idle turn reads, and under DTX5 behind those and a
+     * stack of {@code D} open calls a live column (abi.md 3).
      */
     static int ring(Dtx.Header header, Packed packed) {
         return decoders() + STATE * (slots(header.variant())
-                ? packed.live() + 1 : period(header, packed));
+                ? packed.live() + 1 : period(header, packed))
+                + CALL * packed.depth() * packed.live();
     }
 
     /** log2 of {@code of}, where it is a power of two, or -1. */
@@ -283,7 +292,7 @@ public final class Packager {
         int variant = header.variant();
         if (variant != Dtx.DTX0 && variant != Dtx.DTX1 && !packs(variant)) {
             throw new IllegalArgumentException(
-                    "the variant is 0 to 4, not " + variant);
+                    "the variant is 0 to 5, not " + variant);
         }
         int width = header.width();
         int rows = header.rows();
@@ -313,13 +322,13 @@ public final class Packager {
         if (!packs(variant)) {
             // Nothing parks a6 under the plain variants, so the payload
             // init was seeded on is in that long instead, which a jump
-            // reaches (abi.md 3). Under DTX2 to DTX4 the template names it.
+            // reaches (abi.md 3). Under DTX2 to DTX5 the template names it.
             out.append(equ("DTX_PAYLOAD", PARK));
         }
         out
                 .append("\n; What the code reads at assembly time.\n")
                 .append(equ("DTX_WIDTH", width));
-        if (variant == Dtx.DTX4) {
+        if (variant == Dtx.DTX4 || variant == Dtx.DTX5) {
             out.append(equ("MAAT_UNIT", packed.unit()));
         } else if (packs(variant)) {
             out.append(equ("ST4_UNIT", packed.unit()));
@@ -396,8 +405,8 @@ public final class Packager {
     /**
      * The file the code for one build is in. A build assembles to one
      * code for any table it reads: DTX0 one, DTX1 one a width, DTX2 and DTX3
-     * one a width, a unit and the copy code or not, and DTX4 one a width
-     * and a unit.
+     * one a width, a unit and the copy code or not, and DTX4 and DTX5 one a
+     * width and a unit.
      */
     public static String carriedName(int variant, int width, int unit,
             boolean copies) {
@@ -639,11 +648,12 @@ public final class Packager {
         return new Packaged(image, headers);
     }
 
-    /** One image defines the variant, the width, the unit and, under DTX2,
-     *  DTX3 and DTX4, {@code P} once, and under DTX2 {@code N} and the
-     *  copies flag (doc/abi.md 1), so every table past the first meets what
-     *  the first defines. Under DTX3 and DTX4 each table defines its ring,
-     *  and under DTX3 a table without copies reads through the copy code.
+    /** One image defines the variant, the width, the unit and, under DTX2
+     *  to DTX5, {@code P} once, and under DTX2 {@code N} and the copies
+     *  flag (doc/abi.md 1), so every table past the first meets what the
+     *  first defines. Under DTX3 to DTX5 each table defines its ring, under
+     *  DTX5 its {@code D}, and under DTX3 a table without copies reads
+     *  through the copy code.
      *
      *  @throws IllegalStateException naming the figure two tables differ on
      */
@@ -677,8 +687,8 @@ public final class Packager {
     /**
      * The image, combined from the code in this repository.
      *
-     * <p>The file defines which of the forty-nine it needs: the variant,
-     * the width every value is written in, under DTX2 to DTX4 the unit its
+     * <p>The file defines which of the fifty-eight it needs: the variant,
+     * the width every value is written in, under DTX2 to DTX5 the unit its
      * columns are packed at, and under DTX2 and DTX3 whether they contain
      * copies from the literal stream (R5.10, R8.7). No word from a caller
      * enters it, so no word can differ from the bytes.

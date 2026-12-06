@@ -5,12 +5,13 @@ using System.Reflection;
 /// <summary>
 /// The 68000 images a DTX table is packaged behind.
 ///
-/// <para>Forty-nine of them. DTX0 reads a row as one run of bytes, so its
+/// <para>Fifty-eight of them. DTX0 reads a row as one run of bytes, so its
 /// code does not move with the width and one file is every DTX0 table's.
 /// DTX1 moves a value a column, so it has one a width. DTX2 and DTX3 each
 /// have one a width and a build of the decoder built into it: a unit of 1,
-/// 2 or 4, with the copy code and without. DTX4 has one a width and a unit:
-/// MAAT has one build a unit. They are built once and an assembly that
+/// 2 or 4, with the copy code and without. DTX4 and DTX5 each have one a
+/// width and a unit: MAAT has one build a unit, and DTX5's keeps a stack of
+/// open calls. They are built once and an assembly that
 /// packages a table contains them rather than assembling one. doc/tools.md defines
 /// how they are built and doc/abi.md what each of them does.</para>
 ///
@@ -22,7 +23,7 @@ public static class Images
 {
     /// <summary>
     /// One build of the code: a variant, the width its values are in, and
-    /// under DTX2 to DTX4 a decoder.
+    /// under DTX2 to DTX5 a decoder.
     /// </summary>
     public readonly record struct Build(int Variant, int Width, int Unit,
             bool Copies);
@@ -46,11 +47,14 @@ public static class Images
                 }
             }
         }
-        foreach (int width in new[] { 1, 2, 4 })
+        foreach (int variant in new[] { Format.Dtx4, Format.Dtx5 })
         {
-            foreach (int unit in new[] { 1, 2, 4 })
+            foreach (int width in new[] { 1, 2, 4 })
             {
-                out_.Add(new Build(Format.Dtx4, width, unit, false));
+                foreach (int unit in new[] { 1, 2, 4 })
+                {
+                    out_.Add(new Build(variant, width, unit, false));
+                }
             }
         }
         return out_.ToArray();
@@ -60,7 +64,7 @@ public static class Images
     /// The file one build is in. A variant assembles to one code any
     /// table that follows it, under DTX2 and DTX3 to one a build of the
     /// decoder built into it, the unit it decodes at, with the copy code and
-    /// without, and under DTX4 to one a unit.
+    /// without, and under DTX4 and DTX5 to one a unit.
     /// </summary>
     public static string Name(int variant, int width, int unit, bool copies)
     {

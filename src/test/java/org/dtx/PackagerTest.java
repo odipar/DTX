@@ -298,6 +298,26 @@ final class PackagerTest {
                 "a ring a column");
     }
 
+    @Test
+    void aDtx5StateBlockHasAStackOfDCallsASlotBeforeTheRings() {
+        StringBuilder text = new StringBuilder();
+        for (int r = 0; r < 256; r++) {
+            text.append(r % 37).append(',').append(r % 37 * 7 % 251)
+                    .append('\n');
+        }
+        byte[] file = Dtx4.write5(Csv.table(text.toString(), 1), 1, 96, 0, 6);
+        Dtx.Header header = Dtx.header(file);
+        Packager.Packed given = Packager.given(file, header);
+        int depth = Dtx4.payload(file).depth();
+        assertEquals(depth, given.depth(), "the packager reads D at +8");
+        assertEquals(72 + 48 * 3 + 8 * depth * 2,
+                Packager.ring(header, given),
+                "the rings follow two slots' decoder states, the idle state"
+                        + " and a stack of 8D bytes a slot");
+        assertEquals(72 + 48 * 3 + 8 * depth * 2 + 96 * 2,
+                Packager.stateBytes(header, given), "a ring a slot");
+    }
+
     /** {@code DTX_DECODERS} as 68k/DTX2.S equates it. */
     private static int templateDecoders() throws IOException {
         Matcher equ = Pattern.compile("^DTX_DECODERS\\s+equ\\s+(\\d+)",

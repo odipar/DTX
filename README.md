@@ -35,7 +35,7 @@ column means is left to the program, or to a format built on DTX.
 
 The tools come as executables for Windows, macOS and Linux, on x64 and
 arm64, from the [releases](https://github.com/odipar/DTX/releases). Each
-one contains the forty-nine 68000 images, and runs with no assembler,
+one contains the fifty-eight 68000 images, and runs with no assembler,
 packer or runtime beside it.
 
 A table starts as text: one row a line and one value a column. A value is
@@ -77,7 +77,7 @@ each. `-help` on any of them prints its usage and examples.
 |---|---|
 | `dtx-write` | text or a DTX file in, a DTX file or text out |
 | `dtx-package` | a DTX file into a standalone 68000 image |
-| `dtx-blobs` | the forty-nine images, one file a build |
+| `dtx-blobs` | the fifty-eight images, one file a build |
 
 ## Reading a table on a 68000
 
@@ -102,10 +102,10 @@ convention and [performance.md](doc/performance.md) has what every call
 costs, measured.
 
 One width a table, so the code is built for the width and no call tests it:
-forty-nine builds, one for DTX0, which reads a row as one run of bytes at
+fifty-eight builds, one for DTX0, which reads a row as one run of bytes at
 any width, three for DTX1, eighteen each for DTX2 and DTX3, three widths by
 the three units their columns are packed at, with the copy code and
-without, and nine for DTX4, three widths by three units.
+without, and nine each for DTX4 and DTX5, three widths by three units.
 
 ## The five variants
 
@@ -201,7 +201,7 @@ written until it defines what DTX has to do.
 | [performance.md](doc/performance.md) | what each call costs, in 68000 cycles, measured |
 | [experiments.md](doc/experiments.md) | what was measured against real tables, and what came out |
 | [research.md](doc/research.md) | a coding for DTX4 beside ST4: what other packers do, and what a candidate, MAAT, measures on twelve tunes |
-| [BINARIES.md](doc/BINARIES.md) | the forty-nine 68000 images, and how a tool combines one with a table |
+| [BINARIES.md](doc/BINARIES.md) | the fifty-eight 68000 images, and how a tool combines one with a table |
 | [RELEASES.md](doc/RELEASES.md) | what a release contains, and what changed in each |
 | [doc/conformance/](doc/conformance) | the kit an independent reader is written against |
 

@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
  * The three trees against each other, byte for byte.
  *
  * <p>One input has one output. Java, Go and C# write the same DTX files,
- * rewrite them the same way, build the same forty-nine images and combine the
+ * rewrite them the same way, build the same fifty-eight images and combine the
  * same packages, so a caller who runs any one of them has the same bytes
  * at every step.
  *
@@ -363,13 +363,21 @@ class ParityTest {
                 new Case("DTX2, a ring of 480", 2, 64, 2, 2, null, 1, 480, false),
                 new Case("DTX3, k of 1", 3, 64, 3, 1, null, 1, 960, false),
                 new Case("DTX3, k of 2 at a width of 2", 3, 64, 2, 2, null, 2, 960, false),
-                new Case("DTX3, with copies", 3, 64, 2, 2, null, 1, 64, true))) {
+                new Case("DTX3, with copies", 3, 64, 2, 2, null, 1, 64, true),
+                new Case("DTX4, k of 1", 4, 64, 3, 1, null, 1, 960, false),
+                new Case("DTX5, k of 1", 5, 64, 3, 1, null, 1, 960, false),
+                new Case("DTX5, k of 2 at a width of 2", 5, 64, 2, 2, null, 2, 960, false))) {
             Path src = work.resolve("p.dtx");
             Files.write(src, Rig.write(work, Rig.numbers(one.rows(), one.columns()),
                     one.variant(), one.width(), one.repeat(), one.unit(),
                     one.ring(), one.copies()));
             same(one.name(), each("package", src, List.of(), "p"));
         }
+        // Calls inside a call: a D of 3, so the state block has a stack of
+        // three calls a slot.
+        Path five = work.resolve("n.dtx");
+        Files.write(five, Rig.write(work, nested(), 5, 1, null, 1, 96, false));
+        same("DTX5, calls inside calls", each("package", five, List.of(), "p"));
     }
 
     @Test
@@ -387,7 +395,8 @@ class ParityTest {
                 new Case("DTX2, three tables at k of 2", 2, 2, 2, false),
                 new Case("DTX2, three tables with copies", 2, 2, 1, true),
                 new Case("DTX3, three tables", 3, 2, 1, false),
-                new Case("DTX3, three tables with copies", 3, 2, 1, true))) {
+                new Case("DTX3, three tables with copies", 3, 2, 1, true),
+                new Case("DTX5, three tables", 5, 2, 1, false))) {
             List<String> named = new ArrayList<>();
             int[] rows = {24, 40, 9};
             for (int i = 0; i < rows.length; i++) {

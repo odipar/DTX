@@ -186,7 +186,7 @@ public static class Tools
                     $"the variant is 0 to 5, not {variant}"),
         };
         Write(out_);
-        string packing = (!toText && (Pack.Packs(variant) || variant == Format.Dtx5)
+        string packing = (!toText && Pack.Packs(variant)
                 ? $", k={unit}, N={ring}" : "")
                 + (!toText && variant >= Format.Dtx4 && cap > 0 ? $", cap={cap}" : "")
                 + (!toText && variant == Format.Dtx5
@@ -333,7 +333,7 @@ public static class Tools
             Pack.AnyStateBytes(file, header);
 
     /// <summary>
-    /// The forty-nine 68000 images the packager combines from, one file a
+    /// The fifty-eight 68000 images the packager combines from, one file a
     /// build.
     ///
     /// <para>The table each is assembled from is made here rather than read:
@@ -389,7 +389,7 @@ public static class Tools
     /// A table that fixes the figures one build's assembly reads. Any
     /// table of the kind does, since the code does not move with it: this
     /// one is 64 rows of two columns, at the build's width, and at a ring of
-    /// 960 where it is packed. Under DTX3 and DTX4 a column whose values are
+    /// 960 where it is packed. Under DTX3 to DTX5 a column whose values are
     /// equal is written as its value, so the seed's two columns count up and
     /// both are packed.
     /// </summary>
@@ -417,6 +417,7 @@ public static class Tools
                     build.Unit, 960),
             Format.Dtx3 => Dtx3.Write(table, new IPacker[] { new Plain(build.Copies) },
                     build.Unit, 960),
+            Format.Dtx5 => Dtx4.Write5(table, build.Unit, 960, 0, 1),
             _ => Dtx4.Write(table, build.Unit, 960, 0),
         };
     }

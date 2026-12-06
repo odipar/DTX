@@ -10,9 +10,9 @@ below it.
 
 - one zip a platform, over six: Windows, macOS and Linux, each on x64 and
   arm64. A zip contains the three tools as executables, and each executable
-  contains the forty-nine 68000 images, so a caller who unpacks one has the
+  contains the fifty-eight 68000 images, so a caller who unpacks one has the
   whole of what packaging needs
-- one zip of the forty-nine images, one file a build inside it, for a
+- one zip of the fifty-eight images, one file a build inside it, for a
   caller who needs an image and no tool (BINARIES.md)
 - `MANIFEST.txt`: every file's size and sha256 beside what identifies it -
   a variant, a width, a unit and copies for an image, what it contains for
@@ -31,6 +31,34 @@ assembly, so an image that does not match what rmac writes today fails the
 build.
 
 ## Published
+
+### 0.14.0, 2026-12-06
+
+<https://github.com/odipar/DTX/releases/tag/v0.14.0>, built from the commit
+tagged `v0.14.0`.
+
+What a caller reads: a sixth variant, DTX5 (SPEC.md 2.6). It is DTX4's
+layout with D, the most calls open at once, at +8 of the payload and the
+column map at +10, and every live column a MAAT stream of format version 2,
+where a span may contain calls. Files of DTX0 to DTX4 read as they did.
+
+- **`dtx-write -v5`.** `-kK`, `-mN` and `-tT` as under DTX4, and `-dD`,
+  the most calls open at once, from 1 to 255. The defaults are a ring of
+  96 bytes and a D of 6. On the twelve tunes of the research the file, the
+  rings and the stacks come to 95,945 bytes, 18.3 per cent under the
+  least of DTX4, 117,421 bytes at a ring of 256, and a refill costs 461
+  cycles on the mean against 408 (research.md, Calls inside a call).
+- **`dtx-package`.** Fifty-eight images, nine of them DTX5, one a width
+  and a unit, of 1444 to 1468 bytes (BINARIES.md).
+- **The 68000 reader.** `68k/DTX5.S` builds `68k/DTX4.S` with MAAT's
+  decoder at a depth above 1: each slot keeps its open calls on a stack of
+  8D bytes in the state block, behind the idle state (abi.md 3). The
+  state block of a DTX5 table is DTX4's plus 8DL bytes.
+- **The three trees.** The Java and C# trees carry MAAT 0.2.0's packer,
+  and the Go module requires `github.com/odipar/maat/go` v0.2.0. DTX4
+  packs at a D of 1, so a DTX4 file is the bytes 0.13.2 writes.
+
+The forty-nine images of 0.13.2 are the bytes they were.
 
 ### 0.13.2, 2026-12-05
 

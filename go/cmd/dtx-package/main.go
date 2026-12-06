@@ -1,7 +1,7 @@
 // Command dtx-package turns a DTX file into a standalone 68000 image.
 //
 // It combines rather than assembles: the code does not move with the table's
-// shape, so this executable contains the forty-nine images built once and
+// shape, so this executable contains the fifty-eight images built once and
 // reads the one the table needs. No assembler runs. doc/tools.md defines the
 // tool and doc/abi.md the four calls into the image.
 //
@@ -24,7 +24,7 @@ import (
 const help = `dtx-package [in.dtx...] < in.dtx > out.bin
 
 Packages one DTX file or several as a 68000 image, on standard output: the
-code for their variant and, under DTX1 to DTX4, their width, then for
+code for their variant and, under DTX1 to DTX5, their width, then for
 each a file, behind its column table under DTX2. One table comes in on
 standard input, and several are named. doc/abi.md defines the four calls into
 the image.

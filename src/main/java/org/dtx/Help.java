@@ -109,7 +109,7 @@ final class Help {
             dtx-package [in.dtx...] [-aRMAC] [-s] < in.dtx > out.bin
 
             Packages one DTX file or several as a 68000 image, on standard output:
-            the code for their variant and, under DTX1 to DTX4, their width,
+            the code for their variant and, under DTX1 to DTX5, their width,
             then for each a file, behind its column table under DTX2. One table comes
             in on standard input, and several are named. doc/abi.md defines the four
             calls into the image.
@@ -140,10 +140,10 @@ final class Help {
     static final String BLOBS = """
             dtx-blobs DIR [DIR..] [-aRMAC] [-tTEMPLATES]
 
-            Builds the forty-nine images from the 68k/ templates with rmac and writes
+            Builds the fifty-eight images from the 68k/ templates with rmac and writes
             them into each DIR: DTX0, DTX1 at each width, DTX2 and DTX3 at each width
-            and a unit of 1, 2 and 4, with the copy code and without, and DTX4 at each
-            width and unit.
+            and a unit of 1, 2 and 4, with the copy code and without, and DTX4 and DTX5
+            at each width and unit.
 
               -aRMAC       the assembler (rmac, on the path)
               -tTEMPLATES  the directory the templates are read from (68k, or what
@@ -153,7 +153,7 @@ final class Help {
             Examples
 
               dtx-blobs build/68k
-                  the forty-nine images into build/68k, with the rmac on the path
+                  the fifty-eight images into build/68k, with the rmac on the path
               dtx-blobs build/68k go/image/data -a/usr/local/bin/rmac
                   into two directories, with that rmac
               dtx-blobs -t/src/dtx/68k build/68k

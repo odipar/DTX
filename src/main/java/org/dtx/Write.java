@@ -141,7 +141,7 @@ public final class Write {
                 + " width %d, RR=%d%s%n",
                 toText ? "text" : "DTX" + variant, out.length,
                 table.rows(), table.columns(), table.width(), table.repeat(),
-                (!toText && (Packager.packs(variant) || variant == Dtx.DTX5)
+                (!toText && Packager.packs(variant)
                         ? ", k=" + unit + ", N=" + ring : "")
                 + (!toText && variant >= Dtx.DTX4 && cap > 0
                         ? ", cap=" + cap : "")
