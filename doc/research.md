@@ -1015,6 +1015,166 @@ tunes:
 The least, 332,018 bytes, is 2.2 times MAAT's file at a ring of 32 under a
 cap of 3; a table of patterns is read without a ring.
 
+### Columns as deltas
+
+[XGM2](https://raw.githubusercontent.com/Stephane-D/SGDK/master/bin/xgm2.txt),
+the format of the SGDK library for the Mega Drive, codes a change of a
+YM2612 frequency of 1 to 128 as a token of two bytes and a change of a PSG
+tone of 1 to 4 as a token of one byte. A glide is then a run of equal
+changes where the values of the register all differ. The bench measures the
+idea on MAAT: a column as deltas, its first byte and then each byte less
+the one before it, modulo 256, packed by one pass with copies and calls.
+
+A match copies earlier bytes of the ring, so the ring of a column of deltas
+has the deltas, and a row reads its value out of a second ring of the same
+size. `delta.S` writes that ring a refill at a time: it adds each delta of
+the refill to the last value and writes the sum at the same place. A column
+as deltas costs the second ring and the cycles of `delta.S` behind each
+refill of MAAT. In the last column of the table a writer packs each column
+as deltas where that stream is the smaller, and the flag that marks such a
+column is not counted.
+
+Files of the twelve tunes under a cap of 3:
+
+| ring | as they are | tone periods, R0 to R5 as deltas | volumes, R8 to R10 as deltas | every live column as deltas | the smaller of each column |
+|---|---|---|---|---|---|
+| 32 | 149,577 | 164,404 | 149,365 | 164,041 | 143,544 |
+| 64 | 118,006 | 128,160 | 117,434 | 129,262 | 114,040 |
+| 128 | 94,327 | 99,183 | 93,544 | 99,646 | 89,893 |
+| 256 | 81,581 | 83,171 | 80,742 | 83,056 | 76,871 |
+| 512 | 77,449 | 78,997 | 76,570 | 78,877 | 73,233 |
+| 1024 | 75,002 | 76,316 | 74,315 | 76,393 | 71,067 |
+
+Under a cap of 3 the smaller of each column packs the twelve tunes 3.4 to
+5.8 per cent smaller than the columns as they are, and without a cap 5.2 to
+6.6 per cent smaller. Every live column as deltas packs 1.8 to 9.7 per cent
+larger under the cap.
+
+The streams of each column, summed over the tunes it is live in, at a ring
+of 256 under a cap of 3:
+
+| column | tunes it is live in | streams as they are | streams as deltas | tunes where the deltas are smaller |
+|---|---|---|---|---|
+| R0 | 12 | 17,284 | 17,150 | 7 |
+| R1 | 12 | 4,579 | 5,016 | 1 |
+| R2 | 12 | 12,577 | 12,039 | 6 |
+| R3 | 12 | 4,137 | 4,769 | 2 |
+| R4 | 12 | 10,345 | 10,769 | 4 |
+| R5 | 12 | 6,747 | 7,516 | 2 |
+| R6 | 9 | 3,415 | 3,423 | 3 |
+| R7 | 12 | 3,245 | 3,597 | 5 |
+| R8 | 12 | 4,818 | 4,581 | 7 |
+| R9 | 12 | 4,216 | 3,974 | 7 |
+| R10 | 12 | 4,145 | 3,785 | 6 |
+| R11 | 3 | 1,811 | 1,956 | 0 |
+| R13 | 4 | 868 | 891 | 0 |
+| column 14 | 1 | 1,939 | 2,132 | 0 |
+| column 15 | 3 | 339 | 342 | 0 |
+
+At a ring of 256, 50 of the 140 live columns pack smaller as deltas.
+Summed over the tunes, the volumes R8 to R10 and the fine periods R0 and R2
+pack smaller as deltas, and the other columns larger.
+
+A refill of the writer's columns is MAAT's refill and, for a column of
+deltas, the call of `delta.S` behind it. File and rings count the second
+ring of each column of deltas:
+
+| ring | coding | file bytes | file and rings | cycles a refill, mean | 99th percentile | most |
+|---|---|---|---|---|---|---|
+| 32 | MAAT, 3 tokens a refill | 149,577 | 154,057 | 542 | 950 | 1,038 |
+| 32 | the same, deltas where smaller | 143,544 | 149,080 | 617 | 1,214 | 1,322 |
+| 64 | MAAT, 3 tokens a refill | 118,006 | 126,966 | 483 | 926 | 1,028 |
+| 64 | the same, deltas where smaller | 114,040 | 125,752 | 578 | 1,196 | 1,302 |
+| 128 | MAAT, 3 tokens a refill | 94,327 | 112,247 | 434 | 906 | 1,028 |
+| 128 | the same, deltas where smaller | 89,893 | 113,957 | 535 | 1,176 | 1,300 |
+| 256 | MAAT, 3 tokens a refill | 81,581 | 117,421 | 408 | 894 | 1,006 |
+| 256 | the same, deltas where smaller | 76,871 | 125,511 | 523 | 1,162 | 1,268 |
+| 512 | MAAT, 3 tokens a refill | 77,449 | 149,129 | 391 | 884 | 1,098 |
+| 512 | the same, deltas where smaller | 73,233 | 169,489 | 495 | 1,148 | 1,348 |
+| 1024 | MAAT, 3 tokens a refill | 75,002 | 218,362 | 380 | 874 | 1,098 |
+| 1024 | the same, deltas where smaller | 71,067 | 262,555 | 480 | 1,120 | 1,396 |
+
+`delta.S` is 76 bytes, and a refill of 16 bytes costs 298 cycles in it.
+
+At a ring of 256 the mean refill rises from 408 to 523 cycles, the 99th
+percentile from 894 to 1,162 and the costliest from 1,006 to 1,268. Over
+the six rings the costliest rises by 250 to 298 cycles.
+
+With its second ring a column of deltas makes file and rings smaller at
+rings of 32 and 64 only. File and rings together are least at a ring of
+128, 113,957 bytes, against 112,247 at 128 for the columns as they are.
+
+A caller can sum the deltas instead. It reads a value of a row with one
+move (abi.md 2); for a column of deltas the read is a move and an add onto
+the value of the row before. The ring then has the deltas, the caller has
+the values, and a column of deltas needs neither the second ring nor
+`delta.S`. The column map would then mark each column of deltas, a change
+of the format. The bench runs a caller that copies each row into an image
+of the sixteen registers, over every row of the twelve tunes, as the
+columns are and with the writer's columns of deltas summed in the read,
+and compares the image with the dump. The table counts what the sum adds
+to a row:
+
+| ring | where the deltas are summed | file and rings | cycles a row, mean | most |
+|---|---|---|---|---|
+| 32 | `delta.S`, in the advance | 149,080 | 54 | 298 |
+| 32 | the caller, in its read | 148,024 | 23 | 40 |
+| 64 | `delta.S`, in the advance | 125,752 | 69 | 298 |
+| 64 | the caller, in its read | 123,000 | 30 | 48 |
+| 128 | `delta.S`, in the advance | 113,957 | 73 | 298 |
+| 128 | the caller, in its read | 107,813 | 31 | 48 |
+| 256 | `delta.S`, in the advance | 125,511 | 85 | 298 |
+| 256 | the caller, in its read | 112,711 | 37 | 56 |
+| 512 | `delta.S`, in the advance | 169,489 | 77 | 298 |
+| 512 | the caller, in its read | 144,913 | 33 | 56 |
+| 1024 | `delta.S`, in the advance | 262,555 | 75 | 298 |
+| 1024 | the caller, in its read | 214,427 | 32 | 48 |
+
+A sum in the read costs 8 cycles a column of deltas a row. At a ring of 256
+the read of a row costs 242 cycles on the mean as the columns are and 279
+with the deltas summed in it.
+
+Summed in the read, the deltas cost 23 to 37 cycles a row on the mean over
+the six rings and 56 at the most; summed by `delta.S` in the advance, 54 to
+85 on the mean and 298 at the most.
+
+Without the second ring, file and rings are smaller than the columns as
+they are at every one of the six rings, and least at a ring of 128, 107,813
+bytes.
+
+A tone's period is 12 bits in two registers, R0 and R1 for tone A, and a
+glide across a multiple of 256 changes both. The bench also packs each pair
+of a period as the deltas of the period: the high register times 256 plus
+the low, each value less the one before it, modulo 65536. The low bytes of
+the deltas are one column and the high bytes another, so a table of bytes
+keeps its layout. The caller adds the low byte to the low value, then the
+high byte and the carry of that add to the high value. The streams of each
+pair at a ring of 256 under a cap of 3, beside the smaller of each column
+as above:
+
+| pair | tunes both are live in | streams as they are | the smaller of each column | the deltas of the period | tunes where those are the smaller |
+|---|---|---|---|---|---|
+| R0 and R1, tone A | 12 | 21,863 | 20,927 | 23,901 | 0 |
+| R2 and R3, tone B | 12 | 16,714 | 15,304 | 18,365 | 0 |
+| R4 and R5, tone C | 12 | 17,092 | 16,169 | 19,229 | 0 |
+
+Over the six rings and both variants the writer packs at most 2 of the 36
+pairs as the deltas of their period, and the files are at most 101 bytes
+smaller for it.
+
+None of the twelve tunes has R11 and R12 both live.
+
+The read of one pair a row, by the caller above:
+
+| the pair | cycles a row |
+|---|---|
+| as it is | 36 |
+| as byte deltas | 52 |
+| as the deltas of its period | 64 |
+
+For each of the three tones the deltas of the period pack larger than the
+pair as it is, and their read costs more than that of byte deltas.
+
 ### The packer
 
 Seconds to pack the twelve tunes at a ring of 256 bytes. ST4 is the Java
@@ -1086,6 +1246,7 @@ calls in 4.
     YM_CORPUS=<directory of .ym dumps> MINYMISER=<clone> \
         python3 research/bench.py run
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py wide
+    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py delta
     python3 research/bench.py tables
     python3 research/bench.py claims
     python3 research/bench.py check
@@ -1106,6 +1267,11 @@ Read for the measurements of this document:
 - Motorola, *M68000 8-/16-/32-Bit Microprocessors User's Manual*, the
   instruction execution times, as [performance.md](performance.md) reads
   them
+
+Read for the columns as deltas:
+
+- Stephane Dallongeville, *XGM2 format, SGDK* -
+  <https://raw.githubusercontent.com/Stephane-D/SGDK/master/bin/xgm2.txt>
 
 Read for the survey, in the order the survey cites them:
 

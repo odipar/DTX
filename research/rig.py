@@ -186,6 +186,110 @@ def Maat(ring, unit=1):
     return Refill("maat", "MAAT", ring, unit)
 
 
+class DeltaSum:
+    """The routine of research/delta.S: the values of a column packed as
+    deltas, out of the deltas a refill at a time, into a second ring."""
+
+    def __init__(self, ring):
+        code, at = assemble("\tinclude \"delta.S\"\n", [HERE])
+        self.ring = ring
+        self.bytes = len(code)
+        self.entry = at["DELTA_sum"]
+        self.machine = Bare(code)
+
+    def column(self, deltas, period):
+        """The values of the column of `deltas`, `period` bytes a call, and
+        the cycles of each call."""
+        mu = self.machine.mu
+        values = RING + 0x8000
+        mu.reg_write(UC_M68K_REG_D1, 0)
+        out = bytearray()
+        cycles = []
+        at = 0
+        while at < len(deltas):
+            count = min(period, len(deltas) - at)
+            place = at % self.ring
+            mu.mem_write(RING + place, bytes(deltas[at:at + count]))
+            mu.reg_write(UC_M68K_REG_A0, RING + place)
+            mu.reg_write(UC_M68K_REG_A1, values + place)
+            mu.reg_write(UC_M68K_REG_D3, count)
+            cycles.append(self.machine.call(self.entry))
+            assert mu.reg_read(UC_M68K_REG_A1) == values + place + count
+            out += mu.mem_read(values + place, count)
+            at += count
+        return bytes(out), cycles
+
+
+class CallerRow:
+    """A caller's read of a row under DTX3 and DTX4, as doc/abi.md shows
+    it: one move a live column, at its slot times the stride past a1, into
+    an image of the sixteen registers at a2. A column packed as deltas is
+    a move and an add instead, onto the value the image has from the row
+    before. `slots` lists the register of each slot, `deltas` the
+    registers packed as deltas, and `pairs` the low register of each pair
+    packed as the deltas of a period, to its high register: an add onto
+    the low value and an add with its carry onto the high one."""
+
+    def __init__(self, slots, deltas, stride, pairs=None):
+        pairs = pairs or {}
+        highs = set(pairs.values())
+        lines = ["CALLER_row:"]
+        for slot, register in enumerate(slots):
+            at = slot * stride
+            if register in highs:
+                continue
+            if register in pairs:
+                high = pairs[register]
+                lines.append("\tmove.b\t%d(a1),d0" % at)
+                lines.append("\tadd.b\td0,%d(a2)" % register)
+                lines.append("\tmove.b\t%d(a1),d0"
+                             % (slots.index(high) * stride))
+                lines.append("\tmove.b\t%d(a2),d1" % high)
+                lines.append("\taddx.b\td0,d1")
+                lines.append("\tmove.b\td1,%d(a2)" % high)
+            elif register in deltas:
+                lines.append("\tmove.b\t%d(a1),d0" % at)
+                lines.append("\tadd.b\td0,%d(a2)" % register)
+            else:
+                lines.append("\tmove.b\t%d(a1),%d(a2)" % (at, register))
+        lines.append("\trts")
+        code, at = assemble("\n".join(lines) + "\n")
+        self.slots = slots
+        self.deltas = deltas
+        self.pairs = pairs
+        self.stride = stride
+        self.bytes = len(code)
+        self.entry = at["CALLER_row"]
+        self.machine = Bare(code)
+
+    def rows(self, columns, count=None):
+        """Each row of `columns`, sixteen of them, through the read, the
+        ring bytes of a row as the reader leaves them; the cycles of each
+        read. Fails where the image is not the row."""
+        mu = self.machine.mu
+        image = STACK + 0x100
+        mu.mem_write(image, bytes(16))
+        import maat
+        stored = {r: maat.delta(columns[r]) if r in self.deltas
+                  else bytes(columns[r]) for r in self.slots}
+        for low, high in self.pairs.items():
+            stored[low], stored[high] = maat.period_delta(columns[low],
+                                                          columns[high])
+        cycles = []
+        for row in range(count or len(columns[0])):
+            place = RING + row % self.stride
+            for slot, register in enumerate(self.slots):
+                mu.mem_write(place + slot * self.stride,
+                             stored[register][row:row + 1])
+            mu.reg_write(UC_M68K_REG_A1, place)
+            mu.reg_write(UC_M68K_REG_A2, image)
+            cycles.append(self.machine.call(self.entry))
+            got = mu.mem_read(image, 16)
+            assert all(got[r] == columns[r][row] for r in self.slots), \
+                "the caller read another row"
+        return cycles
+
+
 def MinyFill(ring):
     """The decoder of research/minyfill.S: MinYMiser's tokens, a refill at
     a time."""
