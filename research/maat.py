@@ -37,8 +37,10 @@ A copy and a call reach beyond the ring. A copy reads bytes of the stream
 that were literals, which ST4 does from its literal stream (ST4, SPEC.md
 4.4). A call replays tokens and not output. A replayed token is decoded
 against the ring as it is then, so a packer writes a call where the bytes
-that come out are the bytes of the column. A span does not contain a call:
-one return address is the whole of the stack.
+that come out are the bytes of the column. At a depth of 1 a span does not
+contain a call, and one return address is the whole of the stack. At a
+depth of `d` a span may contain calls, `d` calls deep at most, and a
+decoder keeps a stack of `d` return addresses and span ends a column.
 
 Three parses write this format. `optimal` is a dynamic program over matches
 and repeats, the fewest bytes under its count of them. `lazy` is one pass
@@ -134,8 +136,10 @@ def tables(column, rings, unit=1):
 # ("F", length, source) or ("C", length, span, bytes): literals from `start`
 # of the column, a repeat, a match, a copy of the stream's bytes from
 # `source` on, and a call of `bytes` packed bytes at `span` of the stream
-# that writes `length` units. A length, a start and a match's offset are in
-# units; a place in the stream is in bytes.
+# that writes `length` units. A call of the pass has two fields more: the
+# index of the first token of its span and how deep its calls go. A length,
+# a start and a match's offset are in units; a place in the stream is in
+# bytes.
 
 def encode_one(out, column, token, ring, unit=1):
     """One token more on the stream `out`."""
@@ -183,7 +187,9 @@ class Decoder:
 
     `reads` counts the tokens every refill decoded, `segments` the runs of
     units it copied, and `splits` the matches whose source crossed the end
-    of the ring.
+    of the ring. A call pushes `back` and `end` and the end of its span pops
+    them, as research/MAAT.S does at a depth above 1, so `deepest` is the
+    stack of a column in entries.
     """
 
     def __init__(self, stream, ring, unit=1):
@@ -198,22 +204,26 @@ class Decoder:
         self.match = False      # from the ring, and not from the stream
         self.back = 0           # where the stream goes on behind a call
         self.end = -1           # where the span of the call in hand ends
+        self.stack = []         # (back, end) of each call around it
+        self.deepest = 0        # the most entries the stack has had
         self.reads = []
         self.segments = []
         self.splits = []
 
     def _token(self):
         stream = self.stream
-        if self.at == self.end:
-            self.at, self.end = self.back, -1
+        while self.at == self.end:
+            self.at = self.back
+            self.back, self.end = self.stack.pop()
         assert self.unit == 1 or self.at % 2 == 0, "a token at an odd byte"
         control = stream[self.at]
         self.at += 1
         if control == 0:
             back = stream[self.at] << 8 | stream[self.at + 1]
             span = stream[self.at + 2]
-            assert self.end < 0, "a call inside the span of a call"
             assert span >= 1, "a call of an empty span"
+            self.stack.append((self.back, self.end))
+            self.deepest = max(self.deepest, len(self.stack))
             self.back = self.at + 3
             self.at = self.back - back
             self.end = self.at + span
@@ -431,12 +441,17 @@ class Lazy:
     `calls` writes calls, `copies` writes copies of the stream's literals,
     `lookahead` set to False makes the pass greedy, and `cap` bounds the
     tokens that begin in one refill: a call and every token it replays count
-    as one each.
+    as one each. `depth` is how deep calls go, 1 where a span does not
+    contain a call, and `tries` the earlier tokens a call is tried at, the
+    latest first.
     """
 
     def __init__(self, column, table, ring, cap=None, period=PERIOD,
                  calls=True, repeat=True, lookahead=True, copies=False,
-                 unit=1):
+                 unit=1, depth=1, tries=16):
+        self.depth_most = depth
+        self.tries = tries
+        self.depths = []        # how deep each token's calls go
         self.column = bytes(column)
         self.unit = unit
         self.size = len(self.column) // unit
@@ -476,38 +491,73 @@ class Lazy:
         edge = (at // self.period + 1) * self.period
         return begun + 1 < self.cap or at + length >= edge
 
+    def _leaves(self, first, span):
+        """The tokens a span of `span` bytes from token `first` replays, in
+        the order a decoder reads them, a call before its span."""
+        out = []
+        k, got = first, 0
+        while got < span:
+            out.append(k)
+            if self.tokens[k][0] == "C":
+                out += self._leaves(self.tokens[k][4], self.tokens[k][3])
+            got += self.sizes[k]
+            k += 1
+        return out
+
+    def _fits(self, token, here):
+        """Whether a token other than a call, replayed at `here`, writes the
+        units of the column there."""
+        units, unit, kind, length = self._units, self.unit, token[0], \
+            token[1]
+        if here + length > self.size:
+            return False
+        if kind == "L":
+            return units(here, length) == units(token[2], length)
+        if kind == "F":
+            return units(here, length) == \
+                self.stream[token[2]:token[2] + length * unit]
+        offset = 1 if kind == "R" else token[2]
+        return here >= offset and units(here, length) == \
+            units(here - offset, length)
+
     def _replay(self, at, first, begun):
         """How far a call at `at` to the tokens from `first` on reaches:
-        the units it writes and the packed bytes of its span."""
-        size, units, unit = self.size, self._units, self.unit
-        tokens, sizes = self.tokens, self.sizes
-        here, span = at, 0
+        the units it writes, the packed bytes of its span and how deep the
+        calls in the span go. A call in the span is replayed whole or the
+        span ends before it."""
+        tokens, sizes, period = self.tokens, self.sizes, self.period
+        here, span, deep = at, 0, 0
         begun += 1                              # the call
         for which in range(first, len(tokens)):
-            token = tokens[which]
-            kind, length = token[0], token[1]
-            if kind == "C" or here + length > size \
-                    or span + sizes[which] > SPAN:
+            if span + sizes[which] > SPAN:
                 break
-            if kind == "L":
-                if units(here, length) != units(token[2], length):
+            seq = [which]
+            if tokens[which][0] == "C":
+                if self.depths[which] >= self.depth_most:
                     break
-            elif kind == "F":
-                if units(here, length) != \
-                        self.stream[token[2]:token[2] + length * unit]:
+                seq += self._leaves(tokens[which][4], tokens[which][3])
+            h, b, ok = here, begun, True
+            for k in seq:
+                token = tokens[k]
+                if token[0] == "C":
+                    if self.cap is not None and b >= self.cap:
+                        ok = False
+                        break
+                    b += 1
+                    continue
+                if not self._fits(token, h) or \
+                        not self._room(h, b, token[1]):
+                    ok = False
                     break
-            else:
-                offset = 1 if kind == "R" else token[2]
-                if here < offset or units(here, length) != \
-                        units(here - offset, length):
-                    break
-            if not self._room(here, begun, length):
+                edge = (h // period + 1) * period
+                h += token[1]
+                b = b + 1 if h < edge else 0
+            if not ok:
                 break
-            edge = (here // self.period + 1) * self.period
-            here += length
+            here, begun = h, b
             span += sizes[which]
-            begun = begun + 1 if here < edge else 0
-        return here - at, span
+            deep = max(deep, self.depths[which])
+        return here - at, span, deep
 
     def _best(self, at, begun, in_run):
         """The token that saves the most bytes at `at`, as (bytes saved,
@@ -555,15 +605,16 @@ class Lazy:
                 best = (saved, ("F", longest, source))
         if self.calls and len(key) == 4 and (
                 self.cap is None or begun + 2 <= self.cap):
-            for first in reversed(self.index.get(key, ())[-16:]):
+            for first in reversed(self.index.get(key, ())[-self.tries:]):
                 if ahead - self.placed[first] > REACH:
                     break
-                length, span = self._replay(at, first, begun)
+                length, span, deep = self._replay(at, first, begun)
                 saved = length * unit - 4
-                if saved >= max(floor, 1) and (
+                if span and saved >= max(floor, 1) and (
                         best is None or saved > best[0]):
                     best = (saved,
-                            ("C", length, self.placed[first], span, first))
+                            ("C", length, self.placed[first], span, first,
+                             deep + 1))
         return best
 
     def _emit(self, token, at):
@@ -578,8 +629,9 @@ class Lazy:
                                       []).append(start)
                 self.ends[start] = end
         key = self.column[at * unit:at * unit + 4]
-        if len(key) == 4 and token[0] != "C":
+        if len(key) == 4 and (token[0] != "C" or self.depth_most > 1):
             self.index.setdefault(key, []).append(len(self.tokens))
+        self.depths.append(token[5] if token[0] == "C" else 0)
         self.tokens.append(token)
         self.placed.append(self.packed)
         self.sizes.append(size)
@@ -641,13 +693,13 @@ class Lazy:
         # a call: every token of its span begins where the replay puts it
         begun = self.begun + 1
         here = at
-        first = token[4]
-        span = 0
-        while span < token[3]:
+        for k in self._leaves(token[4], token[3]):
+            t = self.tokens[k]
+            if t[0] == "C":
+                begun += 1
+                continue
             edge = (here // period + 1) * period
-            here += self.tokens[first][1]
-            span += self.sizes[first]
-            first += 1
+            here += t[1]
             begun = begun + 1 if here < edge else 0
         return begun
 
@@ -659,7 +711,7 @@ def lazy(column, table, ring, **how):
 
 
 def pack(column, table, ring, parse="lazy", cap=None, period=PERIOD,
-         calls=True, repeat=True, copies=False, unit=1):
+         calls=True, repeat=True, copies=False, unit=1, depth=1, tries=16):
     """The packed stream of `column` at `ring`, read back and compared.
     `period` is in units, and `table` is of the same unit."""
     if parse == "optimal":
@@ -668,7 +720,8 @@ def pack(column, table, ring, parse="lazy", cap=None, period=PERIOD,
     else:
         tokens, stream = lazy(column, table, ring, cap=cap, period=period,
                               calls=calls, repeat=repeat, copies=copies,
-                              lookahead=parse == "lazy", unit=unit)
+                              lookahead=parse == "lazy", unit=unit,
+                              depth=depth, tries=tries)
         assert stream == encode(column, tokens, ring, unit)
     back, decoder = decode(stream, len(column), ring, period, unit)
     assert back == bytes(column), "the stream does not read back"

@@ -5,19 +5,20 @@ MinYMiser and of MAAT, on YM2149 register dumps, at small rings.
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py run
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py wide
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py delta
+    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py nest
     python3 research/bench.py tables
     python3 research/bench.py claims
     python3 research/bench.py check
 
 `run` measures and writes research/results/, `wide` the part of it that
-is the tables of words and of longs, and `delta` the part that is the
-columns as deltas. The tunes are every 45th dump
-of the directory in the order of their names. $MINYMISER names a clone of
-MinYMiser for the cycles of its player; without it the sizes of its packer
-are measured and the cycles are left out. `tables` prints the tables of the
-document from those results and `claims` the sentences of it that carry a
-figure outside a table. `check` fails where the document lacks one of
-either.
+is the tables of words and of longs, `delta` the part that is the columns
+as deltas, and `nest` the part that is calls inside the span of a call.
+The tunes are every 45th dump of the directory in the order of their names.
+$MINYMISER names a clone of MinYMiser for the cycles of its player; without
+it the sizes of its packer are measured and the cycles are left out.
+`tables` prints the tables of the document from those results and `claims`
+the sentences of it that carry a figure outside a table. `check` fails
+where the document lacks one of either.
 
 A table is the sixteen bytes a frame of a dump, a column a byte, a width
 of 1 and a unit of 1, and does not repeat. Every decoder reads it a period
@@ -484,6 +485,50 @@ def job_delta(corpus, name):
     return "delta", name, rows, cycles, sums
 
 
+# a call's span may contain calls this deep: name, depth, the earlier
+# tokens a call is tried at
+NEST_RINGS = (32, 48, 64, 96, 128, 256)
+NEST_VARIANTS = (
+    ("depth-1", 1, 16), ("depth-2", 2, 16), ("depth-3", 3, 16),
+    ("depth-4", 4, 16), ("depth-6", 6, 16), ("depth-8", 8, 16),
+    ("depth-6-tries-64", 6, 64),
+)
+
+
+def job_nest(corpus, name):
+    """Each column through one pass with copies and calls under a cap of 3,
+    at each depth of calls, and its refills through MAAT.S built for that
+    depth: the streams, the stack each column needs and the cycles."""
+    import rig
+    dump = ym.load(os.path.join(corpus, name))
+    columns = [bytes(c) for c in dump.columns]
+    rows, cycles, code = [], {}, {}
+    for ring in NEST_RINGS:
+        decoders = {}
+        for register in range(16):
+            column = columns[register]
+            if len(set(column)) <= 1:
+                continue
+            table = maat.tables(column, {ring})[ring]
+            for label, depth, tries in NEST_VARIANTS:
+                stream, decoder = maat.pack(
+                    column, table, ring, parse="greedy", cap=3, calls=True,
+                    copies=True, depth=depth, tries=tries)
+                assert decoder.deepest <= depth
+                if depth not in decoders:
+                    decoders[depth] = rig.Maat(ring, depth=depth)
+                built = decoders[depth]
+                code[depth] = built.bytes
+                back, got = built.column(stream, len(column), PERIOD)
+                assert back == column, "the 68000 read another column"
+                rows.append((name, register, label, ring, len(stream),
+                             decoder.deepest))
+                # a column's first refill is the one init runs, left out
+                # as `run` leaves it out
+                cycles.setdefault((label, ring), []).extend(got[1:])
+    return "nest", name, rows, cycles, code
+
+
 def work(job):
     return globals()[job[0]](*job[1:])
 
@@ -766,6 +811,36 @@ def delta():
     print("results in %s, %.0f s" % (RESULTS, time.time() - began))
 
 
+def nest():
+    """Calls inside the span of a call: results/nest.tsv, results/nest-cycles.tsv and results/nest-code.tsv."""
+    corpus = os.environ.get("YM_CORPUS")
+    if not corpus:
+        raise SystemExit("YM_CORPUS is the directory of the dumps")
+    names = tunes(corpus)
+    os.makedirs(RESULTS, exist_ok=True)
+    frames = {n: ym.load(os.path.join(corpus, n)).frames for n in names}
+    jobs = sorted((("job_nest", corpus, n) for n in names),
+                  key=lambda j: -frames[j[2]])
+    rows, code = [], {}
+    histogram = collections.Counter()
+    began = time.time()
+    with multiprocessing.Pool(max(1, (os.cpu_count() or 2) - 1)) as pool:
+        for done, got in enumerate(pool.imap_unordered(work, jobs), 1):
+            rows += got[2]
+            for key, each in got[3].items():
+                for c in each:
+                    histogram[key + (c,)] += 1
+            code.update(got[4])
+            print("%4d of %d jobs, %4.0f s  nest %s" % (
+                done, len(jobs), time.time() - began, got[1]), flush=True)
+    tsv("nest.tsv", ("tune", "register", "coding", "ring", "streams",
+                     "stack"), sorted(rows))
+    tsv("nest-cycles.tsv", ("coding", "ring", "cycles", "count"),
+        [key + (count,) for key, count in sorted(histogram.items())])
+    tsv("nest-code.tsv", ("depth", "bytes"), sorted(code.items()))
+    print("results in %s, %.0f s" % (RESULTS, time.time() - began))
+
+
 # --------------------------------------------------------------------------
 # tables, check
 
@@ -926,6 +1001,50 @@ def delta_results():
             int(row["count"])
     code = max(int(row["bytes"]) for row in load("delta-code.tsv"))
     return total, chosen, streams, registers, histogram, code
+
+
+NEST_NAMES = (
+    ("depth-1", "calls 1 deep, as DTX4 packs"),
+    ("depth-2", "calls 2 deep"),
+    ("depth-3", "calls 3 deep"),
+    ("depth-4", "calls 4 deep"),
+    ("depth-6", "calls 6 deep"),
+    ("depth-8", "calls 8 deep"),
+    ("depth-6-tries-64", "calls 6 deep, 64 tokens tried"),
+)
+
+
+def nest_results():
+    """The files of the twelve tunes by coding and ring; file, rings
+    and stacks; the deepest stack of a column, the histograms of cycles,
+    and the bytes of MAAT.S by depth. Every slot of a tune has a stack of
+    the deepest any column of the tune needs, 8 bytes an entry, and the
+    state block a long more for a6, at a depth above 1."""
+    depth = {label: d for label, d, _ in NEST_VARIANTS}
+    streams = collections.Counter()
+    live = collections.Counter()
+    deepest = collections.Counter()
+    for row in load("nest.tsv"):
+        key = (row["tune"], row["coding"], int(row["ring"]))
+        streams[key] += int(row["streams"])
+        live[key] += 1
+        deepest[key] = max(deepest[key], int(row["stack"]))
+    total = collections.Counter()
+    memory = collections.Counter()
+    for key, size in streams.items():
+        tune, coding, ring = key
+        size += fixed(16, live[key], 4)
+        total[(coding, ring)] += size
+        stacks = live[key] * (4 + 8 * deepest[key]) \
+            if depth[coding] > 1 else 0
+        memory[(coding, ring)] += size + live[key] * ring + stacks
+    histogram = collections.defaultdict(collections.Counter)
+    for row in load("nest-cycles.tsv"):
+        histogram[(row["coding"], int(row["ring"]))][
+            int(row["cycles"])] += int(row["count"])
+    code = {int(row["depth"]): int(row["bytes"])
+            for row in load("nest-code.tsv")}
+    return total, memory, max(deepest.values()), histogram, code
 
 
 PAIR_NAMES = {(0, 1): "R0 and R1, tone A", (2, 3): "R2 and R3, tone B",
@@ -1190,6 +1309,28 @@ def tables():
         ("the pair", "cycles a row"),
         [(row["the pair"], row["cycles a row"])
          for row in load("delta-read.tsv")])
+    # calls inside the span of a call
+    ntotal, nmemory, _, ncycles, _ = nest_results()
+    names = dict(NEST_NAMES)
+    nrings = [str(r) for r in NEST_RINGS]
+    out["nested calls"] = grid(
+        ["coding"] + nrings,
+        [[label] + [figure(ntotal[(coding, r)]) for r in NEST_RINGS]
+         for coding, label in NEST_NAMES])
+    out["nested calls, memory"] = grid(
+        ["coding"] + nrings,
+        [[label] + [figure(nmemory[(coding, r)]) for r in NEST_RINGS]
+         for coding, label in NEST_NAMES])
+    rows = []
+    for r in NEST_RINGS:
+        for coding in ("depth-1", "depth-6-tries-64"):
+            mean, _, p99, most = of(ncycles[(coding, r)])
+            rows.append((str(r), names[coding],
+                         figure(nmemory[(coding, r)]), figure(mean),
+                         figure(p99), figure(most)))
+    out["nested calls, cycles"] = grid(
+        ("ring", "coding", "file, rings and stacks",
+         "cycles a refill, mean", "99th percentile", "most"), rows)
     return out
 
 
@@ -1618,6 +1759,39 @@ def claims():
             "%d" % sum(caller[r] < dtogether(r, "plain") for r in RINGS),
             cleast, figure(caller[cleast])),
     ]
+    ntotal, nmemory, ndeepest, ncycles, ncode = nest_results()
+    names = dict(NEST_NAMES)
+    dtx4 = ("depth-1", 256)
+    best = min(nmemory, key=nmemory.get)
+    flat = min(NEST_RINGS, key=lambda r: nmemory[("depth-1", r)])
+
+    def under(key):
+        return "%.1f" % (100.0 * (nmemory[dtx4] - nmemory[key])
+                         / nmemory[dtx4])
+
+    def refill(key):
+        mean, _, p99, most = of(ncycles[key])
+        return figure(mean), figure(p99), figure(most)
+
+    out["nested calls"] = [
+        "File, rings and stacks are least at a ring of %d with %s, %s "
+        "bytes, %s per cent under the %s of DTX4, which packs with calls 1 "
+        "deep at a ring of 256." % (
+            best[1], names[best[0]], figure(nmemory[best]), under(best),
+            figure(nmemory[dtx4])),
+        "With calls 1 deep they are least at a ring of %d, %s bytes, %s "
+        "per cent under DTX4." % (
+            flat, figure(nmemory[("depth-1", flat)]),
+            under(("depth-1", flat))),
+        "No column of the twelve tunes needs a stack of more than %d "
+        "calls." % ndeepest,
+        "Built for a depth above 1, `MAAT.S` is %d bytes, %d more than "
+        "with calls 1 deep." % (max(ncode.values()),
+                                max(ncode.values()) - ncode[1]),
+        "At a ring of %d with %s the mean refill is %s cycles, the 99th "
+        "percentile %s and the costliest %s, against %s, %s and %s for "
+        "DTX4." % ((best[1], names[best[0]]) + refill(best) + refill(dtx4)),
+    ]
     return out
 
 
@@ -1650,10 +1824,13 @@ if __name__ == "__main__":
         run()
         wide()
         delta()
+        nest()
     elif sys.argv[1:] == ["wide"]:
         wide()
     elif sys.argv[1:] == ["delta"]:
         delta()
+    elif sys.argv[1:] == ["nest"]:
+        nest()
     elif sys.argv[1:] == ["tables"]:
         for name, table in tables().items():
             print("\n%s\n\n%s" % (name, table))
