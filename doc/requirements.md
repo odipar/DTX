@@ -46,8 +46,8 @@ before what it describes, and what things are called comes before both.
 
 - **R2.1** A **variant** is one way of laying the rows out, and the only
   thing two layouts of one table differ in (R1.3).
-- **R2.2** **DTX0**, **DTX1**, **DTX2**, **DTX3** and **DTX4** are the
-  variants this specification defines, in R3, R4, R5, R8 and R9. A later
+- **R2.2** **DTX0** to **DTX5** are the variants this specification
+  defines, in R3, R4, R5, R8, R9 and R10. A later
   variant gets the next number, and **DTXN** names one of those.
 - **R2.3** A table defines which variant it is, and a reader which variants
   it reads. Where either defines it is SPEC.md's.
@@ -214,3 +214,13 @@ and R9 require.
   not (R8.8). Every live column has one loop and one length, so one form.
 - **R9.7** `R` times the width divides by `k`, and so does `RR` times the
   width where `RR` is below `R` (R8.9).
+
+## R10. DTX5
+
+- **R10.1** DTX4's layout (R9.1) with `D`, the most calls open at once,
+  and every live column the stream of a MAAT file of format version 2,
+  where a span may contain calls.
+- **R10.2** One `D` for a payload's live columns, as one `N` and one `k`
+  (R9.2, R9.4): a reader reserves room for `D` open calls a slot.
+- **R10.3** A reader replays a loop as under DTX4 (R9.6) by the registers
+  of a slot's decoder: at version 2 no call is open at the rewind point.

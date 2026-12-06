@@ -4,7 +4,8 @@
 // another variant, unit or ring, and reads a DTX file out as text.
 // doc/tools.md defines the tool.
 //
-//	dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-pPACKER] [-copies[S]] [-text]
+//	dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
+//	          [-copies[S]] [-text]
 package main
 
 import (
@@ -24,23 +25,25 @@ import (
 // What -help prints: the synopsis, a line a flag with the default in
 // parentheses, examples, and the section of doc/tools.md that describes the
 // tool. The Java and C# trees print the same text.
-const help = `dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-pPACKER] [-copies[S]] [-text]
+const help = `dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
+          [-copies[S]] [-text]
 
 Writes the table on standard input to standard output. The input is a DTX
 file of any variant, or comma separated text; the output is a DTX file of
 variant V, or comma separated text under -text.
 
-  -vV          the variant to write, 0 to 4 (the one read, or 0 for
+  -vV          the variant to write, 0 to 5 (the one read, or 0 for
                text)
   -wW          text: the bytes of every value, 1, 2 or 4 (what the
                text's first comment declares, or else the narrowest
                that fits every value)
   -rRR         the repeat: the row an advance past the last steps to, R for
                none (what the file or the text's first comment declares, or R)
-  -kK          DTX2 to DTX4: the unit, 1, 2 or 4 (1)
-  -mN          DTX2 to DTX4: the ring, in bytes (960)
-  -tT          DTX4: the cap, the most tokens a refill of P rows reads
-               (0, no cap)
+  -kK          DTX2 to DTX5: the unit, 1, 2 or 4 (1)
+  -mN          DTX2 to DTX5: the ring, in bytes (960, and 96 under DTX5)
+  -tT          DTX4 and DTX5: the cap, the most tokens a refill of P
+               rows reads (0, no cap)
+  -dD          DTX5: the most calls open at once, 1 to 255 (6)
   -pPACKER     DTX2 and DTX3: an ST4 executable to pack with (the copy
                carried here)
   -copies[S]   copies from the literal stream, with S seconds of search
@@ -82,6 +85,9 @@ Examples
       text into a DTX4 file: DTX3's layout with each live column
       packed by MAAT, a refill of P rows reading three tokens at
       most
+  dtx-write -v5 -t3 < t.csv > t.dtx
+      text into a DTX5 file: DTX4 with calls inside a call, at
+      most 6 open at once, through a ring of 96 bytes
 
 doc/tools.md, Write.
 `
@@ -113,9 +119,9 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			return nil
 		}
 	}
-	variant, repeat, unit, ring := -1, -1, 1, 960
+	variant, repeat, unit, ring := -1, -1, 1, -1
 	width, packer, copies := "", "", ""
-	cap := 0
+	cap, depth := 0, dtx.DepthDtx5
 	toText := false
 	for _, arg := range args {
 		var err error
@@ -123,8 +129,11 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		case arg == "-text":
 			toText = true
 		case strings.HasPrefix(arg, "-t"):
-			// DTX4: the most tokens a refill of P rows reads
+			// DTX4 and DTX5: the most tokens a refill of P rows reads
 			cap, err = strconv.Atoi(arg[2:])
+		case strings.HasPrefix(arg, "-d"):
+			// DTX5: the most calls open at once
+			depth, err = strconv.Atoi(arg[2:])
 		case strings.HasPrefix(arg, "-v"):
 			variant, err = strconv.Atoi(arg[2:])
 		case strings.HasPrefix(arg, "-w"):
@@ -202,6 +211,12 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			variant = dtx.DTX0
 		}
 	}
+	if ring < 0 {
+		ring = 960
+		if variant == dtx.DTX5 {
+			ring = 96
+		}
+	}
 	var written []byte
 	if toText {
 		written = []byte(csv.Text(table))
@@ -235,8 +250,10 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			written, err = dtx.WriteDtx3(table, packers, unit, ring)
 		case dtx.DTX4:
 			written, err = dtx.WriteDtx4(table, unit, ring, cap)
+		case dtx.DTX5:
+			written, err = dtx.WriteDtx5(table, unit, ring, cap, depth)
 		default:
-			return fmt.Errorf("the variant is 0 to 4, not %d", variant)
+			return fmt.Errorf("the variant is 0 to 5, not %d", variant)
 		}
 		if err != nil {
 			return err
@@ -248,11 +265,22 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	kind, packing := "text", ""
 	if !toText {
 		kind = fmt.Sprintf("DTX%d", variant)
-		if variant == dtx.DTX2 || variant == dtx.DTX3 || variant == dtx.DTX4 {
+		if variant >= dtx.DTX2 && variant <= dtx.DTX5 {
 			packing = fmt.Sprintf(", k=%d, N=%d", unit, ring)
 		}
-		if variant == dtx.DTX4 && cap > 0 {
+		if variant >= dtx.DTX4 && cap > 0 {
 			packing += fmt.Sprintf(", cap=%d", cap)
+		}
+		if variant == dtx.DTX5 {
+			header, err := dtx.ReadHeader(written)
+			if err != nil {
+				return err
+			}
+			payload, err := dtx.ReadPayload4(written, header)
+			if err != nil {
+				return err
+			}
+			packing += fmt.Sprintf(", D=%d", payload.Depth)
 		}
 	}
 	fmt.Fprintf(os.Stderr, "%s %d bytes, %d rows, %d columns, width %d,"+

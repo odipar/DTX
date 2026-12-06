@@ -42,8 +42,9 @@ A **variant** is one way of laying a table's rows out in bytes. The table
 is the same under all of them, and the variant is the whole of the
 difference: DTX0 lays the rows out row by row, DTX1 column by column, DTX2
 column by column with each column packed, DTX3 column by column with a
-constant column as its value and each other column packed, and DTX4 as
-DTX3 with each live column packed by MAAT.
+constant column as its value and each other column packed, DTX4 as DTX3
+with each live column packed by MAAT, and DTX5 as DTX4 with calls inside a
+call.
 
 The five are for two things. DTX0 and DTX1 are for reading and writing
 plainly: the bytes are the rows, so a reader finds a value by arithmetic
@@ -83,6 +84,12 @@ MAAT's tokens are whole bytes, so a refill reads a few instructions a
 token, and a payload may set a **cap** on the tokens a refill of `P` rows
 reads, which keeps the cost of a refill close to its mean (requirements.md,
 R9).
+
+DTX5 is DTX4 with every live column a stream of MAAT format version 2,
+where the span of a call may contain calls, at most `D` open at once. A
+pattern of patterns then costs a call, and a smaller ring keeps the
+columns about as small: a reader keeps `D` open calls a slot in place of
+the ring bytes it saves (requirements.md, R10).
 
 ---
 

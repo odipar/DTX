@@ -51,9 +51,9 @@ class BlobTest {
                     code[Packager.FORMAT_AT + Packager.WIDTH_AT] & 0xFF,
                     build.name() + "'s width");
         }
-        assertEquals(49, name.size(),
-                "DTX0, three DTX1, eighteen DTX2, eighteen DTX3 and nine"
-                        + " DTX4");
+        assertEquals(58, name.size(),
+                "DTX0, three DTX1, eighteen DTX2, eighteen DTX3, nine DTX4"
+                        + " and nine DTX5");
     }
 
     @Test
@@ -123,7 +123,7 @@ class BlobTest {
      */
     @Test
     void theImagesMeasureWhatBinariesRecords() throws Exception {
-        int[][] span = new int[5][];
+        int[][] span = new int[6][];
         for (Blobs.Build build : Blobs.all()) {
             int bytes = Packager.carriedCode(build.variant(), build.width(),
                     build.unit(), build.copies()).length;
@@ -136,8 +136,9 @@ class BlobTest {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile(
                 "no table behind it: (\\d+) bytes for DTX0, (\\d+) for a DTX1"
                 + " image, (\\d+) to (\\d+) for a DTX2 image, (\\d+) to"
-                + " (\\d+) for a DTX3 image and (\\d+) to (\\d+) for a DTX4"
-                + " image").matcher(said);
+                + " (\\d+) for a DTX3 image, (\\d+) to (\\d+) for a DTX4"
+                + " image and (\\d+) to (\\d+) for a DTX5 image")
+                .matcher(said);
         assertTrue(m.find(), "doc/BINARIES.md no longer records the images'"
                 + " bytes");
         assertEquals(span[Dtx.DTX0][0], Integer.parseInt(m.group(1)), "DTX0");
@@ -150,6 +151,8 @@ class BlobTest {
         assertEquals(span[Dtx.DTX3][1], Integer.parseInt(m.group(6)), "DTX3, the most");
         assertEquals(span[Dtx.DTX4][0], Integer.parseInt(m.group(7)), "DTX4, the least");
         assertEquals(span[Dtx.DTX4][1], Integer.parseInt(m.group(8)), "DTX4, the most");
+        assertEquals(span[Dtx.DTX5][0], Integer.parseInt(m.group(9)), "DTX5, the least");
+        assertEquals(span[Dtx.DTX5][1], Integer.parseInt(m.group(10)), "DTX5, the most");
     }
 
     @Test

@@ -15,7 +15,7 @@ by 2, and on a long where it divides by 4.
 | offset | bytes | contains |
 |---|---|---|
 | 0 | 3 | `DTX` |
-| 3 | 1 | the variant: 0 to 4, or a number a later specification assigns |
+| 3 | 1 | the variant: 0 to 5, or a number a later specification assigns |
 | 4 | 4 | `R`, the row count, 1 upward |
 | 8 | 2 | `C`, the column count, 1 to 256 |
 | 10 | 4 | `RR`, the row the table repeats to |
@@ -54,12 +54,12 @@ header, and the pictures below lay out that same table:
 
 `W` is the width from the header, the bytes every value is written in. The
 payload begins on a long. Inside it DTX0 does not pad, DTX1 pads before each
-column to a word, DTX2 pads before each data set to a long, and DTX3 and
-DTX4 before their stream records and each slot's streams to a long: each
+column to a word, DTX2 pads before each data set to a long, and DTX3 to
+DTX5 before their stream records and each slot's streams to a long: each
 variant's section defines where. A pad byte is zero.
 
 In DTX0 and DTX1 an offset is arithmetic on `R`, `C` and `W` (R3.3, R4.2),
-and DTX1's pad enters that arithmetic as a fixed term. DTX2 to DTX4
+and DTX1's pad enters that arithmetic as a fixed term. DTX2 to DTX5
 differ: the payload defines at what offset each packed column begins, and a
 value within a packed column is found by unpacking (2.3 to 2.5).
 
@@ -379,6 +379,51 @@ divides by `k` as well, as under DTX3 (R9.7).
   +----+--+--+----+----+--+--+--+----+------+------+======+======+
      2  1  1   2    2   \  map /  W     4      4     0's    1's
                                 \ up to a long /     on a long each
+```
+
+### 2.6 DTX5, DTX4 with calls in a span
+
+DTX4's layout (2.5) with a word more in the head, `D`, and every live
+column a stream of MAAT format version 2, where a span may contain calls
+and at most `D` calls are open at once (MAAT, SPEC.md 3.5).
+
+| offset | bytes | contains |
+|---|---|---|
+| 0 | 2 | `N`, as under DTX4 |
+| 2 | 1 | `k`, as under DTX4 |
+| 3 | 1 | the flags, as under DTX4 |
+| 4 | 2 | `L` |
+| 6 | 2 | the cap, as under DTX4 |
+| 8 | 2 | `D`, the most calls open at once in a live column's stream: 1 to 255 |
+| 10 | `C` | the column map, as 2.4 defines it |
+| 10 + `C` | `W` times `C` less `L` | the constant values, as under DTX4 |
+| .. | 4`L` | a stream record a slot, slot 0 first, beginning on a long |
+| .. | .. | each slot's stream, slot 0's first, each beginning on a long |
+
+Every field after `D` is DTX4's, two bytes further on, and a reader reads
+a row as 2.5 defines. The MAAT header of every live column is DTX4's
+(2.5) with two fields of version 2:
+
+| MAAT header field | in DTX5 |
+|---|---|
+| the signature | `M`, `A`, the version 2, and the payload's `k` |
+| D, at bytes 18 and 19 | the payload's `D` |
+
+A reader keeps the open calls of every slot: at most `D` a slot, each two
+stream positions. Where bit 1 of the flags is set, a reader saves a slot's
+decoder at `RR` and restores it at `R`, as under DTX4. At version 2 no call
+is open where the output reaches the rewind point (MAAT, SPEC.md 7), so a
+reader saves the registers of the decoder and leaves its open calls in
+memory as they are.
+
+```
+   C = 3, column 1 constant, as under DTX4 with D after the cap
+
+  +----+--+--+----+----+----+--+--+--+----+------+------+======+======+
+  | N  |k |f | 2  |cap | D  |0 |FF|1 | v1 | ->s0 | ->s1 | slot | slot |
+  +----+--+--+----+----+----+--+--+--+----+------+------+======+======+
+     2  1  1   2    2    2   \  map /  W     4      4     0's    1's
+                                  \ up to a long /     on a long each
 ```
 
 ---

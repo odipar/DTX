@@ -5,10 +5,10 @@
 ; Robbert's direction. Use it freely, including commercially, as long as your
 ; documentation says you used DTX (see LICENSE).
 ;
-; Included by DTX0.S to DTX4.S, never assembled alone. It contains
-; the four slots, the format block, DTX_metadata and DTX_payload, which
-; doc/abi.md 1 defines for every image and no variant changes, and the macro
-; DTX0 and DTX1 install a long with.
+; Included by DTX0.S to DTX4.S, and by DTX5.S through DTX4.S, never
+; assembled alone. It contains the four slots, the format block,
+; DTX_metadata and DTX_payload, which doc/abi.md 1 defines for every image
+; and no variant changes, and the macro DTX0 and DTX1 install a long with.
 ;
 ; An image contains one table or several (doc/abi.md 1). Init reads the
 ; header of the one to read, so nothing here reaches a table by a separate
@@ -52,7 +52,7 @@ _fmt:
         dc.w    0                       ; P, which every table shares
         dc.w    0                       ; N, which every DTX2 table shares,
                                         ; and the first table's under DTX3
-                                        ; and DTX4
+                                        ; to DTX5
         dc.b    \unit,\width
         dc.l    _columns-_base          ; the first table's column table
         dc.l    0                       ; the stride from one column's value
@@ -67,7 +67,8 @@ _fmt:
 ; header, at the offsets below.
 ; SPEC.md 1 lays it out: R at +4, C at +8 and RR at +10. Under DTX3 and
 ; DTX4 the column map is at +8 of the payload, 16 past the header (SPEC.md
-; 2.4 and 2.5), and the call reports it in a2.
+; 2.4 and 2.5), and under DTX5 at +10 (SPEC.md 2.6); the call reports it in
+; a2.
 DTX_metadata:
         lea     _fmt(pc),a0
         lea     _base(pc),a1            ; the image's first byte
@@ -76,8 +77,12 @@ DTX_metadata:
         move.w  8(a1),d1                ; C
         move.l  10(a1),d2               ; RR
         move.l  24(a0),d3               ; the stride
+        .if     \variant=5
+        lea     26(a1),a2               ; the column map, behind D
+        .else
         .if     \variant>=3
         lea     24(a1),a2               ; the column map
+        .endif
         .endif
         rts
 

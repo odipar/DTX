@@ -15,6 +15,10 @@ import org.maat.MaatPacker;
  * fields the table and the payload define once (R9.3). A cap, where the
  * payload sets one, bounds the tokens a refill of {@code P} rows reads, at
  * the period abi.md 4 defines (R9.5).
+ *
+ * <p>DTX5 is this layout with {@code D} after the cap, and every live column
+ * a stream of MAAT format version 2, where a span may contain calls
+ * (SPEC.md 2.6, R10). This class writes and reads both.
  */
 public final class Dtx4 {
 
@@ -29,8 +33,14 @@ public final class Dtx4 {
      *  {@code RR} (R9.6). */
     public static final int REPLAYED = 2;
 
-    /** Where the column map begins in the payload. */
+    /** Where the column map begins in a DTX4 payload. */
     static final int MAP = 8;
+
+    /** Where the column map begins in a DTX5 payload, behind {@code D}. */
+    static final int MAP5 = 10;
+
+    /** The {@code D} a writer of DTX5 packs with by default. */
+    public static final int DEPTH = MaatPacker.DEPTH;
 
     /** What one stream record runs to: where the slot's stream begins. */
     static final int RECORD = 4;
@@ -54,6 +64,29 @@ public final class Dtx4 {
      *     no period meets the rules of abi.md 4, or no parse keeps the cap
      */
     public static byte[] write(Table table, int unit, int ring, int cap) {
+        return write(table, unit, ring, cap, Dtx.DTX4, 1);
+    }
+
+    /**
+     * {@code table} as a DTX5 file, as {@link #write(Table, int, int, int)}
+     * writes DTX4, with at most {@code depth} calls open at once. The
+     * payload's {@code D} is the deepest any live column's stream has, 1 at
+     * the least.
+     *
+     * @throws IllegalArgumentException as {@link #write(Table, int, int,
+     *     int)} does, or where {@code depth} is outside 1 to 255
+     */
+    public static byte[] write5(Table table, int unit, int ring, int cap,
+            int depth) {
+        if (depth < 1 || depth > MaatFormat.DEPTH_MOST) {
+            throw new IllegalArgumentException("D is 1 to "
+                    + MaatFormat.DEPTH_MOST + ", not " + depth);
+        }
+        return write(table, unit, ring, cap, Dtx.DTX5, depth);
+    }
+
+    private static byte[] write(Table table, int unit, int ring, int cap,
+            int variant, int depth) {
         if (unit != 1 && unit != 2 && unit != 4) {
             throw new IllegalArgumentException("k is 1, 2 or 4, not " + unit);
         }
@@ -76,7 +109,7 @@ public final class Dtx4 {
         int reach = ring / unit;
         boolean replayed = loop >= 0 && bytes / unit - loop > reach;
         MaatPacker.Options options = MaatPacker.Options.of(unit)
-                .withReach(reach).withLoop(loop);
+                .withReach(reach).withLoop(loop).withDepth(depth);
         if (cap > 0) {
             int period = Packager.period(table.rows(), table.repeat(),
                     table.columns(), width, ring, unit, replayed);
@@ -100,16 +133,22 @@ public final class Dtx4 {
         // and the bytes are the same.
         MaatPacker.Options how = options;
         byte[][] stream = new byte[count][];
+        int[] deep = new int[count];
         IntStream.range(0, count).parallel().forEach(j -> {
-            byte[] file = MaatPacker.pack(table.column(column[j]), how).file();
+            MaatPacker.Result packed = MaatPacker.pack(table.column(column[j]),
+                    how);
+            byte[] file = packed.file();
             stream[j] = Arrays.copyOfRange(file, MaatFormat.HEADER_SIZE,
                     file.length);
+            deep[j] = packed.depth();
         });
+        int deepest = Math.max(1, Arrays.stream(deep).max().orElse(1));
+        int map = variant == Dtx.DTX5 ? MAP5 : MAP;
 
-        // SPEC.md 2.5: N, k, the flags, L, the cap, the map, the constant
-        // values up to a long, a record a slot, then each slot's stream on
-        // a long.
-        int records = Dtx.align(MAP + columns + width * (columns - count), 4);
+        // SPEC.md 2.5: N, k, the flags, L, the cap, under DTX5 D (2.6), the
+        // map, the constant values up to a long, a record a slot, then each
+        // slot's stream on a long.
+        int records = Dtx.align(map + columns + width * (columns - count), 4);
         int[] at = new int[count];
         int next = records + RECORD * count;
         for (int j = 0; j < count; j++) {
@@ -117,7 +156,7 @@ public final class Dtx4 {
             at[j] = next;
             next += stream[j].length;
         }
-        byte[] head = Dtx.header(Dtx.DTX4, table);
+        byte[] head = Dtx.header(variant, table);
         int p = head.length;
         byte[] out = new byte[p + next];
         System.arraycopy(head, 0, out, 0, p);
@@ -126,12 +165,15 @@ public final class Dtx4 {
         out[p + 3] = (byte) (replayed ? REPLAYED : 0);
         Dtx.putWord(out, p + 4, count);
         Dtx.putWord(out, p + 6, cap);
-        int value = p + MAP + columns;
+        if (variant == Dtx.DTX5) {
+            Dtx.putWord(out, p + 8, deepest);
+        }
+        int value = p + map + columns;
         for (int i = 0, slot = 0; i < columns; i++) {
             if (live[i]) {
-                out[p + MAP + i] = (byte) slot++;
+                out[p + map + i] = (byte) slot++;
             } else {
-                out[p + MAP + i] = (byte) Dtx3.CONSTANT;
+                out[p + map + i] = (byte) Dtx3.CONSTANT;
                 System.arraycopy(table.column(i), 0, out, value, width);
                 value += width;
             }
@@ -152,12 +194,13 @@ public final class Dtx4 {
     }
 
     /**
-     * What a DTX4 payload defines, SPEC.md 2.5.
+     * What a DTX4 or DTX5 payload defines, SPEC.md 2.5 and 2.6.
      *
      * @param ring {@code N}
      * @param unit {@code k}
      * @param replayed flags bit 1
      * @param cap the most tokens a refill of {@code P} rows reads, 0 for none
+     * @param depth {@code D}: 1 under DTX4
      * @param map the column map, a slot or {@link Dtx3#CONSTANT} a column
      * @param constants a constant column's value, in its column; 0 in a
      *     live column's
@@ -165,7 +208,7 @@ public final class Dtx4 {
      *     payload's first byte
      */
     public record Payload(int ring, int unit, boolean replayed, int cap,
-            int[] map, long[] constants, int[] records) {
+            int depth, int[] map, long[] constants, int[] records) {
 
         /** {@code L}, the live columns. */
         public int live() {
@@ -188,22 +231,23 @@ public final class Dtx4 {
         }
     }
 
-    /** What the DTX4 file {@code file} defines in its payload, checked as
-     *  {@link #payload(byte[], Dtx.Header)} checks it. */
+    /** What the DTX4 or DTX5 file {@code file} defines in its payload,
+     *  checked as {@link #payload(byte[], Dtx.Header)} checks it. */
     public static Payload payload(byte[] file) {
         Dtx.Header header = Dtx.header(file);
-        if (header.variant() != Dtx.DTX4) {
+        if (header.variant() != Dtx.DTX4 && header.variant() != Dtx.DTX5) {
             throw new IllegalArgumentException(
-                    "variant " + header.variant() + " is not DTX4");
+                    "variant " + header.variant() + " is not DTX4 or DTX5");
         }
         return payload(file, header);
     }
 
     /**
-     * What a DTX4 payload defines, checked against the rules SPEC.md 2.5
-     * lays down for it: {@code L} at most {@code C}, the slots of the live
-     * columns 0 to {@code L} minus one in column order, and every stream
-     * inside the file, in order, on a long.
+     * What a DTX4 or DTX5 payload defines, checked against the rules
+     * SPEC.md 2.5 and 2.6 lay down for it: {@code L} at most {@code C},
+     * under DTX5 a {@code D} of 1 to 255, the slots of the live columns 0 to
+     * {@code L} minus one in column order, and every stream inside the
+     * file, in order, on a long.
      *
      * @throws IllegalArgumentException naming the rule the payload breaks
      */
@@ -211,26 +255,34 @@ public final class Dtx4 {
         int p = header.length();
         int columns = header.columns();
         int width = header.width();
-        if (file.length < p + MAP + columns) {
-            throw new IllegalArgumentException("a DTX4 payload of " + columns
-                    + " columns has " + (MAP + columns) + " bytes before its"
-                    + " values, and the file ends at " + (file.length - p));
+        boolean five = header.variant() == Dtx.DTX5;
+        int map0 = five ? MAP5 : MAP;
+        if (file.length < p + map0 + columns) {
+            throw new IllegalArgumentException("a DTX" + header.variant()
+                    + " payload of " + columns + " columns has "
+                    + (map0 + columns) + " bytes before its values, and the"
+                    + " file ends at " + (file.length - p));
         }
         int ring = Dtx.getWord(file, p);
         int unit = file[p + 2] & 0xFF;
         int flags = file[p + 3] & 0xFF;
         int live = Dtx.getWord(file, p + 4);
         int cap = Dtx.getWord(file, p + 6);
+        int depth = five ? Dtx.getWord(file, p + 8) : 1;
+        if (depth < 1 || depth > MaatFormat.DEPTH_MOST) {
+            throw new IllegalArgumentException("D is 1 to "
+                    + MaatFormat.DEPTH_MOST + ", not " + depth);
+        }
         if (live > columns) {
             throw new IllegalArgumentException("L is 0 to C of " + columns
                     + ", not " + live);
         }
         int[] map = new int[columns];
         long[] constants = new long[columns];
-        int value = p + MAP + columns;
+        int value = p + map0 + columns;
         int slot = 0;
         for (int i = 0; i < columns; i++) {
-            map[i] = file[p + MAP + i] & 0xFF;
+            map[i] = file[p + map0 + i] & 0xFF;
             if (map[i] == Dtx3.CONSTANT && live < 256) {
                 if (value + width > file.length) {
                     throw new IllegalArgumentException("column " + i + "'s"
@@ -252,7 +304,7 @@ public final class Dtx4 {
             throw new IllegalArgumentException("the map has " + slot
                     + " live columns, and L is " + live);
         }
-        int records = Dtx.align(MAP + columns + width * (columns - live), 4);
+        int records = Dtx.align(map0 + columns + width * (columns - live), 4);
         int[] record = new int[live];
         int last = records + RECORD * live;
         for (int j = 0; j < live; j++) {
@@ -273,25 +325,25 @@ public final class Dtx4 {
             }
             last = record[j];
         }
-        return new Payload(ring, unit, (flags & REPLAYED) != 0, cap, map,
-                constants, record);
+        return new Payload(ring, unit, (flags & REPLAYED) != 0, cap, depth,
+                map, constants, record);
     }
 
     /**
-     * The table in a DTX4 file: each constant column its value {@code R}
-     * times, and each live column decoded with the copy of MAAT in this
-     * repository. A slot's stream runs to the next slot's, or to the end of
-     * the file.
+     * The table in a DTX4 or DTX5 file: each constant column its value
+     * {@code R} times, and each live column decoded with the copy of MAAT
+     * in this repository. A slot's stream runs to the next slot's, or to the
+     * end of the file.
      *
-     * @throws IllegalArgumentException where the file is not DTX4, breaks
-     *     a rule of its payload, or a stream does not decode to {@code R}
-     *     times the width
+     * @throws IllegalArgumentException where the file is not DTX4 or DTX5,
+     *     breaks a rule of its payload, or a stream does not decode to
+     *     {@code R} times the width
      */
     public static Table read(byte[] file) {
         Dtx.Header header = Dtx.header(file);
-        if (header.variant() != Dtx.DTX4) {
+        if (header.variant() != Dtx.DTX4 && header.variant() != Dtx.DTX5) {
             throw new IllegalArgumentException(
-                    "variant " + header.variant() + " is not DTX4");
+                    "variant " + header.variant() + " is not DTX4 or DTX5");
         }
         Payload payload = payload(file, header);
         int p = header.length();
@@ -330,7 +382,7 @@ public final class Dtx4 {
             MaatFormat.File set = new MaatFormat.File(unit, bytes,
                     payload.replayed() ? header.repeat() * width
                             : MaatFormat.NO_REWIND,
-                    ring / unit, 0, 0, stream);
+                    ring / unit, 0, 0, payload.depth(), stream);
             byte[] out;
             try {
                 out = MaatDecoder.decode(set, 1);

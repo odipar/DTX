@@ -37,7 +37,8 @@ public final class Write {
         String width = "";
         int repeat = -1;
         int unit = 1;
-        int ring = 960;
+        int ring = -1;
+        int depth = Dtx4.DEPTH;
         String packer = "";
         String copies = "";
         int cap = 0;
@@ -47,8 +48,11 @@ public final class Write {
             if (arg.equals("-text")) {
                 toText = true;
             } else if (arg.startsWith("-t")) {
-                // DTX4: the most tokens a refill of P rows reads
+                // DTX4 and DTX5: the most tokens a refill of P rows reads
                 cap = number(arg);
+            } else if (arg.startsWith("-d")) {
+                // DTX5: the most calls open at once
+                depth = number(arg);
             } else if (arg.startsWith("-v")) {
                 variant = number(arg);
             } else if (arg.startsWith("-w")) {
@@ -102,6 +106,9 @@ public final class Write {
                 variant = Dtx.DTX0;
             }
         }
+        if (ring < 0) {
+            ring = variant == Dtx.DTX5 ? 96 : 960;
+        }
         byte[] out;
         if (toText) {
             out = Csv.text(table).getBytes(StandardCharsets.UTF_8);
@@ -118,8 +125,9 @@ public final class Write {
                         : List.of(packer(packer, ""), packer(packer, copies)),
                         unit, ring);
                 case Dtx.DTX4 -> Dtx4.write(table, unit, ring, cap);
+                case Dtx.DTX5 -> Dtx4.write5(table, unit, ring, cap, depth);
                 default -> throw new IllegalArgumentException(
-                        "the variant is 0 to 4, not " + variant);
+                        "the variant is 0 to 5, not " + variant);
             };
         }
         System.out.write(out);
@@ -135,8 +143,10 @@ public final class Write {
                 table.rows(), table.columns(), table.width(), table.repeat(),
                 (!toText && Packager.packs(variant)
                         ? ", k=" + unit + ", N=" + ring : "")
-                + (!toText && variant == Dtx.DTX4 && cap > 0
-                        ? ", cap=" + cap : ""));
+                + (!toText && variant >= Dtx.DTX4 && cap > 0
+                        ? ", cap=" + cap : "")
+                + (!toText && variant == Dtx.DTX5
+                        ? ", D=" + Dtx4.payload(out).depth() : ""));
     }
 
     /** Whether {@code file} opens with {@code DTX}. */

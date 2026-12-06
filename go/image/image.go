@@ -1,6 +1,6 @@
 // Package image contains the 68000 images a DTX table is packaged behind.
 //
-// One build is one code, so the forty-nine are built once and a program that
+// One build is one code, so the fifty-eight are built once and a program that
 // packages a table contains them rather than assembling one. doc/tools.md
 // defines how they are built and doc/abi.md what each of them does.
 //
@@ -26,7 +26,7 @@ import (
 var data embed.FS
 
 // Name returns the file one build is in: a variant, the width its values
-// are written in, under DTX2 to DTX4 the unit its decoder decodes at, and
+// are written in, under DTX2 to DTX5 the unit its decoder decodes at, and
 // under DTX2 and DTX3 whether that decoder has the copy code.
 //
 // DTX0 reads a row as one run of bytes, and the move that run needs comes
@@ -56,7 +56,7 @@ func Read(variant, width, unit int, copies bool) []byte {
 
 // Code returns one image's bytes, from what this build contains or, where it
 // does not contain one, from build/68k, where the Maven build writes the
-// forty-nine.
+// fifty-eight.
 //
 // DTX_68K names where the templates are, 68k/, and build/68k is beside
 // it under the same parent.
@@ -79,7 +79,7 @@ func Code(variant, width, unit int, copies bool) ([]byte, error) {
 }
 
 // Build is one build of the code: a variant, the width its values are in, and
-// under DTX2 to DTX4 a decoder.
+// under DTX2 to DTX5 a decoder.
 type Build struct {
 	Variant int
 	Width   int
@@ -94,10 +94,10 @@ func (b Build) Name() string {
 
 // Builds returns every build, in the order the Maven build writes them.
 //
-// Forty-nine: one DTX0, one DTX1 a width, one DTX2 and one DTX3 a width and
-// a build of the decoder built into it, a unit of 1, 2 or 4, with the copy
-// code and without, and one DTX4 a width and a unit: MAAT has one build a
-// unit.
+// Fifty-eight: one DTX0, one DTX1 a width, one DTX2 and one DTX3 a width
+// and a build of the decoder built into it, a unit of 1, 2 or 4, with the
+// copy code and without, and one DTX4 and one DTX5 a width and a unit: MAAT
+// has one build a unit.
 func Builds() []Build {
 	out := []Build{{0, 1, 0, false}}
 	for _, width := range []int{1, 2, 4} {
@@ -111,9 +111,11 @@ func Builds() []Build {
 			}
 		}
 	}
-	for _, width := range []int{1, 2, 4} {
-		for _, unit := range []int{1, 2, 4} {
-			out = append(out, Build{4, width, unit, false})
+	for _, variant := range []int{4, 5} {
+		for _, width := range []int{1, 2, 4} {
+			for _, unit := range []int{1, 2, 4} {
+				out = append(out, Build{variant, width, unit, false})
+			}
 		}
 	}
 	return out
