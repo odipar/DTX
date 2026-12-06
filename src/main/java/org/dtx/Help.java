@@ -38,7 +38,8 @@ final class Help {
     }
 
     static final String WRITE = """
-            dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER] [-copies[S]] [-text]
+            dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
+                      [-copies[S]] [-text]
 
             Writes the table on standard input to standard output. The input is a DTX
             file of any variant, or comma separated text; the output is a DTX file of

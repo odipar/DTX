@@ -39,7 +39,7 @@ public final class Dtx4 {
     /** Where the column map begins in a DTX5 payload, behind {@code D}. */
     static final int MAP5 = 10;
 
-    /** The {@code D} a writer of DTX5 packs with, unless it names one. */
+    /** The {@code D} a writer of DTX5 packs with by default. */
     public static final int DEPTH = MaatPacker.DEPTH;
 
     /** What one stream record runs to: where the slot's stream begins. */
@@ -331,14 +331,13 @@ public final class Dtx4 {
 
     /**
      * The table in a DTX4 or DTX5 file: each constant column its value
-     * {@code R} times, and each live column decoded with the copy of MAAT in this
-     * repository. A slot's stream runs to the next slot's, or to the end of
-     * the file.
+     * {@code R} times, and each live column decoded with the copy of MAAT
+     * in this repository. A slot's stream runs to the next slot's, or to the
+     * end of the file.
      *
      * @throws IllegalArgumentException where the file is not DTX4 or DTX5,
-     *     breaks
-     *     a rule of its payload, or a stream does not decode to {@code R}
-     *     times the width
+     *     breaks a rule of its payload, or a stream does not decode to
+     *     {@code R} times the width
      */
     public static Table read(byte[] file) {
         Dtx.Header header = Dtx.header(file);

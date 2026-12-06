@@ -48,7 +48,7 @@ public final class Write {
             if (arg.equals("-text")) {
                 toText = true;
             } else if (arg.startsWith("-t")) {
-                // DTX4: the most tokens a refill of P rows reads
+                // DTX4 and DTX5: the most tokens a refill of P rows reads
                 cap = number(arg);
             } else if (arg.startsWith("-d")) {
                 // DTX5: the most calls open at once

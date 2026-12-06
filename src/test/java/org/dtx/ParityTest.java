@@ -210,6 +210,70 @@ class ParityTest {
         Files.writeString(constant, Rig.mixed(64, 3, java.util.Set.of(0, 1, 2)));
         same("DTX3, every column constant", each("write", constant,
                 List.of("-v3", "-w1"), "w"));
+        // DTX4 and DTX5 have DTX3's map, DTX5 behind D.
+        for (List<String> argv : List.of(
+                List.of("-v4", "-w1", "-m240", "-t3"),
+                List.of("-v4", "-w2", "-k2", "-m120"),
+                List.of("-v5", "-w1", "-t3"),
+                List.of("-v5", "-w2", "-k2", "-m120", "-d3"),
+                List.of("-v5", "-w1", "-r100", "-m240", "-t2"))) {
+            same(argv.toString(), each("write", mixed, argv, "w"));
+        }
+        // A table of phrases inside phrases packs with calls inside a call.
+        Path nested = work().resolve("n.csv");
+        Files.writeString(nested, nested());
+        for (List<String> argv : List.of(
+                List.of("-v4", "-w1", "-m240", "-t3"),
+                List.of("-v5", "-w1"),
+                List.of("-v5", "-w1", "-d2", "-m64"),
+                List.of("-v5", "-w1", "-t3"),
+                List.of("-v5", "-w2", "-k2", "-m120"),
+                List.of("-v5", "-w1", "-r100", "-m120", "-t2"))) {
+            same(argv.toString(), each("write", nested, argv, "w"));
+        }
+        assertEquals(3, Dtx4.payload(Rig.write(work(), nested(), 5, 1, null,
+                1, 96, false)).depth(), "D of the nested table at a ring of 96"
+                + " bytes");
+    }
+
+    /**
+     * 629 rows of three columns: the first a phrase of 30 values repeated
+     * inside longer phrases, the second three times the first modulo 251,
+     * the third the row modulo 5. At a width of 1 and a ring of 96 bytes
+     * the packer of DTX5 writes calls inside a call, a D of 3.
+     */
+    private static String nested() {
+        List<Integer> a = new ArrayList<>();
+        for (int[] part : new int[][] {{1, 5}, {2, 7}, {1, 5}, {2, 7}, {3, 6}}) {
+            a.addAll(phrase(part[0], part[1]));
+        }
+        List<Integer> b = new ArrayList<>(a);
+        b.addAll(a);
+        b.addAll(phrase(4, 9));
+        b.addAll(a);
+        List<Integer> c = new ArrayList<>(b);
+        c.addAll(phrase(5, 11));
+        c.addAll(b);
+        c.addAll(b);
+        List<Integer> d = new ArrayList<>(c);
+        d.addAll(phrase(6, 13));
+        d.addAll(c);
+        StringBuilder out = new StringBuilder();
+        for (int r = 0; r < d.size(); r++) {
+            int v = d.get(r);
+            out.append(v).append(',').append(v * 3 % 251).append(',')
+                    .append(r % 5).append('\n');
+        }
+        return out.toString();
+    }
+
+    /** {@code n} values, the j-th (31k + 17j) modulo 251. */
+    private static List<Integer> phrase(int k, int n) {
+        List<Integer> out = new ArrayList<>();
+        for (int j = 0; j < n; j++) {
+            out.add((k * 31 + j * 17) % 251);
+        }
+        return out;
     }
 
     @Test
@@ -221,6 +285,8 @@ class ParityTest {
         Path packed = work.resolve("packed.dtx");
         Files.write(packed, Rig.write(work, Rig.numbers(64, 3), 2,
                 2, null, 1, 960, false));
+        Path five = work.resolve("five.dtx");
+        Files.write(five, Rig.write(work, nested(), 5, 1, null, 1, 96, false));
         record Case(String name, Path in, List<String> flags, String out) {}
         for (Case one : List.of(
                 new Case("DTX1 to DTX2, k of 1", plain, List.of("-v2", "-k1", "-m960"), "r.dtx"),
@@ -233,7 +299,14 @@ class ParityTest {
                 new Case("DTX2 to text", packed, List.of("-text"), "r.csv"),
                 new Case("DTX1 to DTX3", plain, List.of("-v3", "-k1", "-m120"), "r.dtx"),
                 new Case("DTX2 to DTX3, with copies", packed, List.of("-v3", "-m64", "-copies"), "r.dtx"),
-                new Case("DTX1 to text", plain, List.of("-text"), "r.csv"))) {
+                new Case("DTX1 to text", plain, List.of("-text"), "r.csv"),
+                new Case("DTX2 to DTX4, a cap", packed, List.of("-v4", "-m240", "-t3"), "r.dtx"),
+                new Case("DTX2 to DTX5", packed, List.of("-v5"), "r.dtx"),
+                new Case("DTX5 to DTX5, D of 1", five, List.of("-d1"), "r.dtx"),
+                new Case("DTX5 to DTX5, a cap", five, List.of("-m192", "-t3"), "r.dtx"),
+                new Case("DTX5 to DTX4", five, List.of("-v4", "-m240"), "r.dtx"),
+                new Case("DTX5 to DTX1", five, List.of("-v1"), "r.dtx"),
+                new Case("DTX5 to text", five, List.of("-text"), "r.csv"))) {
             same(one.name(), each("write", one.in(), one.flags(), one.out()));
         }
     }

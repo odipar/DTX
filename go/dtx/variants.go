@@ -111,7 +111,7 @@ func ReadDtx1(file []byte) (*Table, error) {
 }
 
 // Read returns the table in a file, under any variant. A DTX2 or DTX3 file is
-// unpacked with ST4, and a DTX4 file with MAAT.
+// unpacked with ST4, and a DTX4 or DTX5 file with MAAT.
 func Read(file []byte) (*Table, error) {
 	header, err := ReadHeader(file)
 	if err != nil {
@@ -126,10 +126,10 @@ func Read(file []byte) (*Table, error) {
 		return ReadDtx2(file)
 	case DTX3:
 		return ReadDtx3(file)
-	case DTX4:
+	case DTX4, DTX5:
 		return ReadDtx4(file)
 	default:
-		return nil, fmt.Errorf("variant %d is not 0, 1, 2, 3 or 4", header.Variant)
+		return nil, fmt.Errorf("variant %d is not 0 to 5", header.Variant)
 	}
 }
 
