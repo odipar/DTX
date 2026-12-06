@@ -118,6 +118,7 @@ A file declares which of five variants lays its table out:
 | DTX2 | column by column, each packed as an ST4 data set | a table too large to keep unpacked |
 | DTX3 | column by column, a constant column as its value and each other packed as ST4 streams | a packed table with columns that do not change, read in less memory |
 | DTX4 | DTX3's layout, each live column a MAAT stream | a packed table whose refills read a few whole-byte tokens each, at most a cap of them |
+| DTX5 | DTX4's layout, each live column a MAAT stream whose calls may contain calls | the same table in less memory: a smaller ring and a stack of `D` calls a column |
 
 Every one is the same table ([requirements.md](doc/requirements.md) R1.3),
 so a file converts between them without loss. [SPEC.md](doc/SPEC.md)
@@ -127,7 +128,8 @@ part at a time, through a ring of `N` bytes. DTX3 does the same for the
 columns whose values change, and has each other column as its value, with
 neither ring nor decoder. DTX4 is DTX3 with each live column packed by
 [MAAT](https://github.com/odipar/MAAT), a coding of whole-byte tokens whose
-refills cost close to their mean.
+refills cost close to their mean. DTX5 is DTX4 with MAAT's calls inside a
+call, at most `D` open at once.
 
 ## Words used here
 

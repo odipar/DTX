@@ -54,27 +54,29 @@ The input is read as a DTX file where it opens with `DTX`, and as text
 otherwise; the output is text under `-text` and a DTX file otherwise. The
 table is the same under every variant (R1.3), so what comes out of a DTX
 file has the rows, the width, `R` and `RR` of what went in. A DTX2 or DTX3
-file is unpacked with the copy of ST4 in this repository, and a DTX4 file
-with the copy of MAAT.
+file is unpacked with the copy of ST4 in this repository, and a DTX4 or
+DTX5 file with the copy of MAAT.
 
 | flag | what it sets |
 |---|---|
-| `-vV` | the variant to write: 0 to 4. The default is the variant read, or 0 for text |
+| `-vV` | the variant to write: 0 to 5. The default is the variant read, or 0 for text |
 | `-wW` | the bytes every value of the table is written in: 1, 2 or 4, for text. The default is the width the text's first comment declares, or else the narrowest width that fits every value of the table. A DTX file declares its width |
 | `-rRR` | the row the table repeats to, 0 to `R`. The default is the row the DTX file or the text's first comment declares, or else `R`, where the table does not repeat |
-| `-kK` | the unit a DTX2 column or a DTX3 or DTX4 live column is packed at, and `R` times the width divides by it (R5.6, R8.9, R9.7). The default is 1 |
-| `-mN` | the ring a DTX2 column unpacks through, in bytes, 1 to 65535 (R5.4); under DTX3 a live column's, a multiple of `k` up to 32512 (R8.6); under DTX4 a multiple of `k` up to 32768 (R9.3). The default is 960 |
-| `-tT` | under DTX4, the cap: the most tokens a refill of `P` rows of the first pass reads, 0 to 65535 (R9.5). The writer works out `P` as the packager does (abi.md 4). The default is 0, no cap |
+| `-kK` | the unit a DTX2 column or a DTX3 to DTX5 live column is packed at, and `R` times the width divides by it (R5.6, R8.9, R9.7). The default is 1 |
+| `-mN` | the ring a DTX2 column unpacks through, in bytes, 1 to 65535 (R5.4); under DTX3 a live column's, a multiple of `k` up to 32512 (R8.6); under DTX4 and DTX5 a multiple of `k` up to 32768 (R9.3). The default is 960, and 96 under DTX5 |
+| `-tT` | under DTX4 and DTX5, the cap: the most tokens a refill of `P` rows of the first pass reads, 0 to 65535 (R9.5). The writer works out `P` as the packager does (abi.md 4). The default is 0, no cap |
+| `-dD` | under DTX5, the most calls open at once in a live column's stream, 1 to 255 (R10.1). The payload records the deepest a column reaches. The default is 6 |
 | `-pPACKER` | an ST4 executable to pack with, instead of the copy in this repository. Nothing needs one: name it to pack with a build newer than the copy |
 | `-copies[S]` | a match beyond the ring copies from the column's literal stream, and `-copiesS` searches `S` seconds for a better parse. It reaches the packer as `-c`. Under DTX2 every column is packed with it; under DTX3 each live column is packed with it and without, and the smaller kept. YMX spells it the same way |
 
-`-k` and `-m` reach a DTX2, DTX3 or DTX4 file alone, `-p` and `-copies` a
-DTX2 or DTX3 file, and `-t` a DTX4 file: the other variants leave every
-column as it is. Every ST4 column is packed with `-l65535` as well (abi.md
+`-k` and `-m` reach a DTX2 to DTX5 file alone, `-p` and `-copies` a DTX2
+or DTX3 file, `-t` a DTX4 or DTX5 file, and `-d` a DTX5 file: the other
+variants leave every column as it is. Every ST4 column is packed with `-l65535` as well (abi.md
 5). Under DTX3 and DTX4 the writer finds the constant columns itself, a
 column whose values are equal, and writes each as its value (SPEC.md 2.4
 and 2.5). A DTX4 live column is packed by MAAT with copies of the stream
-and calls of earlier tokens, which its one decoder a unit reads.
+and calls of earlier tokens, which its one decoder a unit reads, and a
+DTX5 live column the same with calls inside a call.
 
 ### The text
 
@@ -161,15 +163,16 @@ Reading a table, in `dtx-write`, `dtx-package` and `dtx-blobs` alike:
 | a cell X that is not a number | `"X", which is not a number` |
 | a value V outside the range of 1, 2 and 4 bytes | `V, which is outside the range of 1, 2 and 4 bytes` |
 
-Writing a DTX2, DTX3 or DTX4 table, in `dtx-write` and `dtx-package`:
+Writing a DTX2 to DTX5 table, in `dtx-write` and `dtx-package`:
 
 | condition | reported as |
 |---|---|
 | `-kK` with K other than 1, 2 or 4 | `k is 1, 2 or 4, not K` |
 | `RR` times the width no unit at that `k` | `the table repeats at row N, which is byte A of a column and not a unit of one at k of K: RR times the width divides by k (R5.11)` |
 | a replayed loop of L rows under the period P a refill needs | `a replayed loop of L rows is under the period of P: a refill meets one mark at most` |
-| a DTX4 cap T outside 0 to 65535 | `the cap is 0 to 65535, not T` |
-| a DTX4 cap at a ring no period meets | `no period from C of C up meets N of N and k of K: N divides by P times the width, is at least twice that, and the budget is a whole number of units` |
+| a DTX4 or DTX5 cap T outside 0 to 65535 | `the cap is 0 to 65535, not T` |
+| a DTX5 `D` outside 1 to 255 | `D is 1 to 255, not D` |
+| a DTX4 or DTX5 cap at a ring no period meets | `no period from C of C up meets N of N and k of K: N divides by P times the width, is at least twice that, and the budget is a whole number of units` |
 
 Either tool:
 
