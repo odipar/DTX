@@ -52,7 +52,9 @@ under 0.14.0. Files of DTX0 to DTX4 read as they did.
   at init and placing each slot's stack at the seed (BINARIES.md).
 - **The three trees** write the depths, read them, and count the stacks
   from them. A slot whose stream does not contain a call has a depth of
-  0 and a stack of 0 bytes.
+  0 and a stack of 0 bytes. The Go module requires
+  `github.com/odipar/maat/go` v0.2.1, whose packer is 0.2.0's, so a
+  stream packs to the bytes 0.14.0 writes.
 
 The forty-nine images of DTX0 to DTX4 are the bytes of 0.14.0.
 
