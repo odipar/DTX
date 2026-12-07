@@ -299,7 +299,7 @@ final class PackagerTest {
     }
 
     @Test
-    void aDtx5StateBlockHasAStackOfDCallsASlotBeforeTheRings() {
+    void aDtx5StateBlockHasAStackOfEachSlotsDepthBeforeTheRings() {
         StringBuilder text = new StringBuilder();
         for (int r = 0; r < 256; r++) {
             text.append(r % 37).append(',').append(r % 37 * 7 % 251)
@@ -308,14 +308,51 @@ final class PackagerTest {
         byte[] file = Dtx4.write5(Csv.table(text.toString(), 1), 1, 96, 0, 6);
         Dtx.Header header = Dtx.header(file);
         Packager.Packed given = Packager.given(file, header);
-        int depth = Dtx4.payload(file).depth();
-        assertEquals(depth, given.depth(), "the packager reads D at +8");
-        assertEquals(72 + 48 * 3 + 8 * depth * 2,
+        Dtx4.Payload payload = Dtx4.payload(file);
+        assertEquals(payload.depth(), given.depth(), "the packager reads D at +8");
+        int stacked = payload.depth(0) + payload.depth(1);
+        assertEquals(stacked, given.stacked(),
+                "the packager sums the depths behind the records");
+        assertEquals(72 + 48 * 3 + 4 * stacked,
                 Packager.ring(header, given),
                 "the rings follow two slots' decoder states, the idle state"
-                        + " and a stack of 8D bytes a slot");
-        assertEquals(72 + 48 * 3 + 8 * depth * 2 + 96 * 2,
+                        + " and a stack of 4 bytes a call of each slot's depth");
+        assertEquals(72 + 48 * 3 + 4 * stacked + 96 * 2,
                 Packager.stateBytes(header, given), "a ring a slot");
+    }
+
+    /**
+     * 0 for a column of random bytes, which does not call, more for a column
+     * that repeats a phrase longer than the ring, and {@code D} the deepest
+     * of them; a reader rejects a {@code D} that is not.
+     */
+    @Test
+    void aDtx5PayloadHasTheDepthOfEachSlotBehindTheRecords() {
+        int[] phrase = new int[150];
+        int seed = 7;
+        for (int i = 0; i < phrase.length; i++) {
+            seed = seed * 1103515245 + 12345;
+            phrase[i] = (seed >>> 16) & 0xFF;
+        }
+        StringBuilder text = new StringBuilder();
+        for (int r = 0; r < 1024; r++) {
+            seed = seed * 1103515245 + 12345;
+            text.append((seed >>> 16) & 0xFF).append(',')
+                    .append(phrase[r % 150]).append('\n');
+        }
+        byte[] file = Dtx4.write5(Csv.table(text.toString(), 1), 1, 96, 0, 6);
+        Dtx4.Payload payload = Dtx4.payload(file);
+        assertEquals(0, payload.depth(0), "a column of random bytes does not call");
+        assertTrue(payload.depth(1) > 0, "a column that repeats a phrase has calls");
+        assertEquals(Math.max(1, payload.depth(1)), payload.depth(),
+                "D is the deepest of the slots' depths");
+        assertEquals(payload.depth(1), payload.stacked(),
+                "the stacks are the depths summed");
+        file[Dtx.HEADER + 9]++;
+        String said = assertThrows(IllegalArgumentException.class,
+                () -> Dtx4.payload(file)).getMessage();
+        assertTrue(said != null && said.contains("the deepest of the slots' depths"),
+                "a D past the deepest: " + said);
     }
 
     /** {@code DTX_DECODERS} as 68k/DTX2.S equates it. */

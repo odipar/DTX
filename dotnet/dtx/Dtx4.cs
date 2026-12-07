@@ -134,7 +134,7 @@ public static class Dtx4
                 MaatPacker.Result packed = MaatPacker.Pack(table.Column(column[j]),
                         options);
                 stream[j] = packed.File[MaatFormat.HeaderSize..];
-                deep[j] = packed.Depth;
+                deep[j] = packed.Calls > 0 ? packed.Depth : 0;
             });
         }
         catch (AggregateException failed) when (failed.InnerExceptions.Count > 0)
@@ -148,11 +148,16 @@ public static class Dtx4
         int map = variant == Format.Dtx5 ? MapAt5 : MapAt;
 
         // SPEC.md 2.5: N, k, the flags, L, the cap, under DTX5 D (2.6), the
-        // map, the constant values up to a long, a record a slot, then each
-        // slot's stream on a long.
+        // map, the constant values up to a long, a record a slot, under DTX5
+        // a depth a slot, then each slot's stream on a long.
         int records = Format.Align(map + columns + width * (columns - count), 4);
         int[] at = new int[count];
         int next = records + Record * count;
+        int depths = next;
+        if (variant == Format.Dtx5)
+        {
+            next += count;
+        }
         for (int j = 0; j < count; j++)
         {
             next = Format.Align(next, 4);
@@ -189,6 +194,10 @@ public static class Dtx4
         for (int j = 0; j < count; j++)
         {
             Format.PutLong(out_, p + records + Record * j, at[j]);
+            if (variant == Format.Dtx5)
+            {
+                out_[p + depths + j] = (byte)deep[j];
+            }
             stream[j].CopyTo(out_, p + at[j]);
         }
         return out_;
@@ -197,12 +206,21 @@ public static class Dtx4
     /// <summary>
     /// What a DTX4 or DTX5 payload defines, SPEC.md 2.5 and 2.6: the ring,
     /// the unit, the replayed flag, the cap, D (1 under DTX4), the column
-    /// map, a constant column's value in its column, and where slot j's
-    /// stream begins, from the payload's first byte.
+    /// map, a constant column's value in its column, where slot j's stream
+    /// begins, from the payload's first byte, and under DTX5 the most calls
+    /// open at once in each slot's stream, empty under DTX4.
     /// </summary>
     public sealed record Payload(int Ring, int Unit, bool Replayed, int Cap,
-            int Depth, int[] Map, long[] Constants, int[] Records)
+            int Depth, int[] Map, long[] Constants, int[] Records, int[] Depths)
     {
+        /// <summary>Slot j's depth: the most calls open at once in its
+        /// stream, 0 to D under DTX5, and 1 under DTX4.</summary>
+        public int SlotDepth(int j) => Depths.Length == 0 ? 1 : Depths[j];
+
+        /// <summary>The open calls of every slot's stack together: under
+        /// DTX5 the depths of the slots summed, and 0 under DTX4.</summary>
+        public int Stacked => Depths.Sum();
+
         /// <summary>L, the live columns.</summary>
         public int Live => Records.Length;
 
@@ -303,6 +321,28 @@ public static class Dtx4
         int records = Format.Align(map0 + columns + width * (columns - live), 4);
         int[] record = new int[live];
         int last = records + Record * live;
+        int[] depths = Array.Empty<int>();
+        if (five)
+        {
+            if (p + last + live > file.Length)
+            {
+                throw new ArgumentException("the slots' depths are past the"
+                        + " file's end");
+            }
+            depths = new int[live];
+            int deepest = 1;
+            for (int j = 0; j < live; j++)
+            {
+                depths[j] = file[p + last + j];
+                deepest = Math.Max(deepest, depths[j]);
+            }
+            if (deepest != depth)
+            {
+                throw new ArgumentException($"D is {deepest}, the deepest of the"
+                        + $" slots' depths or 1, not {depth}");
+            }
+            last += live;
+        }
         for (int j = 0; j < live; j++)
         {
             int at = p + records + Record * j;
@@ -325,7 +365,7 @@ public static class Dtx4
             last = record[j];
         }
         return new Payload(ring, unit, (flags & ReplayedFlag) != 0, cap, depth,
-                map, constants, record);
+                map, constants, record, depths);
     }
 
     /// <summary>
@@ -386,7 +426,7 @@ public static class Dtx4
             byte[] stream = file[from..(from + payload.Bytes(j, file.Length - p))];
             MaatFormat.File set = new(unit, bytes,
                     payload.Replayed ? header.Repeat * width : MaatFormat.NoRewind,
-                    ring / unit, 0, 0, payload.Depth, stream);
+                    ring / unit, 0, 0, Math.Max(1, payload.SlotDepth(j)), stream);
             byte[] out_;
             try
             {

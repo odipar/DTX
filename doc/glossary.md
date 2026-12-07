@@ -14,9 +14,10 @@ same change (requirements.md, R0.6 to R0.9).
 | constant column | A column whose `R` values are equal, which a DTX3 to DTX5 payload has as its value once, with neither ring nor decoder. | SPEC.md 2.4 to 2.6 |
 | copy code | The part of an ST4 decoder that copies from a column's literal stream. A decoder is built with it or without, and the flags byte marks which a payload needs. | SPEC.md 2.3 |
 | cursor | What advances to a next row and has its place in the table. | terminology.md, tables, rows and columns |
-| `D` | The word at +8 of a DTX5 payload: the most calls open at once in a live column's MAAT stream, 1 to 255. | SPEC.md 2.6 |
+| `D` | The word at +8 of a DTX5 payload: the deepest of the slots' depths, or 1 where no slot has a call, 1 to 255. | SPEC.md 2.6 |
 | data set | One column of a DTX2 payload, packed with ST4: its ST4 header, and the length of what it unpacks to. | SPEC.md 2.3 |
 | decoder state | The eight longs a column's decoder is saved in between refills, with its ring's end, where its registers go at a loop, its budget, its phase and its mark: 48 bytes of a packaged DTX2 reader's state block, one a turn, and of a DTX3 to DTX5 reader's, one a slot and the idle state. | abi.md 3 |
+| depth | A byte of a DTX5 payload a slot, behind the stream records: the most calls open at once in the slot's MAAT stream, 0 to `D`. The slot's stack in the state block is 4 bytes for each of those calls. | SPEC.md 2.6, abi.md 3 |
 | DTX | This format: a table of `R` rows and `C` columns. The table is data, and a reader of it is code. | README.md |
 | format block | The 28 bytes at +16 of an image: the variant, the state block's bytes, where the table and the column table are, the row's bytes, `P`, `N`, `k`, `W` and the stride. | abi.md 1 |
 | header | The 16 bytes before a payload: `DTX`, the variant, and the metadata. | SPEC.md 1 |

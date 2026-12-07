@@ -68,12 +68,13 @@
 ; A TABLE OF CONSTANT COLUMNS ALONE has L of 0: init skips the seed, every
 ; turn is idle, and a caller reads every value of a row out of the payload.
 ;
-; DTX5 is DTX4 with D, the most calls open at once, at +8 of the payload and
-; the column map at +10 (SPEC.md 2.6). DTX5.S sets DTX_VARIANT to 5 and
-; MAAT_DEPTH above 1 and includes this file: MAAT_wrap.S then keeps the open
-; calls of a slot on a stack in the state block, 8D bytes a slot, which init
-; places and the seed points a5 at. Every other line is DTX4's, and a DTX4
-; build assembles to the bytes it did before DTX5.
+; DTX5 is DTX4 with D, the most calls open at once, at +8 of the payload,
+; the column map at +10, and a depth a slot behind the stream records
+; (SPEC.md 2.6). DTX5.S sets DTX_VARIANT to 5 and MAAT_DEPTH above 1 and
+; includes this file: MAAT_wrap.S then keeps the open calls of a slot on a
+; stack in the state block, 4 bytes for each call of the slot's depth,
+; which init places and the seed points a5 at. Every other line is DTX4's,
+; and a DTX4 build assembles to the bytes it did before DTX5.
 ; -----------------------------------------------------------------------------
 
         .if     ^^defined DTX_VARIANT
@@ -118,8 +119,9 @@ DTX_NEXT            equ     56              ; the decoder state whose turn
                                             ; the next row is
 DTX_RING0           equ     60              ; slot 0's ring, the pointer's
 DTX_RINGEND0        equ     64              ; one past its last byte
-DTX_STACKFIG        equ     68              ; under DTX5, 8D: the bytes of
-                                            ; a slot's stack, a word
+DTX_STACKFIG        equ     68              ; under DTX5, the bytes of the
+                                            ; stacks of the slots a seed has
+                                            ; seeded, and 0 between seeds
 DTX_DECODERS        equ     72
 
 ; Where the column map is in the payload: behind the cap under DTX4, and
@@ -344,11 +346,19 @@ seed_slot:
         adda.l  (a3),a0                 ; the slot's stream
         move.w  DTX_NFIG+2(a6),d3       ; N, a ring's bytes, in a word
         .if     DTX_VARIANT=5
-        move.w  DTX_FILL(a6),d4
-        mulu.w  DTX_STACKFIG(a6),d4     ; the stacks of the slots before
+        movea.l DTX_RECORDS(a6),a5
+        move.w  DTX_LFIG(a6),d4
+        add.w   d4,d4
+        add.w   d4,d4                   ; the depths behind the records,
+        add.w   DTX_FILL(a6),d4         ; a byte a slot
+        moveq   #0,d5
+        move.b  (a5,d4.w),d5
+        add.w   d5,d5
+        add.w   d5,d5                   ; 4 bytes an open call
         movea.l a6,a5
         adda.l  DTX_RINGS(a6),a5
-        suba.l  d4,a5                   ; where the slot's stack ends
+        suba.l  DTX_STACKFIG(a6),a5     ; where the slot's stack ends,
+        add.l   d5,DTX_STACKFIG(a6)     ; below the stacks of the slots before
         .endif
         bsr     MAAT_init
         movea.l (a7)+,a3                ; the state
@@ -378,6 +388,9 @@ seed_slot:
 seed_idle:
         bsr     DTX_state               ; the state of slot L
         clr.w   DTX_D_BUDGET(a3)
+        .if     DTX_VARIANT=5
+        clr.l   DTX_STACKFIG(a6)        ; for the seed of a jump
+        .endif
 
 ; The seed left every slot a period's rows, or R, which the count
 ; starts from; the first turn is slot 0's, and a period of turns is to
@@ -430,14 +443,28 @@ DTX_init:
         addi.w  #DTX_DECODERS,d2
 
 ; Under DTX5 the stacks of open calls come between the idle state and the
-; rings, 8D bytes a slot and slot 0's last: slot j's stack ends 8D times j
-; bytes before the rings, and grows down from there.
+; rings, 4 bytes for each call of a slot's depth, and slot 0's last: slot
+; j's stack ends the stacks of slots 0 to j minus one before the rings, and
+; grows down from there.
         .if     DTX_VARIANT=5
-        move.w  8(a1),d3                ; D
-        lsl.w   #3,d3                   ; 8 bytes an open call
-        move.w  d3,DTX_STACKFIG(a6)
-        mulu.w  d1,d3                   ; a stack a slot
+        movea.l DTX_RECORDS(a6),a4
+        move.w  d1,d4
+        add.w   d4,d4
+        add.w   d4,d4
+        adda.w  d4,a4                   ; the depths, a byte a slot
+        moveq   #0,d3
+        moveq   #0,d5
+        move.w  d1,d4
+        bra.s   .summed
+.slot:
+        move.b  (a4)+,d5
+        add.l   d5,d3                   ; the open calls of every stack
+.summed:
+        dbf     d4,.slot
+        add.l   d3,d3
+        add.l   d3,d3                   ; 4 bytes an open call
         add.l   d3,d2
+        clr.l   DTX_STACKFIG(a6)        ; for the first seed
         .endif
         move.l  d2,DTX_RINGS(a6)
         add.l   a6,d2

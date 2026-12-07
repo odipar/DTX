@@ -327,7 +327,7 @@ read `C`.
 | +56 | 4 | the decoder state whose turn the next row is |
 | +60 | 4 | column 0's ring, the pointer ring |
 | +64 | 4 | one past its last byte |
-| +68 | 2 | under DTX5 8`D`, the bytes of a slot's stack of open calls; unused under DTX2 to DTX4 |
+| +68 | 4 | under DTX5 the bytes of the stacks of the slots a seed has seeded, 0 between seeds; unused under DTX2 to DTX4 |
 | +70 | 2 | unused |
 
 The rows produced grow at each period's end, by `P` or by what is left to
@@ -354,7 +354,7 @@ refill reads. ST4 and MAAT keep different values in the eight:
 | +12 | `a0`, the position in stream A | `a0`, the next byte of the stream |
 | +16 | `a1`, the write pointer | `a1`, the write pointer |
 | +20 | `a2`, the position in stream B | `a2`, the stream source of a literal run or a copy |
-| +24 | `a4`, the position in stream C | `a4`, where the span of a call ends, or 0; under DTX5 the innermost open call's |
+| +24 | `a4`, the position in stream C | `a4`, where the span of a call ends, or 0; under DTX5 the innermost open call's, and outside a call 0 or an address below `a0` |
 | +28 | `a5`, the position in stream D | `a5`, where the stream goes on behind a call; under DTX5 the top of the slot's stack of open calls |
 
 | at in the decoder state | contains |
@@ -375,14 +375,17 @@ Under DTX3 to DTX5 one such state follows the last slot's, the **idle
 state**: every turn past `L` minus one reads it and leaves the next state
 where it is, so `P` minus `L` idle turns cost one state.
 
-Under DTX5 the stacks of open calls follow the idle state, 8`D` bytes a
-slot, `D` read out of the payload at +8 (SPEC.md 2.6). Slot 0's is the last
-of them, so slot `j`'s stack ends 8`D` times `j` bytes before the rings.
-Init writes 8`D` at +68, and the seed puts the end of the slot's stack in
-the slot's `a5` before `MAAT_init`, which leaves it as it is. A call pushes
-the end of the span around it and the position behind the call, 8 bytes,
-and the end of its span pops them, so a slot uses 8`D` bytes at most. A
-pass that is replayed puts the eight registers away and back as under
+Under DTX5 the stacks of open calls follow the idle state, 4 bytes for
+each call of a slot's depth, the depths read out of the payload behind the
+stream records (SPEC.md 2.6). Init sums the depths to place the rings.
+Slot 0's stack is the last of them, so slot `j`'s ends the stacks of slots
+0 to `j` minus one before the rings: the seed keeps their bytes at +68
+and puts the end of the slot's stack in the slot's `a5` before
+`MAAT_init`, which leaves it as it is. A call pushes two words, 4 bytes:
+how far past the position behind the call the span around it ends, and
+how far that position is past the end of the call's span. The end of its
+span pops them, so a slot uses 4 bytes for each call of its depth at most.
+A pass that is replayed puts the eight registers away and back as under
 DTX4: at MAAT's format version 2 no call is open at the loop's row, so the
 stack is empty there, and the bytes of the stacks keep their value.
 
@@ -395,8 +398,9 @@ Sizes: DTX0 and DTX1 12 bytes, at every width and every `C`. DTX2 72 plus
 48`P` plus `NC`, and 32`C` more where a pass is replayed, for a copy of the
 registers a column behind the rings. DTX3 and DTX4 72 plus 48 times `L`
 plus 1, plus `NL`, and 32`L` more where a pass is replayed. DTX5 that of
-DTX4 plus 8`DL`, for the stacks: 72 plus 48 times `L` plus 1, plus 8`DL`,
-plus `NL`, and 32`L` more where a pass is replayed.
+DTX4 plus 4`S`, for the stacks, `S` the slots' depths summed: 72 plus 48
+times `L` plus 1, plus 4`S`, plus `NL`, and 32`L` more where a pass is
+replayed.
 
 ---
 
@@ -495,7 +499,7 @@ DTX4 payload does not define a copies flag.
 Under DTX5 the carried decoder is the same file built at `MAAT_UNIT` equal
 to `k` and a `MAAT_DEPTH` above 1, which keeps the open calls on the stack
 section 3 lays out. That code is the same at every `MAAT_DEPTH` above 1,
-and the payload's `D` sets the room init reserves, so one build a unit
+and the slots' depths set the room init reserves, so one build a unit
 reads a payload of any `D`.
 
 A column may be packed with `-c` as well, so that a match beyond the ring
@@ -584,9 +588,9 @@ costs is the caller's, one move a column.
 10. DTX2 and DTX3: ST4_wrap's assumptions 1 to 7 are met, which the packer
     options set up and the packager's checks verify. DTX4: MAAT_wrap's
     assumptions 1 to 4 are met, which the writer's options set up. DTX5:
-    those four as well, every slot's stream opens `D` calls at once at
-    most, and no call is open at the loop's row, MAAT_wrap's 5 and 6 with
-    the payload's `D` in place of `MAAT_DEPTH`.
+    those four as well, every slot's stream has at most its depth of calls
+    open at once, and no call is open at the loop's row, MAAT_wrap's 5 and
+    6 with the slot's depth in place of `MAAT_DEPTH`.
 11. DTX3 and DTX4: a caller reads a live column at its slot's displacement
     and a constant column out of the payload, as the column map defines.
 

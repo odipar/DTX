@@ -140,17 +140,21 @@ public final class Dtx4 {
             byte[] file = packed.file();
             stream[j] = Arrays.copyOfRange(file, MaatFormat.HEADER_SIZE,
                     file.length);
-            deep[j] = packed.depth();
+            deep[j] = packed.calls() > 0 ? packed.depth() : 0;
         });
         int deepest = Math.max(1, Arrays.stream(deep).max().orElse(1));
         int map = variant == Dtx.DTX5 ? MAP5 : MAP;
 
         // SPEC.md 2.5: N, k, the flags, L, the cap, under DTX5 D (2.6), the
-        // map, the constant values up to a long, a record a slot, then each
-        // slot's stream on a long.
+        // map, the constant values up to a long, a record a slot, under DTX5
+        // a depth a slot, then each slot's stream on a long.
         int records = Dtx.align(map + columns + width * (columns - count), 4);
         int[] at = new int[count];
         int next = records + RECORD * count;
+        int depths = next;
+        if (variant == Dtx.DTX5) {
+            next += count;
+        }
         for (int j = 0; j < count; j++) {
             next = Dtx.align(next, 4);
             at[j] = next;
@@ -180,6 +184,9 @@ public final class Dtx4 {
         }
         for (int j = 0; j < count; j++) {
             Dtx.putLong(out, p + records + RECORD * j, at[j]);
+            if (variant == Dtx.DTX5) {
+                out[p + depths + j] = (byte) deep[j];
+            }
             System.arraycopy(stream[j], 0, out, p + at[j], stream[j].length);
         }
         return out;
@@ -206,9 +213,28 @@ public final class Dtx4 {
      *     live column's
      * @param records where slot {@code j}'s stream begins, from the
      *     payload's first byte
+     * @param depths under DTX5 the most calls open at once in each slot's
+     *     stream, and empty under DTX4
      */
     public record Payload(int ring, int unit, boolean replayed, int cap,
-            int depth, int[] map, long[] constants, int[] records) {
+            int depth, int[] map, long[] constants, int[] records,
+            int[] depths) {
+
+        /**
+         * Slot {@code j}'s depth: the most calls open at once in its
+         * stream, 0 to {@code D} under DTX5, and 1 under DTX4.
+         */
+        public int depth(int j) {
+            return depths.length == 0 ? 1 : depths[j];
+        }
+
+        /**
+         * The open calls of every slot's stack together: under DTX5 the
+         * depths of the slots summed, and 0 under DTX4.
+         */
+        public int stacked() {
+            return Arrays.stream(depths).sum();
+        }
 
         /** {@code L}, the live columns. */
         public int live() {
@@ -245,8 +271,9 @@ public final class Dtx4 {
     /**
      * What a DTX4 or DTX5 payload defines, checked against the rules
      * SPEC.md 2.5 and 2.6 lay down for it: {@code L} at most {@code C},
-     * under DTX5 a {@code D} of 1 to 255, the slots of the live columns 0 to
-     * {@code L} minus one in column order, and every stream inside the
+     * under DTX5 a {@code D} of 1 to 255 and the deepest of the slots'
+     * depths, or 1 where no slot has a call, the slots of the live columns 0
+     * to {@code L} minus one in column order, and every stream inside the
      * file, in order, on a long.
      *
      * @throws IllegalArgumentException naming the rule the payload breaks
@@ -307,6 +334,25 @@ public final class Dtx4 {
         int records = Dtx.align(map0 + columns + width * (columns - live), 4);
         int[] record = new int[live];
         int last = records + RECORD * live;
+        int[] depths = new int[0];
+        if (five) {
+            if (p + last + live > file.length) {
+                throw new IllegalArgumentException("the slots' depths are"
+                        + " past the file's end");
+            }
+            depths = new int[live];
+            int deepest = 1;
+            for (int j = 0; j < live; j++) {
+                depths[j] = file[p + last + j] & 0xFF;
+                deepest = Math.max(deepest, depths[j]);
+            }
+            if (deepest != depth) {
+                throw new IllegalArgumentException("D is " + deepest
+                        + ", the deepest of the slots' depths or 1, not "
+                        + depth);
+            }
+            last += live;
+        }
         for (int j = 0; j < live; j++) {
             int at = p + records + RECORD * j;
             if (at + 4 > file.length) {
@@ -326,7 +372,7 @@ public final class Dtx4 {
             last = record[j];
         }
         return new Payload(ring, unit, (flags & REPLAYED) != 0, cap, depth,
-                map, constants, record);
+                map, constants, record, depths);
     }
 
     /**
@@ -382,7 +428,7 @@ public final class Dtx4 {
             MaatFormat.File set = new MaatFormat.File(unit, bytes,
                     payload.replayed() ? header.repeat() * width
                             : MaatFormat.NO_REWIND,
-                    ring / unit, 0, 0, payload.depth(), stream);
+                    ring / unit, 0, 0, Math.max(1, payload.depth(j)), stream);
             byte[] out;
             try {
                 out = MaatDecoder.decode(set, 1);

@@ -216,10 +216,10 @@ defines for a caller reading the file.
 A DTX2 image needs more of the caller: its state block contains a decoder
 state a turn and a ring a column, so it runs to `NC` bytes and more. A
 DTX3 or DTX4 image's has a decoder state and a ring a live column and the
-idle state, so `NL` bytes and more, and a DTX5 image's a stack of `D` open
-calls a live column besides, `8DL` bytes. The packager forms the period
-from the table and fails the package where none meets every rule abi.md 4
-defines, naming the rule and the figures that break it.
+idle state, so `NL` bytes and more, and a DTX5 image's a stack a live
+column besides, 4 bytes for each call of its depth. The packager forms the
+period from the table and fails the package where none meets every rule
+abi.md 4 defines, naming the rule and the figures that break it.
 
 ## Build the images
 

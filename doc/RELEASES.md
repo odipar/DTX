@@ -32,6 +32,32 @@ build.
 
 ## Published
 
+### 0.15.0, 2026-12-07
+
+<https://github.com/odipar/DTX/releases/tag/v0.15.0>, built from the commit
+tagged `v0.15.0`.
+
+What a caller reads: DTX5 has a byte a slot behind the stream records, the
+slot's depth, the most calls open at once in its stream, and `D` at +8 is
+the deepest of them, or 1 where no slot has a call (SPEC.md 2.6). A DTX5
+file of 0.14.0 does not read under 0.15.0, and one of 0.15.0 does not read
+under 0.14.0. Files of DTX0 to DTX4 read as they did.
+
+- **The 68000 reader.** MAAT 0.2.1's `MAAT_wrap.S`, which keeps an open
+  call in 4 bytes where it kept it in 8, and init sizes each slot's stack
+  by the slot's depth (abi.md 3). The state block of a DTX5 table is
+  DTX4's plus 4S bytes, `S` the slots' depths summed, where it was 8DL.
+- **`dtx-package`.** The nine DTX5 images are 1508 to 1532 bytes, 64
+  bytes longer: 12 for MAAT's push and pop, and 52 for summing the depths
+  at init and placing each slot's stack at the seed (BINARIES.md).
+- **The three trees** write the depths, read them, and count the stacks
+  from them. A slot whose stream does not contain a call has a depth of
+  0 and a stack of 0 bytes. The Go module requires
+  `github.com/odipar/maat/go` v0.2.1, whose packer is 0.2.0's, so a
+  stream packs to the bytes 0.14.0 writes.
+
+The forty-nine images of DTX0 to DTX4 are the bytes of 0.14.0.
+
 ### 0.14.0, 2026-12-06
 
 <https://github.com/odipar/DTX/releases/tag/v0.14.0>, built from the commit
