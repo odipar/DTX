@@ -32,6 +32,33 @@ build.
 
 ## Published
 
+### 0.16.0, 2026-12-07
+
+<https://github.com/odipar/DTX/releases/tag/v0.16.0>, built from the commit
+tagged `v0.16.0`.
+
+What a caller reads: every live DTX5 column is a stream of MAAT format
+version 3, where a call that is the last token of a span goes on in the
+frame of the call around it, and a slot's depth is the most frames open at
+once in its stream (SPEC.md 2.6). A writer packs the streams 0.15.0 packs,
+with depths at most 0.15.0's. A DTX5 file of 0.15.0 reads under 0.16.0;
+one of 0.16.0 may not read under 0.15.0, where a slot's depth is below the
+calls its stream opens at once. Files of DTX0 to DTX4 read as they did.
+
+- **The 68000 reader.** MAAT 0.3.0's `MAAT_wrap.S`, where a call that is
+  the last token of a span adds to the words on top of the stack in place
+  of a push. On the ten tunes of YMXR at 18 settings of unit and ring, the
+  state blocks are 500 to 1,364 bytes smaller, 1,152 at a unit of 2 on the
+  writer's ring. The 99th percentile of the cycles a tick of a tune costs,
+  summed over the ten tunes, moves by -0.24% to +0.01%.
+- **`dtx-package`.** The nine DTX5 images are 1524 to 1548 bytes, 16 bytes
+  longer, for MAAT's fold (BINARIES.md).
+- **The three trees** write each slot's depth as the frames its stream
+  opens, and read every live DTX5 column as MAAT version 3. The Go module
+  requires `github.com/odipar/maat/go` v0.3.0.
+
+The forty-nine images of DTX0 to DTX4 are the bytes of 0.15.0.
+
 ### 0.15.0, 2026-12-07
 
 <https://github.com/odipar/DTX/releases/tag/v0.15.0>, built from the commit

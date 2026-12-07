@@ -60,7 +60,7 @@ public static class Pack
     /// What a packed payload defines: the ring, the unit, whether its
     /// columns contain copies from the literal stream, whether its loop is
     /// replayed, the columns with a ring and a decoder, under DTX5 the most
-    /// calls open at once and the slots' depths summed, each 0 under every
+    /// frames open at once and the slots' depths summed, each 0 under every
     /// other variant, and under DTX2 where each data set begins.
     /// </summary>
     public readonly record struct Packed(int Ring, int Unit, bool Copies,

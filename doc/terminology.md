@@ -85,10 +85,10 @@ token, and a payload may set a **cap** on the tokens a refill of `P` rows
 reads, which keeps the cost of a refill close to its mean (requirements.md,
 R9).
 
-DTX5 is DTX4 with every live column a stream of MAAT format version 2,
-where the span of a call may contain calls, at most `D` open at once. A
-pattern of patterns then costs a call, and a smaller ring keeps the
-columns about as small: a reader keeps `D` open calls a slot in place of
+DTX5 is DTX4 with every live column a stream of MAAT format version 3,
+where the span of a call may contain calls, at most `D` frames open at
+once. A pattern of patterns then costs a call, and a smaller ring keeps
+the columns about as small: a reader keeps `D` frames a slot in place of
 the ring bytes it saves (requirements.md, R10).
 
 ---

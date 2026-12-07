@@ -37,7 +37,7 @@ public final class Dtx {
 
     /**
      * The variant byte of DTX4's layout with {@code D}, every live column a
-     * MAAT stream of version 2.
+     * MAAT stream of version 3.
      */
     public static final int DTX5 = 5;
 

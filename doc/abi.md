@@ -375,18 +375,20 @@ Under DTX3 to DTX5 one such state follows the last slot's, the **idle
 state**: every turn past `L` minus one reads it and leaves the next state
 where it is, so `P` minus `L` idle turns cost one state.
 
-Under DTX5 the stacks of open calls follow the idle state, 4 bytes for
-each call of a slot's depth, the depths read out of the payload behind the
+Under DTX5 the stacks of frames follow the idle state, 4 bytes for
+each frame of a slot's depth, the depths read out of the payload behind the
 stream records (SPEC.md 2.6). Init sums the depths to place the rings.
 Slot 0's stack is the last of them, so slot `j`'s ends the stacks of slots
 0 to `j` minus one before the rings: the seed keeps their bytes at +68
 and puts the end of the slot's stack in the slot's `a5` before
 `MAAT_init`, which leaves it as it is. A call pushes two words, 4 bytes:
 how far past the position behind the call the span around it ends, and
-how far that position is past the end of the call's span. The end of its
-span pops them, so a slot uses 4 bytes for each call of its depth at most.
+how far that position is past the end of the call's span. A call that is
+the last token of a span adds to the words on top in place of a push. The
+end of a span pops two words, so a slot uses 4 bytes for each frame of its
+depth at most.
 A pass that is replayed puts the eight registers away and back as under
-DTX4: at MAAT's format version 2 no call is open at the loop's row, so the
+DTX4: at MAAT's format version 3 no call is open at the loop's row, so the
 stack is empty there, and the bytes of the stacks keep their value.
 
 The rings follow, `N` bytes a column at a stride of `N`, R5.5's one size

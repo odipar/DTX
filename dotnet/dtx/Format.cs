@@ -27,7 +27,7 @@ public static class Format
     public const int Dtx4 = 4;
 
     /// <summary>The variant byte of DTX4's layout with D, every live column
-    /// a MAAT stream of version 2.</summary>
+    /// a MAAT stream of version 3.</summary>
     public const int Dtx5 = 5;
 
     /// <summary>The three bytes a file opens with.</summary>

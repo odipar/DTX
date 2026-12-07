@@ -17,7 +17,7 @@ import org.maat.MaatPacker;
  * the period abi.md 4 defines (R9.5).
  *
  * <p>DTX5 is this layout with {@code D} after the cap, and every live column
- * a stream of MAAT format version 2, where a span may contain calls
+ * a stream of MAAT format version 3, where a span may contain calls
  * (SPEC.md 2.6, R10). This class writes and reads both.
  */
 public final class Dtx4 {
@@ -140,7 +140,7 @@ public final class Dtx4 {
             byte[] file = packed.file();
             stream[j] = Arrays.copyOfRange(file, MaatFormat.HEADER_SIZE,
                     file.length);
-            deep[j] = packed.calls() > 0 ? packed.frames() : 0;
+            deep[j] = packed.calls() > 0 ? packed.depth() : 0;
         });
         int deepest = Math.max(1, Arrays.stream(deep).max().orElse(1));
         int map = variant == Dtx.DTX5 ? MAP5 : MAP;
@@ -213,7 +213,7 @@ public final class Dtx4 {
      *     live column's
      * @param records where slot {@code j}'s stream begins, from the
      *     payload's first byte
-     * @param depths under DTX5 the most calls open at once in each slot's
+     * @param depths under DTX5 the most frames open at once in each slot's
      *     stream, and empty under DTX4
      */
     public record Payload(int ring, int unit, boolean replayed, int cap,
@@ -221,7 +221,7 @@ public final class Dtx4 {
             int[] depths) {
 
         /**
-         * Slot {@code j}'s depth: the most calls open at once in its
+         * Slot {@code j}'s depth: the most frames open at once in its
          * stream, 0 to {@code D} under DTX5, and 1 under DTX4.
          */
         public int depth(int j) {
@@ -392,6 +392,8 @@ public final class Dtx4 {
                     "variant " + header.variant() + " is not DTX4 or DTX5");
         }
         Payload payload = payload(file, header);
+        int version = header.variant() == Dtx.DTX5 ? MaatFormat.VERSION
+                : MaatFormat.FLAT_VERSION;
         int p = header.length();
         int width = header.width();
         int bytes = header.rows() * width;
@@ -428,7 +430,8 @@ public final class Dtx4 {
             MaatFormat.File set = new MaatFormat.File(unit, bytes,
                     payload.replayed() ? header.repeat() * width
                             : MaatFormat.NO_REWIND,
-                    ring / unit, 0, 0, Math.max(1, payload.depth(j)), stream);
+                    ring / unit, 0, 0, Math.max(1, payload.depth(j)), version,
+                    stream);
             byte[] out;
             try {
                 out = MaatDecoder.decode(set, 1);

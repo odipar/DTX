@@ -13,7 +13,7 @@ using Maat;
 /// period abi.md 4 defines (R9.5).</para>
 ///
 /// <para>DTX5 is this layout with D after the cap, and every live column a
-/// stream of MAAT format version 2, where a span may contain calls (SPEC.md
+/// stream of MAAT format version 3, where a span may contain calls (SPEC.md
 /// 2.6, R10). This class writes and reads both.</para>
 /// </summary>
 public static class Dtx4
@@ -134,7 +134,7 @@ public static class Dtx4
                 MaatPacker.Result packed = MaatPacker.Pack(table.Column(column[j]),
                         options);
                 stream[j] = packed.File[MaatFormat.HeaderSize..];
-                deep[j] = packed.Calls > 0 ? packed.Frames : 0;
+                deep[j] = packed.Calls > 0 ? packed.Depth : 0;
             });
         }
         catch (AggregateException failed) when (failed.InnerExceptions.Count > 0)
@@ -207,13 +207,13 @@ public static class Dtx4
     /// What a DTX4 or DTX5 payload defines, SPEC.md 2.5 and 2.6: the ring,
     /// the unit, the replayed flag, the cap, D (1 under DTX4), the column
     /// map, a constant column's value in its column, where slot j's stream
-    /// begins, from the payload's first byte, and under DTX5 the most calls
+    /// begins, from the payload's first byte, and under DTX5 the most frames
     /// open at once in each slot's stream, empty under DTX4.
     /// </summary>
     public sealed record Payload(int Ring, int Unit, bool Replayed, int Cap,
             int Depth, int[] Map, long[] Constants, int[] Records, int[] Depths)
     {
-        /// <summary>Slot j's depth: the most calls open at once in its
+        /// <summary>Slot j's depth: the most frames open at once in its
         /// stream, 0 to D under DTX5, and 1 under DTX4.</summary>
         public int SlotDepth(int j) => Depths.Length == 0 ? 1 : Depths[j];
 
@@ -386,6 +386,8 @@ public static class Dtx4
                     + " or DTX5");
         }
         Payload payload = ReadPayload(file, header);
+        int version = header.Variant == Format.Dtx5 ? MaatFormat.Version
+                : MaatFormat.FlatVersion;
         int p = header.Length;
         int width = header.Width;
         int bytes = header.Rows * width;
@@ -426,7 +428,8 @@ public static class Dtx4
             byte[] stream = file[from..(from + payload.Bytes(j, file.Length - p))];
             MaatFormat.File set = new(unit, bytes,
                     payload.Replayed ? header.Repeat * width : MaatFormat.NoRewind,
-                    ring / unit, 0, 0, Math.Max(1, payload.SlotDepth(j)), stream);
+                    ring / unit, 0, 0, Math.Max(1, payload.SlotDepth(j)), version,
+                    stream);
             byte[] out_;
             try
             {

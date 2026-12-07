@@ -17,9 +17,10 @@ same change (requirements.md, R0.6 to R0.9).
 | `D` | The word at +8 of a DTX5 payload: the deepest of the slots' depths, or 1 where no slot has a call, 1 to 255. | SPEC.md 2.6 |
 | data set | One column of a DTX2 payload, packed with ST4: its ST4 header, and the length of what it unpacks to. | SPEC.md 2.3 |
 | decoder state | The eight longs a column's decoder is saved in between refills, with its ring's end, where its registers go at a loop, its budget, its phase and its mark: 48 bytes of a packaged DTX2 reader's state block, one a turn, and of a DTX3 to DTX5 reader's, one a slot and the idle state. | abi.md 3 |
-| depth | A byte of a DTX5 payload a slot, behind the stream records: the most calls open at once in the slot's MAAT stream, 0 to `D`. The slot's stack in the state block is 4 bytes for each of those calls. | SPEC.md 2.6, abi.md 3 |
+| depth | A byte of a DTX5 payload a slot, behind the stream records: the most frames open at once in the slot's MAAT stream, 0 to `D`. The slot's stack in the state block is 4 bytes for each of those frames. | SPEC.md 2.6, abi.md 3 |
 | DTX | This format: a table of `R` rows and `C` columns. The table is data, and a reader of it is code. | README.md |
 | format block | The 28 bytes at +16 of an image: the variant, the state block's bytes, where the table and the column table are, the row's bytes, `P`, `N`, `k`, `W` and the stride. | abi.md 1 |
+| frame | Two positions in a DTX5 slot's MAAT stream: where the span of an open call ends, and where the stream goes on behind it. A call that is the last token of a span goes on in the frame of the call around it. | SPEC.md 2.6, MAAT SPEC.md 3.5 |
 | header | The 16 bytes before a payload: `DTX`, the variant, and the metadata. | SPEC.md 1 |
 | idle state | The decoder state behind a packaged DTX3 to DTX5 reader's last slot's, with a budget of 0, which every turn past the last slot reads. | abi.md 3 |
 | image | A table packaged for the 68000: the code, under DTX2 the column table, and the table's bytes in one file, read through four calls. | abi.md 1 |
@@ -28,7 +29,7 @@ same change (requirements.md, R0.6 to R0.9).
 | literal stream | ST4's run of bytes packed as they are, which a match beyond the ring copies from. | SPEC.md 2.3 |
 | live column | A column of a DTX3 to DTX5 table whose values differ, packed with ST4 under DTX3 and MAAT under DTX4 and DTX5, and read through a ring. | SPEC.md 2.4 to 2.6 |
 | long | Four bytes. An offset is on a long where it divides by 4. | SPEC.md |
-| MAAT | The packer a DTX4 or DTX5 live column is packed with: an LZ of whole-byte tokens, specified in its repository. DTX5's streams are of its format version 2, where a call may be inside a call. | requirements.md R9 and R10, SPEC.md 2.5 and 2.6 |
+| MAAT | The packer a DTX4 or DTX5 live column is packed with: an LZ of whole-byte tokens, specified in its repository. DTX5's streams are of its format version 3, where a call may be inside a call, and a call that is the last token of a span shares the frame of the call around it. | requirements.md R9 and R10, SPEC.md 2.5 and 2.6 |
 | metadata | What describes a table without containing it: `R`, `C`, `RR` and `W`. | terminology.md, tables, rows and columns |
 | `N` | The first two bytes of a DTX2 to DTX5 payload: how big a ring is. | SPEC.md 2.3 to 2.6 |
 | payload | What follows the header: a table's rows in bytes, and in DTX2 the `N`, `k`, the flags and the offsets that reach them, and in DTX3 the `N`, `k`, the flags, `L`, the column map, the constant values and the stream records, and in DTX4 the same with the cap and one long a stream record, and in DTX5 DTX4's with `D` behind the cap. | SPEC.md 2 |

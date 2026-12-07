@@ -250,7 +250,7 @@ func Dtx2From(file []byte, packer Packer, unit, ring int) ([]byte, error) {
 // Packed is a packed payload's figures: the ring, the unit, whether its
 // columns contain copies from the literal stream, whether a reader replays
 // each set's pass, the columns with a ring and a decoder, under DTX5 the
-// most calls open at once and the open calls of every slot's stack
+// most frames open at once and the frames of every slot's stack
 // together, and under DTX2 where each column's data set begins in the
 // payload.
 type Packed struct {
