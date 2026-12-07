@@ -50,8 +50,8 @@ public static class Pack
     public const int PackedHead = 72;
 
     /// <summary>What one open call costs on a DTX5 slot's stack: two
-    /// positions.</summary>
-    public const int Call = 8;
+    /// words, each a distance between two stream positions.</summary>
+    public const int Call = 4;
 
     /// <summary>The state block DTX0 and DTX1 need: the head, and one pointer.</summary>
     public const int Plain = Pointer + 4;
@@ -60,11 +60,11 @@ public static class Pack
     /// What a packed payload defines: the ring, the unit, whether its
     /// columns contain copies from the literal stream, whether its loop is
     /// replayed, the columns with a ring and a decoder, under DTX5 the most
-    /// calls open at once and 0 under every other variant, and under DTX2
-    /// where each data set begins.
+    /// calls open at once and the slots' depths summed, each 0 under every
+    /// other variant, and under DTX2 where each data set begins.
     /// </summary>
     public readonly record struct Packed(int Ring, int Unit, bool Copies,
-            bool Replayed, int Live, int Depth, int[] At);
+            bool Replayed, int Live, int Depth, int Stacked, int[] At);
 
     /// <summary>Whether variant packs its columns, DTX2 to DTX5.</summary>
     public static bool Packs(int variant) =>
@@ -87,7 +87,7 @@ public static class Pack
         {
             Dtx3.Payload payload = Dtx3.ReadPayload(file, header);
             return new Packed(payload.Ring, payload.Unit, payload.Copies,
-                    payload.Replayed, payload.Live, 0, Array.Empty<int>());
+                    payload.Replayed, payload.Live, 0, 0, Array.Empty<int>());
         }
         if (header.Variant == Format.Dtx4 || header.Variant == Format.Dtx5)
         {
@@ -95,9 +95,9 @@ public static class Pack
             return new Packed(payload.Ring, payload.Unit, false, payload.Replayed,
                     payload.Live,
                     header.Variant == Format.Dtx5 ? payload.Depth : 0,
-                    Array.Empty<int>());
+                    payload.Stacked, Array.Empty<int>());
         }
-        return new Packed(0, 0, false, false, 0, 0, Array.Empty<int>());
+        return new Packed(0, 0, false, false, 0, 0, 0, Array.Empty<int>());
     }
 
     /// <summary>
@@ -137,7 +137,7 @@ public static class Pack
         }
         return new Packed(Format.GetWord(file, payload), unit,
                 (file[payload + 3] & Format.CopiesFlag) != 0, replayed,
-                at.Length, 0, at);
+                at.Length, 0, 0, at);
     }
 
     /// <summary>Where the decoder states are in the state block, doc/abi.md 3.</summary>
@@ -146,13 +146,14 @@ public static class Pack
     /// <summary>Where the rings are in the state block: under DTX2 behind
     /// a decoder state a turn, under DTX3 and DTX4 behind a decoder state a
     /// live column and the one every idle turn reads, and under DTX5 behind
-    /// those and a stack of D open calls a live column (abi.md 3).</summary>
+    /// those and a stack a live column of as many open calls as its depth
+    /// (abi.md 3).</summary>
     public static int Ring(Header header, Packed given)
     {
         int period = Period(header, given);
         return Decoders() + State * (Slots(header.Variant)
                 ? given.Live + 1 : period)
-                + Call * given.Depth * given.Live;
+                + Call * given.Stacked;
     }
 
     /// <summary>
@@ -519,7 +520,7 @@ public static class Pack
             throw new ArgumentException(
                     $"the variant is 0 to 5, not {variant}");
         }
-        Packed given = new(0, 0, false, false, 0, 0, Array.Empty<int>());
+        Packed given = new(0, 0, false, false, 0, 0, 0, Array.Empty<int>());
         int period = 1;
         int state = StateBytes(header);
         if (Packs(variant))

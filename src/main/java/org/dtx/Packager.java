@@ -64,8 +64,11 @@ public final class Packager {
     /** What a packed reader's state block contains before its decoder states. */
     static final int PACKED_HEAD = 72;
 
-    /** What one open call costs on a DTX5 slot's stack: two positions. */
-    static final int CALL = 8;
+    /**
+     * What one open call costs on a DTX5 slot's stack: two words, each a
+     * distance between two stream positions.
+     */
+    static final int CALL = 4;
 
     /** The state block DTX0 and DTX1 need: the head, and one pointer. */
     static final int PLAIN = POINTER + 4;
@@ -77,15 +80,15 @@ public final class Packager {
      * What a packed payload defines: the ring, the unit, whether its columns
      * contain copies from the literal stream, whether its loop is replayed,
      * the columns with a ring and a decoder, under DTX5 the most calls open
-     * at once and 0 under every other variant, and under DTX2 where each
-     * data set begins.
+     * at once and the slots' depths summed, each 0 under every other
+     * variant, and under DTX2 where each data set begins.
      */
     record Packed(int ring, int unit, boolean copies, boolean replayed,
-            int live, int depth, int[] at) {}
+            int live, int depth, int stacked, int[] at) {}
 
     /** What a table of a plain variant has: no ring, no unit, no decoder. */
     private static final Packed PLAIN_PAYLOAD =
-            new Packed(0, 0, false, false, 0, 0, new int[0]);
+            new Packed(0, 0, false, false, 0, 0, 0, new int[0]);
 
     /** Whether {@code variant} packs its columns, DTX2 to DTX5. */
     static boolean packs(int variant) {
@@ -108,13 +111,13 @@ public final class Packager {
                 yield new Packed(payload.ring(), payload.unit(), false,
                         payload.replayed(), payload.live(),
                         header.variant() == Dtx.DTX5 ? payload.depth() : 0,
-                        new int[0]);
+                        payload.stacked(), new int[0]);
             }
             case Dtx.DTX3 -> {
                 Dtx3.Payload payload = Dtx3.payload(file, header);
                 yield new Packed(payload.ring(), payload.unit(),
                         payload.copies(), payload.replayed(), payload.live(),
-                        0, new int[0]);
+                        0, 0, new int[0]);
             }
             default -> PLAIN_PAYLOAD;
         };
@@ -155,7 +158,7 @@ public final class Packager {
                         i, said, signature));
             }
         }
-        return new Packed(ring, unit, copies, replayed, at.length, 0, at);
+        return new Packed(ring, unit, copies, replayed, at.length, 0, 0, at);
     }
 
     /**
@@ -261,12 +264,12 @@ public final class Packager {
      * Where the rings are in the state block: under DTX2 behind a decoder
      * state a turn, under DTX3 and DTX4 behind a decoder state a live column
      * and the one every idle turn reads, and under DTX5 behind those and a
-     * stack of {@code D} open calls a live column (abi.md 3).
+     * stack a live column of as many open calls as its depth (abi.md 3).
      */
     static int ring(Dtx.Header header, Packed packed) {
         return decoders() + STATE * (slots(header.variant())
                 ? packed.live() + 1 : period(header, packed))
-                + CALL * packed.depth() * packed.live();
+                + CALL * packed.stacked();
     }
 
     /** log2 of {@code of}, where it is a power of two, or -1. */

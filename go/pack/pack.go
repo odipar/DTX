@@ -56,8 +56,9 @@ const Saved = 32
 // decoder states.
 const PackedHead = 72
 
-// Call is the bytes of one open call on a DTX5 slot's stack: two positions.
-const Call = 8
+// Call is the bytes of one open call on a DTX5 slot's stack: two words,
+// each a distance between two stream positions.
+const Call = 4
 
 // Plain is the state block DTX0 and DTX1 need: the head, and one pointer.
 const Plain = Pointer + 4
@@ -113,7 +114,7 @@ func PayloadOf(file []byte, header dtx.Header) (Packed, error) {
 		}
 		return Packed{Ring: payload.Ring, Unit: payload.Unit,
 			Replayed: payload.Replayed, Live: payload.Live(),
-			Depth: depth}, nil
+			Depth: depth, Stacked: payload.Stacked()}, nil
 	default:
 		return Packed{}, nil
 	}
@@ -128,13 +129,13 @@ func Decoders() int {
 // Ring returns where the rings are in the state block: under DTX2 behind a
 // decoder state a turn, under DTX3 and DTX4 behind a decoder state a live
 // column and the one every idle turn reads, and under DTX5 behind those and
-// a stack of D open calls a live column (abi.md 3).
+// a stack a live column of as many open calls as its depth (abi.md 3).
 func Ring(header dtx.Header, given Packed) (int, error) {
 	period, err := Period(header, given)
 	if err != nil {
 		return 0, err
 	}
-	stacks := Call * given.Depth * given.Live
+	stacks := Call * given.Stacked
 	if Slots(header.Variant) {
 		return Decoders() + State*(given.Live+1) + stacks, nil
 	}

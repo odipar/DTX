@@ -120,7 +120,9 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth int) ([]byte, error) {
 				return
 			}
 			stream[j] = packed.File[maat.HeaderSize:]
-			deep[j] = packed.Depth
+			if packed.Calls > 0 {
+				deep[j] = packed.Depth
+			}
 		}(j)
 	}
 	wait.Wait()
@@ -140,11 +142,15 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth int) ([]byte, error) {
 	}
 
 	// SPEC.md 2.5: N, k, the flags, L, the cap, under DTX5 D (2.6), the map,
-	// the constant values up to a long, a record a slot, then each slot's
-	// stream on a long.
+	// the constant values up to a long, a record a slot, under DTX5 a depth
+	// a slot, then each slot's stream on a long.
 	records := Align(at0+columns+width*(columns-count), 4)
 	at := make([]int, count)
 	next := records + record4*count
+	depths := next
+	if variant == DTX5 {
+		next += count
+	}
 	for j := range stream {
 		next = Align(next, 4)
 		at[j] = next
@@ -178,6 +184,9 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth int) ([]byte, error) {
 	}
 	for j := range stream {
 		PutLong(out, p+records+record4*j, at[j])
+		if variant == DTX5 {
+			out[p+depths+j] = byte(deep[j])
+		}
 		copy(out[p+at[j]:], stream[j])
 	}
 	return out, nil
@@ -195,8 +204,8 @@ func Dtx4From(file []byte, unit, ring, cap int) ([]byte, error) {
 
 // Payload4 is a DTX4 or DTX5 payload's figures: the ring, the unit, the
 // replayed flag, the cap, D, the column map, a constant column's value in
-// its column, and where slot j's stream begins, from the payload's first
-// byte.
+// its column, where slot j's stream begins, from the payload's first byte,
+// and under DTX5 slot j's depth.
 type Payload4 struct {
 	Ring      int // N
 	Unit      int // k
@@ -206,6 +215,26 @@ type Payload4 struct {
 	Map       []int
 	Constants []uint32
 	Records   []int
+	Depths    []int // the most calls open at once in each slot's stream
+}
+
+// SlotDepth returns slot j's depth: the most calls open at once in its
+// stream, 0 to D under DTX5, and 1 under DTX4.
+func (p Payload4) SlotDepth(j int) int {
+	if p.Depths == nil {
+		return 1
+	}
+	return p.Depths[j]
+}
+
+// Stacked returns the open calls of every slot's stack together: under
+// DTX5 the depths of the slots summed, and 0 under DTX4.
+func (p Payload4) Stacked() int {
+	sum := 0
+	for _, d := range p.Depths {
+		sum += d
+	}
+	return sum
 }
 
 // Live returns L, the live columns.
@@ -229,8 +258,9 @@ func (p Payload4) Bytes(j, payload int) int {
 
 // ReadPayload4 reads those out of a DTX4 or DTX5 payload, SPEC.md 2.5 and
 // 2.6, checked against the rules they lay down: L at most C, under DTX5 a D
-// of 1 to 255, the slots of the live columns 0 to L minus one in column
-// order, and every stream inside the file, in order, on a long.
+// of 1 to 255 and the deepest of the slots' depths, or 1 where no slot has
+// a call, the slots of the live columns 0 to L minus one in column order,
+// and every stream inside the file, in order, on a long.
 func ReadPayload4(file []byte, header Header) (Payload4, error) {
 	p := header.Length()
 	columns := header.Columns
@@ -298,6 +328,23 @@ func ReadPayload4(file []byte, header Header) (Payload4, error) {
 	}
 	records := Align(at0+columns+width*(columns-live), 4)
 	last := records + record4*live
+	if five {
+		if p+last+live > len(file) {
+			return Payload4{}, fmt.Errorf("the slots' depths are past the" +
+				" file's end")
+		}
+		out.Depths = make([]int, live)
+		deepest := 1
+		for j := range out.Depths {
+			out.Depths[j] = int(file[p+last+j])
+			deepest = max(deepest, out.Depths[j])
+		}
+		if deepest != depth {
+			return Payload4{}, fmt.Errorf("D is %d, the deepest of the slots'"+
+				" depths or 1, not %d", deepest, depth)
+		}
+		last += live
+	}
 	for j := 0; j < live; j++ {
 		at := p + records + record4*j
 		if at+4 > len(file) {
@@ -372,7 +419,7 @@ func ReadDtx4(file []byte) (*Table, error) {
 		j := payload.Map[i]
 		from := p + payload.Records[j]
 		set := maat.File{Unit: unit, Size: bytes, Rewind: rewind,
-			Reach: ring / unit, Depth: payload.Depth,
+			Reach: ring / unit, Depth: max(1, payload.SlotDepth(j)),
 			Stream: file[from : from+payload.Bytes(j, len(file)-p)]}
 		out, err := maat.Decode(set, 1)
 		if err != nil {

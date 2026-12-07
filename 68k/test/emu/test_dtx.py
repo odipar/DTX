@@ -22,7 +22,7 @@ DTX5 it counts the tokens every refill reads against the payload's cap.
 
 THE STACKS. Under DTX5 every write into the stacks of open calls is read
 against the stack of the slot being refilled, so a slot that opens more
-than D calls, or writes into another slot's stack, fails the run.
+calls than its depth, or writes into another slot's stack, fails the run.
 
     python3 68k/test/emu/test_dtx.py
 
@@ -325,24 +325,30 @@ class Machine:
         """Under DTX5, every write into the stacks of open calls read
         against the stack of the slot whose state the block's +56 points
         at, the slot a refill decodes (doc/abi.md 3). The stacks lie
-        directly before the rings, 8D bytes a slot and slot 0's last. What
-        comes back is the most calls a slot had open, and every write
-        outside the slot's stack."""
+        directly before the rings, slot 0's last, each 4 bytes for every
+        call of its slot's depth, the bytes behind the stream records
+        (SPEC.md 2.6). What comes back is the most calls a slot had open,
+        and every write outside the slot's stack, a slot of depth 0
+        included."""
         deepest, stray = [0], []
 
         def write(mu, access, address, size, value, data):
             def long(at):
                 return struct.unpack(">I", mu.mem_read(STATE + at, 4))[0]
             rings = STATE + long(24)
-            room = struct.unpack(">H", mu.mem_read(STATE + 68, 2))[0]
             live = struct.unpack(">H", mu.mem_read(STATE + 22, 2))[0]
-            if not rings - room * live <= address < rings:
+            depths = mu.mem_read(long(16) + 4 * live, live)
+            below = [0]
+            for d in depths:
+                below.append(below[-1] + 4 * d)
+            if not rings - below[-1] <= address < rings:
                 return
             slot = (long(56) - (STATE + 72)) // 48
-            end = rings - room * slot
-            if not end - room <= address and address + size <= end:
+            end = rings - below[slot]
+            if not rings - below[slot + 1] <= address \
+                    or address + size > end:
                 stray.append((mu.reg_read(UC_M68K_REG_PC), address, slot))
-            deepest[0] = max(deepest[0], (end - address + 7) // 8)
+            deepest[0] = max(deepest[0], (end - address + 3) // 4)
         self.mu.hook_add(UC_HOOK_MEM_WRITE, write, begin=STATE,
                          end=STATE + 0xFFFF)
         return deepest, stray
