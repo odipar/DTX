@@ -217,10 +217,10 @@ and R9 require.
 
 ## R10. DTX5
 
-- **R10.1** DTX4's layout (R9.1) with `D`, the most calls open at once,
-  and every live column the stream of a MAAT file of format version 2,
+- **R10.1** DTX4's layout (R9.1) with `D`, the most frames open at once,
+  and every live column the stream of a MAAT file of format version 3,
   where a span may contain calls.
 - **R10.2** One `D` for a payload's live columns, as one `N` and one `k`
-  (R9.2, R9.4): a reader reserves room for `D` open calls a slot.
+  (R9.2, R9.4): a reader reserves room for `D` frames a slot.
 - **R10.3** A reader replays a loop as under DTX4 (R9.6) by the registers
-  of a slot's decoder: at version 2 no call is open at the rewind point.
+  of a slot's decoder: at version 3 no call is open at the rewind point.

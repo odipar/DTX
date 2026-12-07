@@ -385,8 +385,8 @@ divides by `k` as well, as under DTX3 (R9.7).
 
 DTX4's layout (2.5) with a word more in the head, `D`, a byte a slot
 behind the stream records, its depth, and every live column a stream of
-MAAT format version 2, where a span may contain calls and at most the
-slot's depth of calls are open at once (MAAT, SPEC.md 3.5).
+MAAT format version 3, where a span may contain calls and at most the
+slot's depth of frames are open at once (MAAT, SPEC.md 3.5).
 
 | offset | bytes | contains |
 |---|---|---|
@@ -399,25 +399,31 @@ slot's depth of calls are open at once (MAAT, SPEC.md 3.5).
 | 10 | `C` | the column map, as 2.4 defines it |
 | 10 + `C` | `W` times `C` less `L` | the constant values, as under DTX4 |
 | .. | 4`L` | a stream record a slot, slot 0 first, beginning on a long |
-| .. | `L` | a depth a slot, slot 0 first: the most calls open at once in its stream, 0 to `D` |
+| .. | `L` | a depth a slot, slot 0 first: the most frames open at once in its stream, 0 to `D` |
 | .. | .. | each slot's stream, slot 0's first, each beginning on a long |
 
 Every field from the map to the stream records is DTX4's, two bytes
 further on, and a reader reads a row as 2.5 defines. A slot's depth is 0
 where its stream does not contain a call. The MAAT header of every live
-column is DTX4's (2.5) with two fields of version 2:
+column is DTX4's (2.5) with two fields of version 3:
 
 | MAAT header field | in DTX5 |
 |---|---|
-| the signature | `M`, `A`, the version 2, and the payload's `k` |
+| the signature | `M`, `A`, the version 3, and the payload's `k` |
 | D, at bytes 18 and 19 | the slot's depth, or 1 where it is 0 |
 
-A reader keeps the open calls of every slot: at most the slot's depth,
-each two stream positions. Where bit 1 of the flags is set, a reader saves
-a slot's decoder at `RR` and restores it at `R`, as under DTX4. At version
-2 no call is open where the output reaches the rewind point (MAAT, SPEC.md
-7), so a reader saves the registers of the decoder and leaves its open
-calls in memory as they are.
+A reader keeps the frames of every slot: at most the slot's depth, each
+two stream positions. Where bit 1 of the flags is set, a reader saves a
+slot's decoder at `RR` and restores it at `R`, as under DTX4. At version 3
+no call is open where the output reaches the rewind point (MAAT, SPEC.md
+7), so a reader saves the registers of the decoder and leaves its frames
+in memory as they are.
+
+A payload whose streams are of MAAT format version 2, with each slot's
+depth the most calls open at once, reads the same at version 3: a stream
+opens at most as many frames at version 3 as at version 2 (MAAT, SPEC.md
+8), where every frame a call changes goes on at most 32,767 bytes past
+the end of its span.
 
 ```
    C = 3, column 1 constant, as under DTX4 with D after the cap and a

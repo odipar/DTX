@@ -65,7 +65,7 @@ DTX5 file with the copy of MAAT.
 | `-kK` | the unit a DTX2 column or a DTX3 to DTX5 live column is packed at, and `R` times the width divides by it (R5.6, R8.9, R9.7). The default is 1 |
 | `-mN` | the ring a DTX2 column unpacks through, in bytes, 1 to 65535 (R5.4); under DTX3 a live column's, a multiple of `k` up to 32512 (R8.6); under DTX4 and DTX5 a multiple of `k` up to 32768 (R9.3). The default is 960, and 96 under DTX5 |
 | `-tT` | under DTX4 and DTX5, the cap: the most tokens a refill of `P` rows of the first pass reads, 0 to 65535 (R9.5). The writer works out `P` as the packager does (abi.md 4). The default is 0, no cap |
-| `-dD` | under DTX5, the most calls open at once in a live column's stream, 1 to 255 (R10.1). The payload records the deepest a column reaches. The default is 6 |
+| `-dD` | under DTX5, the most calls open at once as the packer nests them in a live column's stream, 1 to 255 (R10.1). The payload records the most frames a column's stream opens at once. The default is 6 |
 | `-pPACKER` | an ST4 executable to pack with, instead of the copy in this repository. Nothing needs one: name it to pack with a build newer than the copy |
 | `-copies[S]` | a match beyond the ring copies from the column's literal stream, and `-copiesS` searches `S` seconds for a better parse. It reaches the packer as `-c`. Under DTX2 every column is packed with it; under DTX3 each live column is packed with it and without, and the smaller kept. YMX spells it the same way |
 

@@ -40,7 +40,7 @@ func WriteDtx4(t *Table, unit, ring, cap int) ([]byte, error) {
 // WriteDtx5 returns table as a DTX5 file, as WriteDtx4 writes DTX4, with at
 // most depth calls open at once. The payload's D is the deepest any live
 // column's stream has, 1 at the least. DTX5 is DTX4's layout with D after
-// the cap, and every live column a stream of MAAT format version 2, where a
+// the cap, and every live column a stream of MAAT format version 3, where a
 // span may contain calls (SPEC.md 2.6, R10).
 //
 // It is an error as WriteDtx4 has one, or where depth is outside 1 to 255.
@@ -215,10 +215,10 @@ type Payload4 struct {
 	Map       []int
 	Constants []uint32
 	Records   []int
-	Depths    []int // the most calls open at once in each slot's stream
+	Depths    []int // the most frames open at once in each slot's stream
 }
 
-// SlotDepth returns slot j's depth: the most calls open at once in its
+// SlotDepth returns slot j's depth: the most frames open at once in its
 // stream, 0 to D under DTX5, and 1 under DTX4.
 func (p Payload4) SlotDepth(j int) int {
 	if p.Depths == nil {
@@ -400,6 +400,10 @@ func ReadDtx4(file []byte) (*Table, error) {
 		return nil, fmt.Errorf("a column is %d times %d bytes, which does"+
 			" not divide by k of %d", header.Rows, width, unit)
 	}
+	version := maat.FlatVersion
+	if header.Variant == DTX5 {
+		version = maat.Version
+	}
 	rewind := maat.NoRewind
 	if payload.Replayed {
 		rewind = header.Repeat * width
@@ -420,7 +424,7 @@ func ReadDtx4(file []byte) (*Table, error) {
 		from := p + payload.Records[j]
 		set := maat.File{Unit: unit, Size: bytes, Rewind: rewind,
 			Reach: ring / unit, Depth: max(1, payload.SlotDepth(j)),
-			Stream: file[from : from+payload.Bytes(j, len(file)-p)]}
+			Version: version, Stream: file[from : from+payload.Bytes(j, len(file)-p)]}
 		out, err := maat.Decode(set, 1)
 		if err != nil {
 			return nil, fmt.Errorf("column %d's stream does not decode: %v",
