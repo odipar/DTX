@@ -134,7 +134,7 @@ public static class Dtx4
                 MaatPacker.Result packed = MaatPacker.Pack(table.Column(column[j]),
                         options);
                 stream[j] = packed.File[MaatFormat.HeaderSize..];
-                deep[j] = packed.Calls > 0 ? packed.Depth : 0;
+                deep[j] = packed.Calls > 0 ? packed.Frames : 0;
             });
         }
         catch (AggregateException failed) when (failed.InnerExceptions.Count > 0)

@@ -231,7 +231,7 @@ class ParityTest {
                 List.of("-v5", "-w1", "-r100", "-m120", "-t2"))) {
             same(argv.toString(), each("write", nested, argv, "w"));
         }
-        assertEquals(3, Dtx4.payload(Rig.write(work(), nested(), 5, 1, null,
+        assertEquals(2, Dtx4.payload(Rig.write(work(), nested(), 5, 1, null,
                 1, 96, false)).depth(), "D of the nested table at a ring of 96"
                 + " bytes");
     }

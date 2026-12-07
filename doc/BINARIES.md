@@ -34,7 +34,7 @@ unit: three widths by three units is nine each. Fifty-eight in all
 `W` is 1, 2 or 4, and `K` the same three. Each file is the code with its
 four slots and format block in front, and no table behind it: 176 bytes
 for DTX0, 124 for a DTX1 image, 1436 to 1484 for a DTX2 image, 1448 to
-1500 for a DTX3 image, 1412 to 1436 for a DTX4 image and 1508 to 1532 for
+1500 for a DTX3 image, 1412 to 1436 for a DTX4 image and 1524 to 1548 for
 a DTX5 image.
 `bin/dtx-blobs` prints each figure as it writes the file.
 

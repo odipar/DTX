@@ -140,7 +140,7 @@ public final class Dtx4 {
             byte[] file = packed.file();
             stream[j] = Arrays.copyOfRange(file, MaatFormat.HEADER_SIZE,
                     file.length);
-            deep[j] = packed.calls() > 0 ? packed.depth() : 0;
+            deep[j] = packed.calls() > 0 ? packed.frames() : 0;
         });
         int deepest = Math.max(1, Arrays.stream(deep).max().orElse(1));
         int map = variant == Dtx.DTX5 ? MAP5 : MAP;

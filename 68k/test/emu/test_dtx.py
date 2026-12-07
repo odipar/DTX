@@ -1631,8 +1631,10 @@ def main():
     print("DTX5, calls inside calls")
     for name, csv, width, repeat, unit, ring, cap, depth in NESTED:
         try:
+            # at a D of 2 the calls inside calls are tail calls, which
+            # go on in the frame of the call around them
             check(name, csv, 5, width, repeat, unit, ring, cap, depth,
-                  nests=True)
+                  nests=depth is None)
         except AssertionError as wrong:
             bad += 1
             print("  %-40s FAILED: %s" % (name, wrong))
@@ -1647,7 +1649,7 @@ def main():
     for name, csv, width, repeat, unit, ring, cap, depth in NESTED:
         try:
             roundtrip(name, csv, width, repeat, unit, ring, cap=cap,
-                      variants=(1, 5), nests=True, depth=depth)
+                      variants=(1, 5), nests=depth is None, depth=depth)
         except AssertionError as wrong:
             bad += 1
             print("  %-34s FAILED: %s" % (name, wrong))

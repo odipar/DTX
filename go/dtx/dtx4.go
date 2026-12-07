@@ -121,7 +121,7 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth int) ([]byte, error) {
 			}
 			stream[j] = packed.File[maat.HeaderSize:]
 			if packed.Calls > 0 {
-				deep[j] = packed.Depth
+				deep[j] = packed.Frames
 			}
 		}(j)
 	}
