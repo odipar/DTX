@@ -96,7 +96,7 @@ final class WriteTest {
         Files.writeString(text, Rig.numbers(4, 2));
         Path out = work.resolve("t.dtx");
         for (String[] flags : new String[][] {{"-v"}, {"-r"}, {"-k"}, {"-m"},
-                {"-wx"}, {"-v2", "-copiesx"}}) {
+                {"-wx"}, {"-v2", "-copiesx"}, {"-period"}, {"-periodx"}}) {
             List<String> argv = new ArrayList<>(List.of("java", "-cp",
                     Rig.root().resolve("target/classes").toString(),
                     "org.dtx.Write"));
@@ -107,6 +107,30 @@ final class WriteTest {
             assertTrue(said != null && said.contains(
                             "dtx-write does not read " + last),
                     "dtx-write " + last + " reported " + said);
+        }
+    }
+
+    @Test
+    void thePeriodMultipleReachesADtx3ToDtx5Payload(@TempDir Path work)
+            throws IOException {
+        // -period opens with -p, the packer's flag, and is read before it:
+        // read as -p, it would name a packer eriod2 and the write would fail.
+        Path text = work.resolve("t.csv");
+        Files.writeString(text, Rig.numbers(64, 3));
+        for (String variant : new String[] {"-v3", "-v4", "-v5"}) {
+            for (int multiple : new int[] {1, 2, 4}) {
+                Path out = work.resolve("t" + variant + "-" + multiple + ".dtx");
+                write(text, out, variant, "-m240", "-p", "-period" + multiple);
+                byte[] file = Files.readAllBytes(out);
+                Dtx.Header header = Dtx.header(file);
+                Packager.Packed given = Packager.given(file, header);
+                assertEquals(multiple, given.multiple(), variant + " -period"
+                        + multiple);
+                assertEquals(3 * multiple, Packager.period(header, given),
+                        variant + ": P is Q times C");
+                assertEquals(Dtx.read(file), Csv.table(Rig.numbers(64, 3), 1),
+                        variant + ": the table");
+            }
         }
     }
 

@@ -65,8 +65,8 @@ const Plain = Pointer + 4
 
 // Packed is a packed payload's figures: the ring, the unit, whether its
 // columns contain copies from the literal stream, whether its loop is
-// replayed, the columns with a ring and a decoder, and under DTX2 where each
-// column's data set begins in the payload. The readers in dtx read the
+// replayed, the period multiple, the columns with a ring and a decoder, and
+// under DTX2 where each column's data set begins in the payload. The readers in dtx read the
 // same payloads, so the one reader is there.
 type Packed = dtx.Packed
 
@@ -102,7 +102,7 @@ func PayloadOf(file []byte, header dtx.Header) (Packed, error) {
 		}
 		return Packed{Ring: payload.Ring, Unit: payload.Unit,
 			Copies: payload.Copies, Replayed: payload.Replayed,
-			Live: payload.Live()}, nil
+			Multiple: payload.Multiple, Live: payload.Live()}, nil
 	case dtx.DTX4, dtx.DTX5:
 		payload, err := dtx.ReadPayload4(file, header)
 		if err != nil {
@@ -113,10 +113,11 @@ func PayloadOf(file []byte, header dtx.Header) (Packed, error) {
 			depth = payload.Depth
 		}
 		return Packed{Ring: payload.Ring, Unit: payload.Unit,
-			Replayed: payload.Replayed, Live: payload.Live(),
+			Replayed: payload.Replayed, Multiple: payload.Multiple,
+			Live:  payload.Live(),
 			Depth: depth, Stacked: payload.Stacked()}, nil
 	default:
-		return Packed{}, nil
+		return Packed{Multiple: 1}, nil
 	}
 }
 
@@ -198,11 +199,17 @@ func Stride(header dtx.Header, given Packed) int {
 	}
 }
 
-// Period returns the period a table of these needs, the smallest that meets
-// every rule of doc/abi.md 4, or an error listing the rules and the figures.
+// Period returns the period a table of these needs, the smallest of at least
+// the payload's period multiple times C that meets every rule of
+// doc/abi.md 4, or an error listing the rules and the figures. A Multiple
+// of 0, the zero value of Packed, reads as 1.
 func Period(header dtx.Header, given Packed) (int, error) {
+	multiple := given.Multiple
+	if multiple == 0 {
+		multiple = 1
+	}
 	return dtx.PeriodOf(header.Rows, header.Repeat, header.Columns,
-		header.Width, given.Ring, given.Unit, given.Replayed)
+		header.Width, given.Ring, given.Unit, given.Replayed, multiple)
 }
 
 // ColumnTable returns the table behind the image's code: one stream record a

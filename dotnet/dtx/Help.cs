@@ -24,7 +24,7 @@ public static class Help
 
     public const string Write =
               "dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]\n"
-            + "          [-copies[S]] [-text]\n"
+            + "          [-periodQ] [-copies[S]] [-text]\n"
             + "\n"
             + "Writes the table on standard input to standard output. The input is a DTX\n"
             + "file of any variant, or comma separated text; the output is a DTX file of\n"
@@ -42,6 +42,8 @@ public static class Help
             + "  -tT          DTX4 and DTX5: the cap, the most tokens a refill of P\n"
             + "               rows reads (0, no cap)\n"
             + "  -dD          DTX5: the most calls open at once, 1 to 255 (6)\n"
+            + "  -periodQ     DTX3 to DTX5: the period multiple, 1, 2 or 4: P is the\n"
+            + "               smallest period of at least Q times C (1)\n"
             + "  -pPACKER     DTX2 and DTX3: an ST4 executable to pack with (the copy\n"
             + "               carried here)\n"
             + "  -copies[S]   copies from the literal stream, with S seconds of search\n"

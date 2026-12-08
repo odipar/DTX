@@ -219,6 +219,17 @@ class ParityTest {
                 List.of("-v5", "-w1", "-r100", "-m240", "-t2"))) {
             same(argv.toString(), each("write", mixed, argv, "w"));
         }
+        // A period multiple is flags bits 2 and 3, and a cap counts the
+        // tokens of the period it makes.
+        for (List<String> argv : List.of(
+                List.of("-v3", "-w1", "-m60", "-period2"),
+                List.of("-v3", "-w4", "-r100", "-m240", "-copies", "-period2"),
+                List.of("-v4", "-w1", "-m240", "-t3", "-period2"),
+                List.of("-v4", "-w1", "-m240", "-period4"),
+                List.of("-v5", "-w2", "-k2", "-m120", "-period2"),
+                List.of("-v5", "-w1", "-r100", "-m240", "-t2", "-period4"))) {
+            same(argv.toString(), each("write", mixed, argv, "w"));
+        }
         // A table of phrases inside phrases packs with calls inside a call.
         Path nested = work().resolve("n.csv");
         Files.writeString(nested, nested());
@@ -378,6 +389,19 @@ class ParityTest {
         Path five = work.resolve("n.dtx");
         Files.write(five, Rig.write(work, nested(), 5, 1, null, 1, 96, false));
         same("DTX5, calls inside calls", each("package", five, List.of(), "p"));
+        // A period multiple of 2 and 4: the format block records P of Q
+        // times C, and the state block follows.
+        for (List<String> argv : List.of(List.of("-v3", "-w1", "-m240", "-period2"),
+                List.of("-v4", "-w1", "-m240", "-t3", "-period4"),
+                List.of("-v5", "-w1", "-m240", "-period2"))) {
+            Path src = work.resolve("m.dtx");
+            Path text = work.resolve("m.csv");
+            Files.writeString(text, Rig.numbers(64, 3));
+            List<String> command = new ArrayList<>(command("java", "write"));
+            command.addAll(argv);
+            Rig.filter(command, text, src);
+            same("package " + argv, each("package", src, List.of(), "p"));
+        }
     }
 
     @Test

@@ -34,6 +34,7 @@ same change (requirements.md, R0.6 to R0.9).
 | `N` | The first two bytes of a DTX2 to DTX5 payload: how big a ring is. | SPEC.md 2.3 to 2.6 |
 | payload | What follows the header: a table's rows in bytes, and in DTX2 the `N`, `k`, the flags and the offsets that reach them, and in DTX3 the `N`, `k`, the flags, `L`, the column map, the constant values and the stream records, and in DTX4 the same with the cap and one long a stream record, and in DTX5 DTX4's with `D` behind the cap. | SPEC.md 2 |
 | period | `P`, the rows between one column's refills in a packaged DTX2 to DTX5 reader. | abi.md 4 |
+| period multiple | `Q`, bits 2 and 3 of the flags of a DTX3 to DTX5 payload as its log2: 1, 2 or 4, and 1 under DTX2. `P` is the smallest period of at least `Q` times `C` that meets the rules of abi.md 4. | SPEC.md 2.4, abi.md 4 |
 | pointer | The address, in a ring or in a payload, of the row a packaged reader's cursor is on. | abi.md 3 |
 | `R` | The table's row count. | terminology.md, tables, rows and columns |
 | reader | What reads rows out of a table. | terminology.md, tables, rows and columns |

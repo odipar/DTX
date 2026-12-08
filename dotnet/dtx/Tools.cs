@@ -41,11 +41,14 @@ public static class Tools
     /// argument with anything else behind the flag is one the tool does not
     /// read.
     /// </summary>
-    private static int Number(string arg)
+    private static int Number(string arg) => Number(arg, 2);
+
+    /// <summary>The same, of a flag of letters characters.</summary>
+    private static int Number(string arg, int letters)
     {
         try
         {
-            return int.Parse(arg[2..].Trim(), CultureInfo.InvariantCulture);
+            return int.Parse(arg[letters..].Trim(), CultureInfo.InvariantCulture);
         }
         catch (Exception notANumber) when (notANumber is FormatException
                 || notANumber is OverflowException)
@@ -99,7 +102,7 @@ public static class Tools
             return 0;
         }
         int variant = -1, repeat = -1, unit = 1, ring = -1, cap = 0;
-        int depth = Dtx4.Depth;
+        int depth = Dtx4.Depth, multiple = 1;
         string width = "", packer = "", copies = "";
         bool toText = false;
         foreach (string arg in args)
@@ -118,6 +121,9 @@ public static class Tools
             // literal stream, and -copiesS searches S seconds for a better
             // parse. YMX spells it the same way.
             else if (arg.StartsWith("-copies", StringComparison.Ordinal)) copies = "-c" + arg[7..];
+            // DTX3 to DTX5: P is the smallest period of at least Q times C.
+            // Read before -p, which it opens with.
+            else if (arg.StartsWith("-period", StringComparison.Ordinal)) multiple = Number(arg, 7);
             else if (arg.StartsWith("-p", StringComparison.Ordinal)) packer = arg[2..];
             else
             {
@@ -179,9 +185,9 @@ public static class Tools
             Format.Dtx3 => Dtx3.Write(table, copies.Length == 0
                     ? new[] { Packer(packer, "") }
                     : new[] { Packer(packer, ""), Packer(packer, copies) },
-                    unit, ring),
-            Format.Dtx4 => Dtx4.Write(table, unit, ring, cap),
-            Format.Dtx5 => Dtx4.Write5(table, unit, ring, cap, depth),
+                    unit, ring, multiple),
+            Format.Dtx4 => Dtx4.Write(table, unit, ring, cap, multiple),
+            Format.Dtx5 => Dtx4.Write5(table, unit, ring, cap, depth, multiple),
             _ => throw new ArgumentException(
                     $"the variant is 0 to 5, not {variant}"),
         };
@@ -189,6 +195,7 @@ public static class Tools
         string packing = (!toText && Pack.Packs(variant)
                 ? $", k={unit}, N={ring}" : "")
                 + (!toText && variant >= Format.Dtx4 && cap > 0 ? $", cap={cap}" : "")
+                + (!toText && variant >= Format.Dtx3 && multiple > 1 ? $", Q={multiple}" : "")
                 + (!toText && variant == Format.Dtx5
                         ? $", D={Dtx4.ReadPayload(out_).Depth}" : "");
         Console.Error.WriteLine($"{(toText ? "text" : $"DTX{variant}")}"

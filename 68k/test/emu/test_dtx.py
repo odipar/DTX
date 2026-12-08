@@ -188,8 +188,10 @@ def run(argv, stdin=None):
 
 
 def write_table(csv, variant, width=None, repeat=None, unit=1, ring=960,
-                copies=False, cap=0, depth=None):
-    """A .dtx file of `csv`, through the Java writer."""
+                copies=False, cap=0, depth=None, multiple=1):
+    """A .dtx file of `csv`, through the Java writer. Under DTX3 to DTX5
+    `multiple` is the period multiple: P is the smallest period of at least
+    it times C (abi.md 4)."""
     argv = ["java", "-cp", CLASSES, "org.dtx.Write", "-v%d" % variant]
     if width:
         argv.append("-w%d" % width)
@@ -201,6 +203,8 @@ def write_table(csv, variant, width=None, repeat=None, unit=1, ring=960,
         argv.append("-t%d" % cap)
     if variant == 5 and depth:
         argv.append("-d%d" % depth)
+    if variant in (3, 4, 5) and multiple != 1:
+        argv.append("-period%d" % multiple)
     if variant in (2, 3):
         # The tree contains a copy of ST4, so no packer is beside it. $ST4
         # names one to pack with instead of the carried one.
@@ -403,12 +407,12 @@ def caller(image, header_at, stride):
 # --------------------------------------------------------------------------
 
 def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
-          cap=0, depth=None, nests=False):
+          cap=0, depth=None, nests=False, multiple=1):
     """Every call of one image against the rows of the text. Under DTX5
     `nests` requires a slot to open two calls at once at least, so the
     table reaches the stacks."""
     blob = write_table(csv, variant, width, repeat, unit, ring, cap=cap,
-                       depth=depth)
+                       depth=depth, multiple=multiple)
     if variant in (2, 3, 4, 5):
         # The table is the same under every variant (R1.3), so what a row
         # is, is read out of the plain file, by the reader in this rig.
@@ -430,7 +434,7 @@ def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
     assert stride == want_stride, \
         "the format block has a stride of %d, not %d" % (stride, want_stride)
     if kind in (2, 3, 4, 5):
-        assert p >= columns, "P is at least C"
+        assert p >= multiple * columns, "P is at least Q times C"
         assert n == ring and fmt[18] == unit, "N and k the payload defines"
         assert fmt[19] == width, "the width the code was built for"
         assert n % (p * width) == 0, "N divides by P times the width"
@@ -660,13 +664,13 @@ def one_image_several_tables():
 
 
 def rows_through_68k(csv, variant, width, repeat, unit, ring, copies=False,
-                     cap=0, depth=None):
+                     cap=0, depth=None, multiple=1):
     """Every row a packaged reader of this variant reads, and its image.
     Under DTX4 and DTX5 it counts the tokens each refill reads, and fails
     where a refill reads more than the payload's cap allows (SPEC.md 2.5),
     and under DTX5 it guards the stacks as `check` does."""
     blob = write_table(csv, variant, width, repeat, unit, ring, copies, cap,
-                       depth)
+                       depth, multiple)
     maat = variant in (4, 5)
     image, at = package(blob)
     header_at = struct.unpack(">I", image[16 + 8:16 + 12])[0]
@@ -730,7 +734,7 @@ def rows_through_68k(csv, variant, width, repeat, unit, ring, copies=False,
 
 def roundtrip(name, csv, width=None, repeat=None, unit=1, ring=960,
               copies=False, cap=0, variants=(0, 1, 2, 3, 4, 5), nests=False,
-              depth=None):
+              depth=None, multiple=1):
     """The text against every variant, and every variant against the rest.
     Under DTX5 `nests` requires a slot to open two calls at once at least."""
     width, want = csv_rows(csv, width)
@@ -740,11 +744,14 @@ def roundtrip(name, csv, width=None, repeat=None, unit=1, ring=960,
         got, blob, image, resumes, p, live, most, deepest = rows_through_68k(
             csv, variant, width, repeat, unit, ring,
             copies and variant in (2, 3), cap if variant in (4, 5) else 0,
-            depth)
+            depth, multiple)
         if variant == 5:
             assert not nests or deepest >= 2, \
                 "no slot opened two calls at once, so the stacks were not read"
             asked += "  DTX5 %d open at most" % deepest
+        if variant >= 3:
+            assert p >= multiple * columns, \
+                "DTX%d: P is %d, under Q times C" % (variant, p)
         if variant >= 2:
             # One call a column with a ring at init and one a column a
             # period after it, every period, since every data set loops
@@ -914,6 +921,22 @@ CAPPED = [
     ("a cap and constant columns", mixed(256, 6, {0, 2, 5}), 1, None, 1,
      960, 2),
     ("a cap and copies at a small ring", REPEATING, 2, None, 1, 64, 3),
+]
+
+
+# Tables DTX3 to DTX5 read at a period multiple of 2 and 4: P is the
+# smallest period of at least Q times C, so a period has P minus L idle
+# turns, and a refill decodes P rows. These reach idle turns among the
+# slots, a table shorter than a period, a repeat, and a replayed pass whose
+# loop begins inside a period.
+PERIODS = [
+    ("constant and live columns", mixed(64, 6, {0, 2, 5}), 1, None, 1, 960),
+    ("three columns of two bytes", numbers(48, 3), 2, None, 1, 960),
+    ("R not a multiple of P", numbers(50, 3), 1, None, 1, 960),
+    ("a table that repeats", numbers(64, 2), 1, 16, 1, 960),
+    ("two rows of three columns", numbers(2, 3), 1, None, 1, 960),
+    ("a replayed pass from row 101", numbers(512, 2), 2, 101, 1, 64),
+    ("k of 2 at a width of 4", numbers(64, 2), 4, None, 2, 960),
 ]
 
 
@@ -1653,6 +1676,26 @@ def main():
         except AssertionError as wrong:
             bad += 1
             print("  %-34s FAILED: %s" % (name, wrong))
+    print("DTX3 to DTX5 at a period multiple of 2 and 4")
+    for name, csv, width, repeat, unit, ring in PERIODS:
+        for variant in (3, 4, 5):
+            for multiple in (2, 4):
+                try:
+                    check("%s, Q=%d" % (name, multiple), csv, variant, width,
+                          repeat, unit, ring, multiple=multiple)
+                except AssertionError as wrong:
+                    bad += 1
+                    print("  %-40s FAILED: %s" % (name, wrong))
+    print("DTX3 to DTX5 at a period multiple, the tokens a refill reads")
+    for name, csv, width, repeat, unit, ring, cap in CAPPED[:2]:
+        for multiple in (2, 4):
+            try:
+                roundtrip("%s, Q=%d" % (name, multiple), csv, width, repeat,
+                          unit, ring, cap=cap, variants=(1, 3, 4, 5),
+                          multiple=multiple)
+            except AssertionError as wrong:
+                bad += 1
+                print("  %-34s FAILED: %s" % (name, wrong))
     print("the round trip: text, writer, packager, 68000, back to the text")
     for name, csv, width, repeat, unit, ring in ROUND + [
             ("constant and live columns", mixed(64, 6, {0, 2, 5}), 1, None,

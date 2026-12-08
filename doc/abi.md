@@ -424,9 +424,11 @@ times the width, the refill on row `j` writes over the row that row reads.
 
 **The five rules the packager checks, and fails the package on.**
 
-- `P` is at least `C`, so one column a row refills every column in time. A
-  table of fewer rows than `P` whose sets end seeds them all and its first
-  period's budget is 0; one that repeats seeds `P` rows round its loop
+- `P` is at least `Q` times `C`, so one column a row refills every column
+  in time. `Q` is the period multiple a DTX3 to DTX5 payload records in its
+  flags, 1, 2 or 4 (SPEC.md 2.4), and 1 under DTX2. A table of fewer rows
+  than `P` whose sets end seeds them all and its first period's budget is
+  0; one that repeats seeds `P` rows round its loop
 - `N` divides by `P` times the width, so a full refill lands on the ring
   end or short of it and never straddles it
 - `N` is at least 2`P` times the width, the invariant above
@@ -444,11 +446,14 @@ pointer reaches a column by adding a stride.
 
 `P` sets the trade. `P` equal to `C` makes the smallest rings and the
 flattest cost; a larger `P` uses more ring and leaves `P` minus `C` rows a
-period with no refill. The packager writes the smallest `P` at least `C`
-that meets every rule, and fails the package where none does. A DTX4
-writer works out the same `P`, from the table and the payload's `N` and
-`k`, and a cap the payload sets counts the tokens of a period of these `P`
-rows (SPEC.md 2.5).
+period with no refill. The packager writes the smallest `P` of at least `Q`
+times `C` that meets every rule, and fails the package where none does. At
+an `Q` of 2 or 4 a refill, and the decoder's registers loaded and stored
+around it, comes half or a quarter as often; each refill decodes twice or
+four times the rows, through rings as much larger, and a period has `P`
+minus `L` idle turns. A writer works out the same `P`, from the table and
+the payload's `N`, `k` and `Q`, and a cap the payload sets counts the
+tokens of a period of these `P` rows (SPEC.md 2.5).
 
 **The repeat.** A data set of a table that repeats loops at `RR` (R5.11),
 so the advance out of row `R` minus one is the advance into row `RR`. A
@@ -605,7 +610,7 @@ Each choice above, and what it costs:
 | the choice | the gain | the cost |
 |---|---|---|
 | init fills every ring | a read never runs a decoder, and the first row is ready when init returns | one burst before the first row: `C` calls of `P` rows |
-| one column a row, not `C` every `P` rows | the same decoding spread flat, one `ST4_resume` a row | rings of 2`P` rows a column, and `P` at least `C` |
+| one column a row, not `C` every `P` rows | the same decoding spread flat, one `ST4_resume` a row | rings of 2`P` rows a column, and `P` at least `Q` times `C` |
 | the block is the caller's | two cursors on one table, and what a reader keeps stays out of the code | `a6` is the block on every call |
 | the code does not move with the table | one code a variant at any `R`, `C` or `RR`, so a check reads what every table runs | the image is in RAM, and three counts are memory reads rather than immediates |
 | ST4_wrap over ST4_ring | no ring end check in the decoder, and 76 to 80 bytes less | the reader sets the write pointer back itself, one compare a refill |

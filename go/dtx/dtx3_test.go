@@ -2,6 +2,8 @@ package dtx
 
 import (
 	"bytes"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/odipar/dtx/go/st4"
@@ -140,5 +142,103 @@ func TestADtx3PayloadThatBreaksItsRulesIsAnError(t *testing.T) {
 	if _, err := WriteDtx3(want, []Packer{st4.Packer{}}, 2, 961); err == nil ||
 		err.Error() != "N is a multiple of k from 2 to 32512, not 961" {
 		t.Fatalf("a ring off the unit reads %v", err)
+	}
+}
+
+// The period multiple is flags bits 2 and 3 of a DTX3 payload: 0 for 1, 1
+// for 2 and 2 for 4. A multiple of 1 writes the bytes WriteDtx3 writes, a 3
+// in the two bits is an error, and a reader skips bits 4 to 7.
+func TestADtx3PeriodMultipleIsFlagsBitsTwoAndThree(t *testing.T) {
+	want := mixedTable(t, 64, 64, 3, 2, map[int]bool{1: true})
+	packers := []Packer{st4.Packer{}}
+	p := HeaderLength
+	for _, multiple := range []int{1, 2, 4} {
+		file, err := WriteDtx3Period(want, packers, 2, 960, multiple)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bits := int(file[p+3]) & MultipleBits; bits !=
+			map[int]int{1: 0, 2: 4, 4: 8}[multiple] {
+			t.Fatalf("at a multiple of %d the flags are %02x", multiple,
+				file[p+3])
+		}
+		header, err := ReadHeader(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		payload, err := ReadPayload3(file, header)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if payload.Multiple != multiple {
+			t.Fatalf("the payload's multiple is %d, not %d",
+				payload.Multiple, multiple)
+		}
+		got, err := Read(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sameTable(t, "DTX3 at a multiple", want, got)
+	}
+	one, err := WriteDtx3(want, packers, 2, 960)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := WriteDtx3Period(want, packers, 2, 960, 1)
+	if err != nil || !bytes.Equal(one, again) {
+		t.Fatalf("a multiple of 1 writes other bytes: %v", err)
+	}
+	three := bytes.Clone(one)
+	three[p+3] |= MultipleBits
+	if _, err := Read(three); err == nil || err.Error() !=
+		"the period's multiple is 1, 2 or 4: flags bits 2 and 3 read 3" {
+		t.Fatalf("bits 2 and 3 of 3 read: %v", err)
+	}
+	high := bytes.Clone(one)
+	high[p+3] |= 0xF0
+	got, err := Read(high)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameTable(t, "DTX3 with bits 4 to 7 set", want, got)
+	for _, wrong := range []int{0, 3, 8} {
+		_, err := WriteDtx3Period(want, packers, 2, 960, wrong)
+		if err == nil || err.Error() != "the period's multiple is 1, 2 or 4,"+
+			" not "+strconv.Itoa(wrong) {
+			t.Fatalf("a multiple of %d writes: %v", wrong, err)
+		}
+	}
+	// 4 times C of 3 at a width of 2 needs a ring of 48 bytes at least.
+	if _, err := WriteDtx3Period(want, packers, 2, 40, 4); err == nil ||
+		!strings.HasPrefix(err.Error(), "no period from Q times C, 4 times 3,"+
+			" up meets N of 40 and k of 2") {
+		t.Fatalf("a ring under 2Q times C rows writes: %v", err)
+	}
+}
+
+// PeriodOf searches from multiple times C: thirty columns of one byte at k
+// of 2 and a ring of 240 bytes have P of C, 2C and 4C at a multiple of 1, 2
+// and 4, and at a ring under 2Q times C rows the search fails.
+func TestThePeriodSearchStartsAtTheMultipleTimesC(t *testing.T) {
+	for _, multiple := range []int{1, 2, 4} {
+		period, err := PeriodOf(64, 64, 30, 1, 240, 2, false, multiple)
+		if err != nil || period != 30*multiple {
+			t.Fatalf("at a multiple of %d P is %d: %v", multiple, period, err)
+		}
+	}
+	_, err := PeriodOf(64, 64, 30, 1, 200, 2, false, 4)
+	if err == nil || err.Error() != "no period from Q times C, 4 times 30, up"+
+		" meets N of 200 and k of 2: N divides by P times the width, is at"+
+		" least twice that, and the budget is a whole number of units" {
+		t.Fatalf("a ring of 200 bytes at a multiple of 4: %v", err)
+	}
+	_, err = PeriodOf(64, 64, 30, 1, 50, 2, false, 1)
+	if err == nil || !strings.HasPrefix(err.Error(),
+		"no period from C of 30 up meets N of 50") {
+		t.Fatalf("a ring of 50 bytes at a multiple of 1: %v", err)
+	}
+	if _, err := PeriodOf(64, 64, 30, 1, 240, 2, false, 3); err == nil ||
+		err.Error() != "the period's multiple is 1, 2 or 4, not 3" {
+		t.Fatalf("a multiple of 3: %v", err)
 	}
 }

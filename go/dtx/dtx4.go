@@ -34,7 +34,19 @@ const DepthDtx5 = maat.Depth
 // whose first byte is not a unit of the column, a cap is set where no
 // period meets the rules of abi.md 4, or no parse keeps the cap.
 func WriteDtx4(t *Table, unit, ring, cap int) ([]byte, error) {
-	return writeDtx4(t, unit, ring, cap, DTX4, 1)
+	return WriteDtx4Period(t, unit, ring, cap, 1)
+}
+
+// WriteDtx4Period returns table as a DTX4 file, as WriteDtx4 writes it, with
+// a period multiple of multiple: P is the smallest period of at least
+// multiple times C that meets the rules of abi.md 4 (SPEC.md 2.5), and a cap
+// counts the tokens of a refill of that P.
+//
+// It is an error as WriteDtx4 has one, where multiple is other than 1, 2 or
+// 4, or where multiple is above 1 and no period of at least multiple times C
+// meets the rules of abi.md 4.
+func WriteDtx4Period(t *Table, unit, ring, cap, multiple int) ([]byte, error) {
+	return writeDtx4(t, unit, ring, cap, DTX4, 1, multiple)
 }
 
 // WriteDtx5 returns table as a DTX5 file, as WriteDtx4 writes DTX4, with at
@@ -45,13 +57,24 @@ func WriteDtx4(t *Table, unit, ring, cap int) ([]byte, error) {
 //
 // It is an error as WriteDtx4 has one, or where depth is outside 1 to 255.
 func WriteDtx5(t *Table, unit, ring, cap, depth int) ([]byte, error) {
+	return WriteDtx5Period(t, unit, ring, cap, depth, 1)
+}
+
+// WriteDtx5Period returns table as a DTX5 file, as WriteDtx5 writes it, with
+// a period multiple of multiple, as WriteDtx4Period defines it.
+//
+// It is an error as WriteDtx4Period has one, or where depth is outside 1 to
+// 255.
+func WriteDtx5Period(t *Table, unit, ring, cap, depth,
+	multiple int) ([]byte, error) {
 	if depth < 1 || depth > maat.DepthMost {
 		return nil, fmt.Errorf("D is 1 to %d, not %d", maat.DepthMost, depth)
 	}
-	return writeDtx4(t, unit, ring, cap, DTX5, depth)
+	return writeDtx4(t, unit, ring, cap, DTX5, depth, multiple)
 }
 
-func writeDtx4(t *Table, unit, ring, cap, variant, depth int) ([]byte, error) {
+func writeDtx4(t *Table, unit, ring, cap, variant, depth,
+	multiple int) ([]byte, error) {
 	if unit != 1 && unit != 2 && unit != 4 {
 		return nil, fmt.Errorf("k is 1, 2 or 4, not %d", unit)
 	}
@@ -61,6 +84,10 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth int) ([]byte, error) {
 	}
 	if cap < 0 || cap > 65535 {
 		return nil, fmt.Errorf("the cap is 0 to 65535, not %d", cap)
+	}
+	bits, err := multipleFlags(multiple)
+	if err != nil {
+		return nil, err
 	}
 	width := t.Width()
 	bytes := t.Rows() * width
@@ -78,13 +105,18 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth int) ([]byte, error) {
 	options.Reach = reach
 	options.Loop = loop
 	options.Depth = depth
-	if cap > 0 {
+	// A cap counts the tokens of a period. At a multiple of 1 and no cap a
+	// ring no period meets is an error of the packager; above 1 the writer
+	// checks the rules of abi.md 4 first.
+	if cap > 0 || multiple > 1 {
 		period, err := PeriodOf(t.Rows(), t.Repeat(), t.Columns(), width,
-			ring, unit, replayed)
+			ring, unit, replayed, multiple)
 		if err != nil {
 			return nil, err
 		}
-		options.Period, options.Cap = period*width/unit, cap
+		if cap > 0 {
+			options.Period, options.Cap = period*width/unit, cap
+		}
 	}
 
 	columns := t.Columns()
@@ -162,8 +194,9 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth int) ([]byte, error) {
 	copy(out, head)
 	PutWord(out, p, ring)
 	out[p+2] = byte(unit)
+	out[p+3] = bits
 	if replayed {
-		out[p+3] = ReplayedDtx4
+		out[p+3] |= ReplayedDtx4
 	}
 	PutWord(out, p+4, count)
 	PutWord(out, p+6, cap)
@@ -203,13 +236,14 @@ func Dtx4From(file []byte, unit, ring, cap int) ([]byte, error) {
 }
 
 // Payload4 is a DTX4 or DTX5 payload's figures: the ring, the unit, the
-// replayed flag, the cap, D, the column map, a constant column's value in
+// replayed flag, the period multiple, the cap, D, the column map, a constant column's value in
 // its column, where slot j's stream begins, from the payload's first byte,
 // and under DTX5 slot j's depth.
 type Payload4 struct {
 	Ring      int // N
 	Unit      int // k
 	Replayed  bool
+	Multiple  int // Q, flags bits 2 and 3: 1, 2 or 4
 	Cap       int
 	Depth     int // D: 1 under DTX4
 	Map       []int
@@ -257,10 +291,11 @@ func (p Payload4) Bytes(j, payload int) int {
 }
 
 // ReadPayload4 reads those out of a DTX4 or DTX5 payload, SPEC.md 2.5 and
-// 2.6, checked against the rules they lay down: L at most C, under DTX5 a D
-// of 1 to 255 and the deepest of the slots' depths, or 1 where no slot has
-// a call, the slots of the live columns 0 to L minus one in column order,
-// and every stream inside the file, in order, on a long.
+// 2.6, checked against the rules they lay down: a period multiple of 1, 2
+// or 4, L at most C, under DTX5 a D of 1 to 255 and the deepest of the
+// slots' depths, or 1 where no slot has a call, the slots of the live
+// columns 0 to L minus one in column order, and every stream inside the
+// file, in order, on a long.
 func ReadPayload4(file []byte, header Header) (Payload4, error) {
 	p := header.Length()
 	columns := header.Columns
@@ -283,6 +318,10 @@ func ReadPayload4(file []byte, header Header) (Payload4, error) {
 		return Payload4{}, fmt.Errorf("D is 1 to %d, not %d", maat.DepthMost,
 			depth)
 	}
+	multiple, err := periodMultiple(file[p+3])
+	if err != nil {
+		return Payload4{}, err
+	}
 	live := GetWord(file, p+4)
 	if live > columns {
 		return Payload4{}, fmt.Errorf("L is 0 to C of %d, not %d", columns,
@@ -292,6 +331,7 @@ func ReadPayload4(file []byte, header Header) (Payload4, error) {
 		Ring:      GetWord(file, p),
 		Unit:      int(file[p+2]),
 		Replayed:  file[p+3]&ReplayedDtx4 != 0,
+		Multiple:  multiple,
 		Cap:       GetWord(file, p+6),
 		Depth:     depth,
 		Map:       make([]int, columns),
@@ -439,11 +479,16 @@ func ReadDtx4(file []byte) (*Table, error) {
 	return NewTable(header.Rows, header.Repeat, width, column)
 }
 
-// PeriodOf returns the period a table of these figures needs, the smallest
-// that meets every rule of doc/abi.md 4, or an error listing the rules and
-// the figures. A writer that caps the tokens of a refill works it out
-// before the payload exists, and the packager from the payload.
-func PeriodOf(rows, repeat, columns, width, n, k int, replayed bool) (int, error) {
+// PeriodOf returns the period a table of these figures needs at a period
+// multiple of multiple, the smallest of at least multiple times columns that
+// meets every rule of doc/abi.md 4, or an error listing the rules and the
+// figures. A writer that caps the tokens of a refill works it out before the
+// payload exists, and the packager from the payload.
+func PeriodOf(rows, repeat, columns, width, n, k int, replayed bool,
+	multiple int) (int, error) {
+	if _, err := multipleFlags(multiple); err != nil {
+		return 0, err
+	}
 	if k == 0 || rows*width%k != 0 {
 		return 0, fmt.Errorf("a column is %d times %d bytes, which does not"+
 			" divide by k of %d", rows, width, k)
@@ -452,7 +497,7 @@ func PeriodOf(rows, repeat, columns, width, n, k int, replayed bool) (int, error
 	// its sets end the reader seeds its rows and the first period's budget
 	// is 0, and where they loop it seeds a period's rows round the loop
 	// (abi.md 4).
-	for p := columns; ; p++ {
+	for p := multiple * columns; ; p++ {
 		budget := p * width / k
 		if n < 2*p*width {
 			break
@@ -468,7 +513,11 @@ func PeriodOf(rows, repeat, columns, width, n, k int, replayed bool) (int, error
 			return p, nil
 		}
 	}
-	return 0, fmt.Errorf("no period from C of %d up meets N of %d and k of %d:"+
+	from := fmt.Sprintf("C of %d", columns)
+	if multiple > 1 {
+		from = fmt.Sprintf("Q times C, %d times %d,", multiple, columns)
+	}
+	return 0, fmt.Errorf("no period from %s up meets N of %d and k of %d:"+
 		" N divides by P times the width, is at least twice that, and the"+
-		" budget is a whole number of units", columns, n, k)
+		" budget is a whole number of units", from, n, k)
 }

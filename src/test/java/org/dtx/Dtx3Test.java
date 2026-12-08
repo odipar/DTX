@@ -145,6 +145,47 @@ final class Dtx3Test {
     }
 
     @Test
+    void thePeriodMultipleIsFlagsBitsTwoAndThree() {
+        int p = Example.HEADER;
+        for (int multiple : new int[] {1, 2, 4}) {
+            byte[] file = Dtx3.write(mixed(), List.of(new St4()), 2, 960,
+                    multiple);
+            assertEquals(Integer.numberOfTrailingZeros(multiple) << 2,
+                    file[p + 3], "the flags at a multiple of " + multiple);
+            assertEquals(multiple, Dtx3.payload(file).multiple(),
+                    "the payload's multiple");
+            assertEquals(mixed(), Dtx3.read(file), "the table at " + multiple);
+            Dtx.Header header = Dtx.header(file);
+            assertEquals(3 * multiple, Packager.period(header,
+                    Packager.given(file, header)), "P is Q times C");
+        }
+        assertArrayEquals(Dtx3.write(mixed(), new St4(), 2, 960),
+                Dtx3.write(mixed(), List.of(new St4()), 2, 960, 1),
+                "a multiple of 1 writes the bytes DTX3 always had");
+        byte[] three = Dtx3.write(mixed(), new St4(), 2, 960);
+        three[p + 3] |= 0x0C;
+        assertEquals("the period's multiple is 1, 2 or 4: flags bits 2 and 3"
+                + " read 3", assertThrows(IllegalArgumentException.class,
+                        () -> Dtx3.read(three)).getMessage());
+        // A reader skips bits 4 to 7.
+        byte[] high = Dtx3.write(mixed(), new St4(), 2, 960);
+        high[p + 3] |= (byte) 0xF0;
+        assertEquals(mixed(), Dtx3.read(high), "bits 4 to 7 set");
+        for (int wrong : new int[] {0, 3, 8}) {
+            assertEquals("the period's multiple is 1, 2 or 4, not " + wrong,
+                    assertThrows(IllegalArgumentException.class,
+                            () -> Dtx3.write(mixed(), List.of(new St4()), 2,
+                                    960, wrong)).getMessage());
+        }
+        // 4 times C of 3 at a width of 2 needs a ring of 48 bytes at least.
+        String said = String.valueOf(assertThrows(
+                IllegalArgumentException.class, () -> Dtx3.write(mixed(),
+                        List.of(new St4()), 2, 40, 4)).getMessage());
+        assertTrue(said.startsWith("no period from Q times C, 4 times 3, up"
+                + " meets N of 40 and k of 2"), said);
+    }
+
+    @Test
     void aRingOutsideWhatThePayloadDefinesIsAnError() {
         assertEquals("N is a multiple of k from 2 to 32512, not 961",
                 assertThrows(IllegalArgumentException.class,

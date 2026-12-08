@@ -79,16 +79,17 @@ public final class Packager {
     /**
      * What a packed payload defines: the ring, the unit, whether its columns
      * contain copies from the literal stream, whether its loop is replayed,
-     * the columns with a ring and a decoder, under DTX5 the most calls open
-     * at once and the slots' depths summed, each 0 under every other
-     * variant, and under DTX2 where each data set begins.
+     * the period multiple, 1 under DTX2, the columns with a ring and a
+     * decoder, under DTX5 the most calls open at once and the slots' depths
+     * summed, each 0 under every other variant, and under DTX2 where each
+     * data set begins.
      */
     record Packed(int ring, int unit, boolean copies, boolean replayed,
-            int live, int depth, int stacked, int[] at) {}
+            int multiple, int live, int depth, int stacked, int[] at) {}
 
     /** What a table of a plain variant has: no ring, no unit, no decoder. */
     private static final Packed PLAIN_PAYLOAD =
-            new Packed(0, 0, false, false, 0, 0, 0, new int[0]);
+            new Packed(0, 0, false, false, 1, 0, 0, 0, new int[0]);
 
     /** Whether {@code variant} packs its columns, DTX2 to DTX5. */
     static boolean packs(int variant) {
@@ -109,15 +110,15 @@ public final class Packager {
             case Dtx.DTX4, Dtx.DTX5 -> {
                 Dtx4.Payload payload = Dtx4.payload(file, header);
                 yield new Packed(payload.ring(), payload.unit(), false,
-                        payload.replayed(), payload.live(),
+                        payload.replayed(), payload.multiple(), payload.live(),
                         header.variant() == Dtx.DTX5 ? payload.depth() : 0,
                         payload.stacked(), new int[0]);
             }
             case Dtx.DTX3 -> {
                 Dtx3.Payload payload = Dtx3.payload(file, header);
                 yield new Packed(payload.ring(), payload.unit(),
-                        payload.copies(), payload.replayed(), payload.live(),
-                        0, 0, new int[0]);
+                        payload.copies(), payload.replayed(),
+                        payload.multiple(), payload.live(), 0, 0, new int[0]);
             }
             default -> PLAIN_PAYLOAD;
         };
@@ -158,28 +159,47 @@ public final class Packager {
                         i, said, signature));
             }
         }
-        return new Packed(ring, unit, copies, replayed, at.length, 0, 0, at);
+        return new Packed(ring, unit, copies, replayed, 1, at.length, 0, 0,
+                at);
     }
 
     /**
-     * The period a table of these needs, the smallest that meets every rule
-     * of doc/abi.md 4.
+     * The period a table of these needs, the smallest of at least the
+     * payload's period multiple times {@code C} that meets every rule of
+     * doc/abi.md 4.
      *
      * @throws IllegalArgumentException naming the rule no period meets
      */
     static int period(Dtx.Header header, Packed packed) {
         return period(header.rows(), header.repeat(), header.columns(),
                 header.width(), packed.ring(), packed.unit(),
-                packed.replayed());
+                packed.replayed(), packed.multiple());
     }
 
     /**
-     * The same, of the figures a table and its payload define: a writer
-     * that caps the tokens of a refill works out the period before the
-     * payload exists.
+     * The same, of the figures a table and its payload define, at a period
+     * multiple of 1: a writer that caps the tokens of a refill works out
+     * the period before the payload exists.
+     *
+     * @throws IllegalArgumentException naming the rule no period meets
      */
-    static int period(int rows, int repeat, int columns, int width, int n,
-            int k, boolean replayed) {
+    public static int period(int rows, int repeat, int columns, int width,
+            int n, int k, boolean replayed) {
+        return period(rows, repeat, columns, width, n, k, replayed, 1);
+    }
+
+    /**
+     * The same, at a period multiple of {@code multiple}: the smallest
+     * period of at least {@code multiple} times {@code columns} that meets
+     * every rule of doc/abi.md 4.
+     *
+     * @param multiple {@code Q}: 1, 2 or 4
+     * @throws IllegalArgumentException where {@code multiple} is other than
+     *     1, 2 or 4, or naming the rule no period meets
+     */
+    public static int period(int rows, int repeat, int columns, int width,
+            int n, int k, boolean replayed, int multiple) {
+        Dtx3.multipleBits(multiple); // Q is 1, 2 or 4
         if ((long) rows * width % k != 0) {
             throw new IllegalArgumentException("a column is " + rows
                     + " times " + width + " bytes, which does not divide by"
@@ -189,7 +209,8 @@ public final class Packager {
         // its sets end the reader seeds its rows and the first period's budget
         // is 0, and where they loop it seeds a period's rows round the loop
         // (abi.md 4).
-        for (int p = columns; ; p++) {
+        int from = multiple * columns;
+        for (int p = from; ; p++) {
             long budget = (long) p * width / k;
             if (n < 2 * p * width) {
                 break;
@@ -207,9 +228,13 @@ public final class Packager {
                 return p;
             }
         }
-        throw new IllegalArgumentException("no period from C of " + columns + " up meets N of "
-                + n + " and k of " + k + ": N divides by P times the width, is at least"
-                + " twice that, and the budget is a whole number of units");
+        throw new IllegalArgumentException((multiple == 1
+                ? "no period from C of " + columns
+                : "no period from Q times C, " + multiple + " times "
+                        + columns + ",")
+                + " up meets N of " + n + " and k of " + k + ": N divides by"
+                + " P times the width, is at least twice that, and the budget"
+                + " is a whole number of units");
     }
 
     /**

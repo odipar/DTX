@@ -246,7 +246,7 @@ the live columns, the first being slot 0, and `L` is how many there are,
 |---|---|---|
 | 0 | 2 | `N`, the bytes of the ring a live column unpacks through: a multiple of `k`, from `k` to 32512 |
 | 2 | 1 | `k`, the unit every live column is packed at: 1, 2 or 4 |
-| 3 | 1 | the flags: bit 0 marks a payload with copies from the literal stream in a live column, and bit 1 a payload whose loop is replayed. The other bits are zero |
+| 3 | 1 | the flags: bit 0 marks a payload with copies from the literal stream in a live column, bit 1 a payload whose loop is replayed, and bits 2 and 3 are the log2 of the period multiple, 0 for 1, 1 for 2 and 2 for 4, a 3 being an error. The other bits are zero |
 | 4 | 2 | `L` |
 | 6 | 2 | zero |
 | 8 | `C` | the **column map**, a byte a column, column 0 first: a live column's slot, and $FF for a constant column |
@@ -283,7 +283,12 @@ column with copies sets the bit. Bit 1 marks the form of the loop. Every
 live column of a payload has one loop and one length, so one form of it
 (ST4, SPEC.md 6.2 and 6.3): the bit is set where the loop is longer than a
 back reference reaches and a reader replays it, and clear where the streams
-loop by their end code or the table does not repeat.
+loop by their end code or the table does not repeat. Bits 2 and 3 set the
+**period multiple**, 1, 2 or 4: the period `P` of a reader is the smallest
+of at least the period multiple times `C` that meets the rules of abi.md 4.
+A multiple above 1 refills each slot that many times less often, each
+refill decoding that many times the rows, and `N` is at least 2`P` times
+`W`, so the ring grows by the same factor.
 
 A reader has a ring of `N` bytes a live column, and slot `j`'s ring is `j`
 rings past slot 0's, so one pointer arithmetic runs every live column
@@ -315,7 +320,7 @@ column packed by [MAAT](https://github.com/odipar/MAAT) in place of ST4.
 |---|---|---|
 | 0 | 2 | `N`, the bytes of the ring a live column decodes through: a multiple of `k`, from `k` to 32768 |
 | 2 | 1 | `k`, the unit every live column is packed at: 1, 2 or 4 |
-| 3 | 1 | the flags: bit 1 marks a payload whose loop is replayed. The other bits are zero |
+| 3 | 1 | the flags: bit 1 marks a payload whose loop is replayed, and bits 2 and 3 are the period multiple, as under DTX3 (2.4). The other bits are zero |
 | 4 | 2 | `L` |
 | 6 | 2 | the **cap**: the most tokens a refill of `P` rows reads, or 0 for none |
 | 8 | `C` | the column map, as 2.4 defines it |
@@ -340,10 +345,11 @@ fields are the table's and the payload's once for every live column:
 | P, the period in units | `P` times `W` over `k`, where the cap is above 0, and 0 where it is 0 |
 | the cap | the payload's cap |
 
-`P` is the period abi.md 4 defines for the table, the smallest that meets
-its five rules, which a writer works out from `R`, `RR`, `C`, `W`, `N`
-and `k`. `N` at most 32768 keeps `M` exactly `N` over `k` at every unit:
-32768 bytes is the furthest a MAAT match reaches (MAAT, SPEC.md 3.3).
+`P` is the period abi.md 4 defines for the table, the smallest of at least
+the period multiple times `C` that meets its five rules, which a writer
+works out from `R`, `RR`, `C`, `W`, `N`, `k` and the period multiple. `N`
+at most 32768 keeps `M` exactly `N` over `k` at every unit: 32768 bytes is
+the furthest a MAAT match reaches (MAAT, SPEC.md 3.3).
 
 A slot's stream runs to the next slot's stream, or for the last slot to the
 end of the payload. A reader stops at `R` rows, or loops, and every stream
@@ -365,7 +371,7 @@ where the loop is longer than `N` bytes and a reader replays it, saving a
 slot's decoder at `RR` and restoring it at `R`; clear where the streams end
 with MAAT's loop token or the table does not repeat (MAAT, SPEC.md 7).
 Bit 0 is zero: MAAT has one decoder a unit, and that decoder reads copies
-and calls.
+and calls. Bits 2 and 3 are the period multiple, as under DTX3.
 
 `R` times `W` divides by `k`, and where the table repeats `RR` times `W`
 divides by `k` as well, as under DTX3 (R9.7).
@@ -392,7 +398,7 @@ slot's depth of frames are open at once (MAAT, SPEC.md 3.5).
 |---|---|---|
 | 0 | 2 | `N`, as under DTX4 |
 | 2 | 1 | `k`, as under DTX4 |
-| 3 | 1 | the flags, as under DTX4 |
+| 3 | 1 | the flags, as under DTX4: bit 1 the replayed loop, and bits 2 and 3 the period multiple |
 | 4 | 2 | `L` |
 | 6 | 2 | the cap, as under DTX4 |
 | 8 | 2 | `D`, the deepest of the slots' depths, or 1 where no slot has a call: 1 to 255 |

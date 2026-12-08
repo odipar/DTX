@@ -1,5 +1,6 @@
 package org.dtx;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -261,6 +262,91 @@ final class PackagerTest {
         assertTrue(said != null && said.startsWith(
                 "no period from C of 2 up"),
                 "a ring that no period divides");
+    }
+
+    @Test
+    void aPeriodMultipleStartsTheSearchAtThatManyTimesC() {
+        // Thirty columns of one byte at k of 2 and a ring of 240 bytes: P
+        // is C at a multiple of 1, and the smallest of at least Q times C
+        // at 2 and 4, where the ring is 2P rows.
+        assertEquals(30, Packager.period(64, 64, 30, 1, 240, 2, false),
+                "P is C without a multiple");
+        assertEquals(30, Packager.period(64, 64, 30, 1, 240, 2, false, 1),
+                "P is C at a multiple of 1");
+        assertEquals(60, Packager.period(64, 64, 30, 1, 240, 2, false, 2),
+                "P is 2C at a multiple of 2");
+        assertEquals(120, Packager.period(64, 64, 30, 1, 240, 2, false, 4),
+                "P is 4C at a multiple of 4");
+        // At a ring under 2Q times C rows the search from Q times C fails.
+        assertEquals("no period from Q times C, 4 times 30, up meets N of 200"
+                + " and k of 2: N divides by P times the width, is at least"
+                + " twice that, and the budget is a whole number of units",
+                assertThrows(IllegalArgumentException.class,
+                        () -> Packager.period(64, 64, 30, 1, 200, 2, false, 4))
+                        .getMessage());
+        assertEquals("no period from C of 30 up meets N of 50 and k of 2: N"
+                + " divides by P times the width, is at least twice that, and"
+                + " the budget is a whole number of units",
+                assertThrows(IllegalArgumentException.class,
+                        () -> Packager.period(64, 64, 30, 1, 50, 2, false, 1))
+                        .getMessage());
+        assertEquals("the period's multiple is 1, 2 or 4, not 3",
+                assertThrows(IllegalArgumentException.class,
+                        () -> Packager.period(64, 64, 30, 1, 240, 2, false, 3))
+                        .getMessage());
+    }
+
+    @Test
+    void aDtx4OrDtx5PayloadRecordsThePeriodMultipleAndTheImageItsPeriod() {
+        StringBuilder text = new StringBuilder();
+        for (int r = 0; r < 256; r++) {
+            text.append(r % 37).append(',').append(r % 37 * 7 % 251)
+                    .append(',').append(r % 11).append('\n');
+        }
+        Table table = Csv.table(text.toString(), 1);
+        for (int multiple : new int[] {1, 2, 4}) {
+            for (byte[] file : new byte[][] {
+                    Dtx4.write(table, 1, 240, 3, multiple),
+                    Dtx4.write5(table, 1, 240, 3, 6, multiple)}) {
+                String at = "DTX" + file[3] + " at a multiple of " + multiple;
+                Dtx.Header header = Dtx.header(file);
+                assertEquals(Integer.numberOfTrailingZeros(multiple) << 2,
+                        file[header.length() + 3] & 0x0C, at + ": bits 2 and 3");
+                assertEquals(multiple, Dtx4.payload(file).multiple(), at);
+                assertEquals(table, Dtx4.read(file), at + ": the table");
+                Packager.Packed given = Packager.given(file, header);
+                assertEquals(3 * multiple, Packager.period(header, given),
+                        at + ": P is Q times C");
+                assertEquals(3 * multiple, Dtx.getWord(Packager.image(file),
+                        Packager.FORMAT_AT + Packager.PERIOD_AT),
+                        at + ": the format block's P");
+            }
+        }
+        assertArrayEquals(Dtx4.write(table, 1, 240, 3),
+                Dtx4.write(table, 1, 240, 3, 1),
+                "a multiple of 1 writes the bytes DTX4 always had");
+        assertArrayEquals(Dtx4.write5(table, 1, 96, 0, 6),
+                Dtx4.write5(table, 1, 96, 0, 6, 1),
+                "and the bytes DTX5 always had");
+        byte[] three = Dtx4.write(table, 1, 240, 0);
+        three[Dtx.HEADER + 3] |= 0x0C;
+        assertEquals("the period's multiple is 1, 2 or 4: flags bits 2 and 3"
+                + " read 3", assertThrows(IllegalArgumentException.class,
+                        () -> Dtx4.payload(three)).getMessage());
+        for (int wrong : new int[] {0, 3, 8}) {
+            assertEquals("the period's multiple is 1, 2 or 4, not " + wrong,
+                    assertThrows(IllegalArgumentException.class,
+                            () -> Dtx4.write(table, 1, 240, 0, wrong))
+                            .getMessage());
+        }
+        // 4 times C of 3 needs a ring of 24 bytes at least: 16 writes at a
+        // multiple of 1, and at 4 the writer fails where the packager would.
+        assertEquals(3, Dtx4.payload(Dtx4.write(table, 1, 16, 0)).live(),
+                "a ring of 16 bytes at a multiple of 1");
+        assertTrue(String.valueOf(assertThrows(IllegalArgumentException.class,
+                        () -> Dtx4.write(table, 1, 16, 0, 4)).getMessage())
+                .startsWith("no period from Q times C, 4 times 3, up meets N"
+                        + " of 16"), "a ring under 2Q times C rows");
     }
 
     @Test

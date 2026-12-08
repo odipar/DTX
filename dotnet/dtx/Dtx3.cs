@@ -28,6 +28,48 @@ public static class Dtx3
     /// at RR (R8.8).</summary>
     public const int ReplayedFlag = 2;
 
+    /// <summary>
+    /// The flags bits, 2 and 3, of a DTX3 to DTX5 payload that record the
+    /// period multiple Q as its log2: 0 for 1, 1 for 2 and 2 for 4. P is the
+    /// smallest period of at least Q times C that meets the rules of
+    /// abi.md 4.
+    /// </summary>
+    public const int MultipleBits = 0x0C;
+
+    /// <summary>Where the period multiple's two bits begin in the flags
+    /// byte.</summary>
+    internal const int MultipleShift = 2;
+
+    /// <summary>The period multiple the flags byte of a DTX3 to DTX5
+    /// payload records.</summary>
+    /// <exception cref="ArgumentException">where bits 2 and 3 read
+    /// 3</exception>
+    internal static int Multiple(int flags)
+    {
+        int log = (flags & MultipleBits) >> MultipleShift;
+        if (log == 3)
+        {
+            throw new ArgumentException("the period's multiple is 1, 2 or 4:"
+                    + " flags bits 2 and 3 read 3");
+        }
+        return 1 << log;
+    }
+
+    /// <summary>The flags bits that record the period multiple
+    /// multiple.</summary>
+    /// <exception cref="ArgumentException">where multiple is other than 1, 2
+    /// or 4</exception>
+    internal static int MultipleFlags(int multiple)
+    {
+        if (multiple != 1 && multiple != 2 && multiple != 4)
+        {
+            throw new ArgumentException("the period's multiple is 1, 2 or 4,"
+                    + $" not {multiple}");
+        }
+        return System.Numerics.BitOperations.TrailingZeroCount(multiple)
+                << MultipleShift;
+    }
+
     /// <summary>The column map's byte for a constant column.</summary>
     public const int Constant = 0xFF;
 
@@ -48,7 +90,19 @@ public static class Dtx3
     /// not divide by unit, the table repeats at a row whose first byte is
     /// not a unit of the column, or a data set defines a unit, a length, an
     /// M or a loop other than the payload's</exception>
-    public static byte[] Write(Table table, IReadOnlyList<IPacker> packers, int unit, int ring)
+    public static byte[] Write(Table table, IReadOnlyList<IPacker> packers, int unit, int ring) =>
+            Write(table, packers, unit, ring, 1);
+
+    /// <summary>
+    /// table as a DTX3 file, as Write writes it, with a period multiple of
+    /// multiple: P is the smallest period of at least multiple times C that
+    /// meets the rules of abi.md 4 (SPEC.md 2.4).
+    /// </summary>
+    /// <exception cref="ArgumentException">as Write does, where multiple is
+    /// other than 1, 2 or 4, or where multiple is above 1 and no period of
+    /// at least multiple times C meets the rules of abi.md 4</exception>
+    public static byte[] Write(Table table, IReadOnlyList<IPacker> packers, int unit, int ring,
+            int multiple)
     {
         if (packers.Count == 0)
         {
@@ -71,9 +125,18 @@ public static class Dtx3
                     + $" {table.Width} bytes, which does not divide by k of"
                     + $" {unit}");
         }
+        int bits = MultipleFlags(multiple);
         int loop = Variants.Loop(table, unit);
         int columns = table.Columns;
         int width = table.Width;
+        // At a multiple of 1 a ring no period meets is an error of the
+        // packager. Above 1 the writer checks the rules of abi.md 4 first,
+        // and again once the sets record whether the loop is replayed.
+        if (multiple > 1)
+        {
+            Dtx.Pack.Period(table.Rows, table.Repeat, columns, width, ring, unit,
+                    false, multiple);
+        }
         bool[] live = new bool[columns];
         int count = 0;
         for (int i = 0; i < columns; i++)
@@ -129,6 +192,11 @@ public static class Dtx3
             }
             copies |= withCopies[j];
         }
+        if (multiple > 1 && rewind != Nt4.Format.NoRewind)
+        {
+            Dtx.Pack.Period(table.Rows, table.Repeat, columns, width, ring, unit,
+                    true, multiple);
+        }
 
         // SPEC.md 2.4: N, k, the flags, L, the map, the constant values up
         // to a long, a record a slot, then each slot's streams on a long.
@@ -148,7 +216,7 @@ public static class Dtx3
         Format.PutWord(out_, p, ring);
         out_[p + 2] = (byte)unit;
         out_[p + 3] = (byte)((copies ? CopiesFlag : 0)
-                | (rewind != Nt4.Format.NoRewind ? ReplayedFlag : 0));
+                | (rewind != Nt4.Format.NoRewind ? ReplayedFlag : 0) | bits);
         Format.PutWord(out_, p + 4, count);
         int value = p + MapAt + columns;
         for (int i = 0, slot = 0; i < columns; i++)
@@ -247,11 +315,12 @@ public static class Dtx3
 
     /// <summary>
     /// What a DTX3 payload defines, SPEC.md 2.4: the ring, the unit, the
-    /// two flags, the column map, a constant column's value in its column,
-    /// and slot j's four stream offsets from the payload's first byte.
+    /// two flags, the period multiple, the column map, a constant column's
+    /// value in its column, and slot j's four stream offsets from the
+    /// payload's first byte.
     /// </summary>
     public sealed record Payload(int Ring, int Unit, bool Copies, bool Replayed,
-            int[] Map, long[] Constants, int[][] Records)
+            int Multiple, int[] Map, long[] Constants, int[][] Records)
     {
         /// <summary>L, the live columns.</summary>
         public int Live => Records.Length;
@@ -268,9 +337,9 @@ public static class Dtx3
 
     /// <summary>
     /// What a DTX3 payload defines, checked against the rules SPEC.md 2.4
-    /// lays down for it: L at most C, the slots of the live columns 0 to L
-    /// minus one in column order, and every stream inside the file, in
-    /// order, A and D on a word.
+    /// lays down for it: a period multiple of 1, 2 or 4, L at most C, the
+    /// slots of the live columns 0 to L minus one in column order, and every
+    /// stream inside the file, in order, A and D on a word.
     /// </summary>
     /// <exception cref="ArgumentException">naming the rule the payload
     /// breaks</exception>
@@ -289,6 +358,7 @@ public static class Dtx3
         int unit = file[p + 2];
         int flags = file[p + 3];
         int live = Format.GetWord(file, p + 4);
+        int multiple = Multiple(flags);
         if (live > columns)
         {
             throw new ArgumentException($"L is 0 to C of {columns}, not {live}");
@@ -358,7 +428,7 @@ public static class Dtx3
             }
         }
         return new Payload(ring, unit, (flags & CopiesFlag) != 0,
-                (flags & ReplayedFlag) != 0, map, constants, record);
+                (flags & ReplayedFlag) != 0, multiple, map, constants, record);
     }
 
     /// <summary>
