@@ -6,6 +6,7 @@ import (
 
 	"github.com/odipar/dtx/go/dtx"
 	"github.com/odipar/dtx/go/image"
+	"github.com/odipar/dtx/go/st4"
 )
 
 // A header of R rows and C columns at this width, SPEC.md 1.
@@ -599,5 +600,77 @@ func TestADataSetThatDoesNotDefineThePayloadsUnitIsRefused(t *testing.T) {
 	file[at+2] = 6 // and the format version before this one
 	if _, err := ReadPacked(file, head); err == nil {
 		t.Fatal("a payload with a data set of another format version was read")
+	}
+}
+
+// The period of a DTX3 to DTX5 payload is the smallest of at least its
+// period multiple times C, and the format block records it. A Packed whose
+// Multiple is 0, the zero value, reads as 1.
+func TestThePeriodIsAtLeastThePayloadsMultipleTimesC(t *testing.T) {
+	column := make([][]byte, 3)
+	for i := range column {
+		column[i] = make([]byte, 64)
+		for r := range column[i] {
+			column[i][r] = byte(r * (i + 1) % 97)
+		}
+	}
+	table, err := dtx.NewTable(64, 64, 1, column)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, multiple := range []int{1, 2, 4} {
+		three, err := dtx.WriteDtx3Period(table, []dtx.Packer{st4.Packer{}},
+			1, 240, multiple)
+		if err != nil {
+			t.Fatal(err)
+		}
+		four, err := dtx.WriteDtx4Period(table, 1, 240, 3, multiple)
+		if err != nil {
+			t.Fatal(err)
+		}
+		five, err := dtx.WriteDtx5Period(table, 1, 240, 0, dtx.DepthDtx5,
+			multiple)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, file := range [][]byte{three, four, five} {
+			head, err := dtx.ReadHeader(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			given, err := PayloadOf(file, head)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if given.Multiple != multiple {
+				t.Fatalf("DTX%d: the multiple is %d, not %d", head.Variant,
+					given.Multiple, multiple)
+			}
+			period, err := Period(head, given)
+			if err != nil || period != 3*multiple {
+				t.Fatalf("DTX%d at a multiple of %d: P is %d: %v",
+					head.Variant, multiple, period, err)
+			}
+			if image.Embedded() == 0 {
+				continue
+			}
+			out, err := Image(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := dtx.GetWord(out, FormatAt+PeriodAt); got != 3*multiple {
+				t.Fatalf("DTX%d at a multiple of %d: the format block's P is"+
+					" %d", head.Variant, multiple, got)
+			}
+		}
+	}
+	file := packed(64, 2, 1, 1, 960)
+	head, err := dtx.ReadHeader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if period, err := Period(head, Packed{Ring: 960, Unit: 1}); err != nil ||
+		period != 2 {
+		t.Fatalf("a Multiple of 0 reads P of %d: %v", period, err)
 	}
 }

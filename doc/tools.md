@@ -66,18 +66,19 @@ DTX5 file with the copy of MAAT.
 | `-mN` | the ring a DTX2 column unpacks through, in bytes, 1 to 65535 (R5.4); under DTX3 a live column's, a multiple of `k` up to 32512 (R8.6); under DTX4 and DTX5 a multiple of `k` up to 32768 (R9.3). The default is 960, and 96 under DTX5 |
 | `-tT` | under DTX4 and DTX5, the cap: the most tokens a refill of `P` rows of the first pass reads, 0 to 65535 (R9.5). The writer works out `P` as the packager does (abi.md 4). The default is 0, no cap |
 | `-dD` | under DTX5, the most calls open at once as the packer nests them in a live column's stream, 1 to 255 (R10.1). The payload records the most frames a column's stream opens at once. The default is 6 |
+| `-periodQ` | under DTX3 to DTX5, the period multiple `Q`: 1, 2 or 4. The payload records it, and `P` is the smallest period of at least `Q` times `C` that meets the rules of abi.md 4, so a slot is refilled `Q` times less often through a ring of 2`P` rows at least. The default is 1 |
 | `-pPACKER` | an ST4 executable to pack with, instead of the copy in this repository. Nothing needs one: name it to pack with a build newer than the copy |
 | `-copies[S]` | a match beyond the ring copies from the column's literal stream, and `-copiesS` searches `S` seconds for a better parse. It reaches the packer as `-c`. Under DTX2 every column is packed with it; under DTX3 each live column is packed with it and without, and the smaller kept. YMX spells it the same way |
 
 `-k` and `-m` reach a DTX2 to DTX5 file alone, `-p` and `-copies` a DTX2
-or DTX3 file, `-t` a DTX4 or DTX5 file, and `-d` a DTX5 file: the other
-variants leave every column as it is. Every ST4 column is packed with
-`-l65535` as well (abi.md 5). Under DTX3 to DTX5 the writer finds the
-constant columns itself, a column whose values are equal, and writes each
-as its value (SPEC.md 2.4 to 2.6). A DTX4 live column is packed by MAAT
-with copies of the stream and calls of earlier tokens, which its one
-decoder a unit reads, and a DTX5 live column the same with calls inside a
-call.
+or DTX3 file, `-period` a DTX3 to DTX5 file, `-t` a DTX4 or DTX5 file, and
+`-d` a DTX5 file: the other variants leave every column as it is. Every
+ST4 column is packed with `-l65535` as well (abi.md 5). Under DTX3 to DTX5
+the writer finds the constant columns itself, a column whose values are
+equal, and writes each as its value (SPEC.md 2.4 to 2.6). A DTX4 live
+column is packed by MAAT with copies of the stream and calls of earlier
+tokens, which its one decoder a unit reads, and a DTX5 live column the
+same with calls inside a call.
 
 ### The text
 
@@ -160,6 +161,7 @@ Reading a table, in `dtx-write`, `dtx-package` and `dtx-blobs` alike:
 | a header whose `RR` is outside 0 to `R` | `RR is 0 to R, not N` |
 | a header whose width is other than 1, 2 or 4 | `the width is 1, 2 or 4 bytes, not W` |
 | a file of B bytes short of the payload the header names | `a DTX file of B bytes is short of N` |
+| a DTX3 to DTX5 payload whose flags bits 2 and 3 read 3 | `the period's multiple is 1, 2 or 4: flags bits 2 and 3 read 3` |
 | text with no row in it | `the text does not contain a row` |
 | a cell X that is not a number | `"X", which is not a number` |
 | a value V outside the range of 1, 2 and 4 bytes | `V, which is outside the range of 1, 2 and 4 bytes` |
@@ -174,6 +176,8 @@ Writing a DTX2 to DTX5 table, in `dtx-write` and `dtx-package`:
 | a DTX4 or DTX5 cap T outside 0 to 65535 | `the cap is 0 to 65535, not T` |
 | a DTX5 `D` outside 1 to 255 | `D is 1 to 255, not D` |
 | a DTX4 or DTX5 cap at a ring no period meets | `no period from C of C up meets N of N and k of K: N divides by P times the width, is at least twice that, and the budget is a whole number of units` |
+| `-periodQ` with Q other than 1, 2 or 4 | `the period's multiple is 1, 2 or 4, not Q` |
+| a DTX3 to DTX5 period multiple Q above 1 at a ring no period of at least Q times C meets | `no period from Q times C, Q times C, up meets N of N and k of K: N divides by P times the width, is at least twice that, and the budget is a whole number of units` |
 
 Either tool:
 

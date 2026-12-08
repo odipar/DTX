@@ -249,15 +249,16 @@ func Dtx2From(file []byte, packer Packer, unit, ring int) ([]byte, error) {
 
 // Packed is a packed payload's figures: the ring, the unit, whether its
 // columns contain copies from the literal stream, whether a reader replays
-// each set's pass, the columns with a ring and a decoder, under DTX5 the
-// most frames open at once and the frames of every slot's stack
-// together, and under DTX2 where each column's data set begins in the
-// payload.
+// each set's pass, the period multiple, 1 under DTX2, the columns with a
+// ring and a decoder, under DTX5 the most frames open at once and the
+// frames of every slot's stack together, and under DTX2 where each column's
+// data set begins in the payload.
 type Packed struct {
 	Ring     int // N
 	Unit     int // k
 	Copies   bool
 	Replayed bool
+	Multiple int // Q: 1, 2 or 4, and 1 under DTX2
 	Live     int // every column under DTX2, L under DTX3 to DTX5
 	Depth    int // D under DTX5, 0 under every other variant
 	Stacked  int // the slots' depths summed under DTX5, 0 otherwise
@@ -279,11 +280,12 @@ func ReadPacked(file []byte, header Header) (Packed, error) {
 	}
 	unit := int(file[payload+2])
 	out := Packed{
-		Ring:   GetWord(file, payload),
-		Unit:   unit,
-		Copies: file[payload+3]&CopiesFlag != 0,
-		Live:   header.Columns,
-		At:     make([]int, header.Columns),
+		Ring:     GetWord(file, payload),
+		Unit:     unit,
+		Copies:   file[payload+3]&CopiesFlag != 0,
+		Multiple: 1,
+		Live:     header.Columns,
+		At:       make([]int, header.Columns),
 	}
 	signature := 0x53340700 + unit
 	for i := range out.At {

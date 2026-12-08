@@ -42,6 +42,7 @@ public final class Write {
         String packer = "";
         String copies = "";
         int cap = 0;
+        int multiple = 1;
         boolean toText = false;
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
@@ -68,6 +69,10 @@ public final class Write {
                 // literal stream, and -copiesS searches S seconds for a
                 // better parse. YMX spells it the same way.
                 copies = "-c" + arg.substring(7);
+            } else if (arg.startsWith("-period")) {
+                // DTX3 to DTX5: P is the smallest period of at least Q
+                // times C. Read before -p, which it opens with.
+                multiple = number(arg, 7);
             } else if (arg.startsWith("-p")) {
                 packer = arg.substring(2);
             } else {
@@ -123,9 +128,10 @@ public final class Write {
                 case Dtx.DTX3 -> Dtx3.write(table, copies.isEmpty()
                         ? List.of(packer(packer, ""))
                         : List.of(packer(packer, ""), packer(packer, copies)),
-                        unit, ring);
-                case Dtx.DTX4 -> Dtx4.write(table, unit, ring, cap);
-                case Dtx.DTX5 -> Dtx4.write5(table, unit, ring, cap, depth);
+                        unit, ring, multiple);
+                case Dtx.DTX4 -> Dtx4.write(table, unit, ring, cap, multiple);
+                case Dtx.DTX5 -> Dtx4.write5(table, unit, ring, cap, depth,
+                        multiple);
                 default -> throw new IllegalArgumentException(
                         "the variant is 0 to 5, not " + variant);
             };
@@ -145,6 +151,8 @@ public final class Write {
                         ? ", k=" + unit + ", N=" + ring : "")
                 + (!toText && variant >= Dtx.DTX4 && cap > 0
                         ? ", cap=" + cap : "")
+                + (!toText && variant >= Dtx.DTX3 && multiple > 1
+                        ? ", Q=" + multiple : "")
                 + (!toText && variant == Dtx.DTX5
                         ? ", D=" + Dtx4.payload(out).depth() : ""));
     }
@@ -199,8 +207,13 @@ public final class Write {
      * tool's line and exit 2 where what is there is not one.
      */
     private static int number(String arg) {
+        return number(arg, 2);
+    }
+
+    /** The same, of a flag of {@code letters} characters. */
+    private static int number(String arg, int letters) {
         try {
-            return Integer.parseInt(arg.substring(2).strip());
+            return Integer.parseInt(arg.substring(letters).strip());
         } catch (NumberFormatException notANumber) {
             notRead(arg);
             return -1;

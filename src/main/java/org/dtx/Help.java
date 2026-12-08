@@ -39,7 +39,7 @@ final class Help {
 
     static final String WRITE = """
             dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-                      [-copies[S]] [-text]
+                      [-periodQ] [-copies[S]] [-text]
 
             Writes the table on standard input to standard output. The input is a DTX
             file of any variant, or comma separated text; the output is a DTX file of
@@ -57,6 +57,8 @@ final class Help {
               -tT          DTX4 and DTX5: the cap, the most tokens a refill of P
                            rows reads (0, no cap)
               -dD          DTX5: the most calls open at once, 1 to 255 (6)
+              -periodQ     DTX3 to DTX5: the period multiple, 1, 2 or 4: P is the
+                           smallest period of at least Q times C (1)
               -pPACKER     DTX2 and DTX3: an ST4 executable to pack with (the copy
                            carried here)
               -copies[S]   copies from the literal stream, with S seconds of search

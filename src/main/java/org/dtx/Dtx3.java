@@ -39,6 +39,17 @@ public final class Dtx3 {
      */
     public static final int REPLAYED = 2;
 
+    /**
+     * The flags bits, 2 and 3, of a DTX3 to DTX5 payload that record the
+     * period multiple {@code Q} as its log2: 0 for 1, 1 for 2 and 2 for 4.
+     * {@code P} is the smallest period of at least {@code Q} times
+     * {@code C} that meets the rules of abi.md 4.
+     */
+    public static final int MULTIPLE = 0x0C;
+
+    /** Where the period multiple's two bits begin in the flags byte. */
+    static final int MULTIPLE_SHIFT = 2;
+
     /** The column map's byte for a constant column. */
     public static final int CONSTANT = 0xFF;
 
@@ -49,6 +60,34 @@ public final class Dtx3 {
     static final int RECORD = 16;
 
     private Dtx3() {
+    }
+
+    /**
+     * The period multiple the flags byte of a DTX3 to DTX5 payload records.
+     *
+     * @throws IllegalArgumentException where bits 2 and 3 read 3
+     */
+    static int multiple(int flags) {
+        int log = (flags & MULTIPLE) >> MULTIPLE_SHIFT;
+        if (log == 3) {
+            throw new IllegalArgumentException("the period's multiple is 1,"
+                    + " 2 or 4: flags bits 2 and 3 read 3");
+        }
+        return 1 << log;
+    }
+
+    /**
+     * The flags bits that record the period multiple {@code multiple}.
+     *
+     * @throws IllegalArgumentException where {@code multiple} is other than
+     *     1, 2 or 4
+     */
+    static int multipleBits(int multiple) {
+        if (multiple != 1 && multiple != 2 && multiple != 4) {
+            throw new IllegalArgumentException("the period's multiple is 1,"
+                    + " 2 or 4, not " + multiple);
+        }
+        return Integer.numberOfTrailingZeros(multiple) << MULTIPLE_SHIFT;
     }
 
     /**
@@ -79,6 +118,23 @@ public final class Dtx3 {
      */
     public static byte[] write(Table table, List<Packer> packers, int unit,
             int ring) {
+        return write(table, packers, unit, ring, 1);
+    }
+
+    /**
+     * {@code table} as a DTX3 file, as {@link #write(Table, List, int, int)}
+     * writes it, with a period multiple of {@code multiple}: {@code P} is
+     * the smallest period of at least {@code multiple} times {@code C} that
+     * meets the rules of abi.md 4 (SPEC.md 2.4).
+     *
+     * @param multiple {@code Q}: 1, 2 or 4
+     * @throws IllegalArgumentException as {@link #write(Table, List, int,
+     *     int)} does, where {@code multiple} is other than 1, 2 or 4, or
+     *     where {@code multiple} is above 1 and no period of at least
+     *     {@code multiple} times {@code C} meets the rules of abi.md 4
+     */
+    public static byte[] write(Table table, List<Packer> packers, int unit,
+            int ring, int multiple) {
         if (packers.isEmpty()) {
             throw new IllegalArgumentException("no packer: a live column is"
                     + " packed by one at least");
@@ -96,9 +152,17 @@ public final class Dtx3 {
                     + " times " + table.width() + " bytes, which does not"
                     + " divide by k of " + unit);
         }
+        int bits = multipleBits(multiple);
         int loop = Dtx2.loop(table, unit);
         int columns = table.columns();
         int width = table.width();
+        // At a multiple of 1 a ring no period meets is an error of the
+        // packager. Above 1 the writer checks the rules of abi.md 4 first,
+        // and again once the sets record whether the loop is replayed.
+        if (multiple > 1) {
+            Packager.period(table.rows(), table.repeat(), columns, width,
+                    ring, unit, false, multiple);
+        }
         boolean[] live = new boolean[columns];
         int count = 0;
         for (int i = 0; i < columns; i++) {
@@ -151,6 +215,10 @@ public final class Dtx3 {
             }
             copies |= withCopies[j];
         }
+        if (multiple > 1 && rewind != St4Format.NO_REWIND) {
+            Packager.period(table.rows(), table.repeat(), columns, width,
+                    ring, unit, true, multiple);
+        }
 
         // SPEC.md 2.4: N, k, the flags, L, the map, the constant values up
         // to a long, a record a slot, then each slot's streams on a long.
@@ -169,7 +237,7 @@ public final class Dtx3 {
         Dtx.putWord(out, p, ring);
         out[p + 2] = (byte) unit;
         out[p + 3] = (byte) ((copies ? COPIES : 0)
-                | (rewind != St4Format.NO_REWIND ? REPLAYED : 0));
+                | (rewind != St4Format.NO_REWIND ? REPLAYED : 0) | bits);
         Dtx.putWord(out, p + 4, count);
         int value = p + MAP + columns;
         for (int i = 0, slot = 0; i < columns; i++) {
@@ -258,6 +326,8 @@ public final class Dtx3 {
      * @param unit {@code k}
      * @param copies flags bit 0
      * @param replayed flags bit 1
+     * @param multiple the period multiple {@code Q}, flags bits 2 and 3: 1,
+     *     2 or 4
      * @param map the column map, a slot or {@link #CONSTANT} a column
      * @param constants a constant column's value, in its column; 0 in a
      *     live column's
@@ -265,7 +335,7 @@ public final class Dtx3 {
      *     payload's first byte
      */
     public record Payload(int ring, int unit, boolean copies, boolean replayed,
-            int[] map, long[] constants, int[][] records) {
+            int multiple, int[] map, long[] constants, int[][] records) {
 
         /** {@code L}, the live columns. */
         public int live() {
@@ -301,9 +371,10 @@ public final class Dtx3 {
 
     /**
      * What a DTX3 payload defines, checked against the rules SPEC.md 2.4
-     * lays down for it: {@code L} at most {@code C}, the slots of the live
-     * columns 0 to {@code L} minus one in column order, and every stream
-     * inside the file, in order, A and D on a word.
+     * lays down for it: a period multiple of 1, 2 or 4, {@code L} at most
+     * {@code C}, the slots of the live columns 0 to {@code L} minus one in
+     * column order, and every stream inside the file, in order, A and D on
+     * a word.
      *
      * @throws IllegalArgumentException naming the rule the payload breaks
      */
@@ -320,6 +391,7 @@ public final class Dtx3 {
         int unit = file[p + 2] & 0xFF;
         int flags = file[p + 3] & 0xFF;
         int live = Dtx.getWord(file, p + 4);
+        int multiple = multiple(flags);
         if (live > columns) {
             throw new IllegalArgumentException("L is 0 to C of " + columns
                     + ", not " + live);
@@ -377,7 +449,7 @@ public final class Dtx3 {
             }
         }
         return new Payload(ring, unit, (flags & COPIES) != 0,
-                (flags & REPLAYED) != 0, map, constants, record);
+                (flags & REPLAYED) != 0, multiple, map, constants, record);
     }
 
     /**

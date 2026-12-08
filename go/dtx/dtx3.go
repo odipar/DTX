@@ -21,6 +21,42 @@ const (
 	ReplayedDtx3 = 2
 )
 
+// MultipleBits are the flags bits, 2 and 3, of a DTX3 to DTX5 payload that
+// record the period multiple Q as its log2: 0 for 1, 1 for 2 and 2 for 4. P
+// is the smallest period of at least Q times C that meets the rules of
+// abi.md 4.
+const MultipleBits = 0x0C
+
+// multipleShift is where the period multiple's two bits begin in the flags
+// byte.
+const multipleShift = 2
+
+// periodMultiple returns the period multiple the flags byte of a DTX3 to
+// DTX5 payload records, or an error where bits 2 and 3 read 3.
+func periodMultiple(flags byte) (int, error) {
+	log := int(flags&MultipleBits) >> multipleShift
+	if log == 3 {
+		return 0, fmt.Errorf("the period's multiple is 1, 2 or 4: flags" +
+			" bits 2 and 3 read 3")
+	}
+	return 1 << log, nil
+}
+
+// multipleFlags returns the flags bits that record the period multiple
+// multiple, or an error where it is other than 1, 2 or 4.
+func multipleFlags(multiple int) (byte, error) {
+	switch multiple {
+	case 1:
+		return 0, nil
+	case 2:
+		return 1 << multipleShift, nil
+	case 4:
+		return 2 << multipleShift, nil
+	}
+	return 0, fmt.Errorf("the period's multiple is 1, 2 or 4, not %d",
+		multiple)
+}
+
 // Constant is the column map's byte for a constant column.
 const Constant = 0xFF
 
@@ -42,6 +78,18 @@ const (
 // repeats at a row whose first byte is not a unit of the column, or a data
 // set defines a unit, a length, an M or a loop other than the payload's.
 func WriteDtx3(t *Table, packers []Packer, unit, ring int) ([]byte, error) {
+	return WriteDtx3Period(t, packers, unit, ring, 1)
+}
+
+// WriteDtx3Period returns table as a DTX3 file, as WriteDtx3 writes it, with
+// a period multiple of multiple: P is the smallest period of at least
+// multiple times C that meets the rules of abi.md 4 (SPEC.md 2.4).
+//
+// It is an error as WriteDtx3 has one, where multiple is other than 1, 2 or
+// 4, or where multiple is above 1 and no period of at least multiple times C
+// meets the rules of abi.md 4.
+func WriteDtx3Period(t *Table, packers []Packer, unit, ring,
+	multiple int) ([]byte, error) {
 	if len(packers) == 0 {
 		return nil, fmt.Errorf("no packer: a live column is packed by one" +
 			" at least")
@@ -58,12 +106,25 @@ func WriteDtx3(t *Table, packers []Packer, unit, ring int) ([]byte, error) {
 		return nil, fmt.Errorf("a column is %d times %d bytes, which does"+
 			" not divide by k of %d", t.Rows(), t.Width(), unit)
 	}
+	bits, err := multipleFlags(multiple)
+	if err != nil {
+		return nil, err
+	}
 	loop, err := Loop(t, unit)
 	if err != nil {
 		return nil, err
 	}
 	columns := t.Columns()
 	width := t.Width()
+	// At a multiple of 1 a ring no period meets is an error of the
+	// packager. Above 1 the writer checks the rules of abi.md 4 first, and
+	// again once the sets record whether the loop is replayed.
+	if multiple > 1 {
+		if _, err := PeriodOf(t.Rows(), t.Repeat(), columns, width, ring,
+			unit, false, multiple); err != nil {
+			return nil, err
+		}
+	}
 	live := make([]bool, columns)
 	count := 0
 	for i := range live {
@@ -136,6 +197,12 @@ func WriteDtx3(t *Table, packers []Packer, unit, ring int) ([]byte, error) {
 		}
 		copies = copies || withCopies[j]
 	}
+	if multiple > 1 && rewind != st4.NoRewind {
+		if _, err := PeriodOf(t.Rows(), t.Repeat(), columns, width, ring,
+			unit, true, multiple); err != nil {
+			return nil, err
+		}
+	}
 
 	// SPEC.md 2.4: N, k, the flags, L, the map, the constant values up to a
 	// long, a record a slot, then each slot's streams on a long.
@@ -153,6 +220,7 @@ func WriteDtx3(t *Table, packers []Packer, unit, ring int) ([]byte, error) {
 	copy(out, head)
 	PutWord(out, p, ring)
 	out[p+2] = byte(unit)
+	out[p+3] = bits
 	if copies {
 		out[p+3] |= CopiesDtx3
 	}
@@ -232,13 +300,14 @@ func Dtx3From(file []byte, packers []Packer, unit, ring int) ([]byte, error) {
 }
 
 // Payload3 is a DTX3 payload's figures: the ring, the unit, the two flags,
-// the column map, a constant column's value in its column, and slot j's
-// four stream offsets from the payload's first byte.
+// the period multiple, the column map, a constant column's value in its
+// column, and slot j's four stream offsets from the payload's first byte.
 type Payload3 struct {
 	Ring      int // N
 	Unit      int // k
 	Copies    bool
 	Replayed  bool
+	Multiple  int // Q, flags bits 2 and 3: 1, 2 or 4
 	Map       []int
 	Constants []uint32
 	Records   [][4]int
@@ -264,9 +333,9 @@ func (p Payload3) Bytes(j, payload int) int {
 }
 
 // ReadPayload3 reads those out of a DTX3 payload, SPEC.md 2.4, checked
-// against the rules it lays down: L at most C, the slots of the live
-// columns 0 to L minus one in column order, and every stream inside the
-// file, in order, A and D on a word.
+// against the rules it lays down: a period multiple of 1, 2 or 4, L at most
+// C, the slots of the live columns 0 to L minus one in column order, and
+// every stream inside the file, in order, A and D on a word.
 func ReadPayload3(file []byte, header Header) (Payload3, error) {
 	p := header.Length()
 	columns := header.Columns
@@ -277,6 +346,10 @@ func ReadPayload3(file []byte, header Header) (Payload3, error) {
 			mapAt+columns, len(file)-p)
 	}
 	flags := file[p+3]
+	multiple, err := periodMultiple(flags)
+	if err != nil {
+		return Payload3{}, err
+	}
 	live := GetWord(file, p+4)
 	if live > columns {
 		return Payload3{}, fmt.Errorf("L is 0 to C of %d, not %d", columns,
@@ -287,6 +360,7 @@ func ReadPayload3(file []byte, header Header) (Payload3, error) {
 		Unit:      int(file[p+2]),
 		Copies:    flags&CopiesDtx3 != 0,
 		Replayed:  flags&ReplayedDtx3 != 0,
+		Multiple:  multiple,
 		Map:       make([]int, columns),
 		Constants: make([]uint32, columns),
 		Records:   make([][4]int, live),

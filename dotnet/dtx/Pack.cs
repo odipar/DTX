@@ -59,12 +59,13 @@ public static class Pack
     /// <summary>
     /// What a packed payload defines: the ring, the unit, whether its
     /// columns contain copies from the literal stream, whether its loop is
-    /// replayed, the columns with a ring and a decoder, under DTX5 the most
-    /// frames open at once and the slots' depths summed, each 0 under every
-    /// other variant, and under DTX2 where each data set begins.
+    /// replayed, the period multiple, 1 under DTX2, the columns with a ring
+    /// and a decoder, under DTX5 the most frames open at once and the slots'
+    /// depths summed, each 0 under every other variant, and under DTX2 where
+    /// each data set begins.
     /// </summary>
     public readonly record struct Packed(int Ring, int Unit, bool Copies,
-            bool Replayed, int Live, int Depth, int Stacked, int[] At);
+            bool Replayed, int Multiple, int Live, int Depth, int Stacked, int[] At);
 
     /// <summary>Whether variant packs its columns, DTX2 to DTX5.</summary>
     public static bool Packs(int variant) =>
@@ -87,17 +88,18 @@ public static class Pack
         {
             Dtx3.Payload payload = Dtx3.ReadPayload(file, header);
             return new Packed(payload.Ring, payload.Unit, payload.Copies,
-                    payload.Replayed, payload.Live, 0, 0, Array.Empty<int>());
+                    payload.Replayed, payload.Multiple, payload.Live, 0, 0,
+                    Array.Empty<int>());
         }
         if (header.Variant == Format.Dtx4 || header.Variant == Format.Dtx5)
         {
             Dtx4.Payload payload = Dtx4.ReadPayload(file, header);
             return new Packed(payload.Ring, payload.Unit, false, payload.Replayed,
-                    payload.Live,
+                    payload.Multiple, payload.Live,
                     header.Variant == Format.Dtx5 ? payload.Depth : 0,
                     payload.Stacked, Array.Empty<int>());
         }
-        return new Packed(0, 0, false, false, 0, 0, 0, Array.Empty<int>());
+        return new Packed(0, 0, false, false, 1, 0, 0, 0, Array.Empty<int>());
     }
 
     /// <summary>
@@ -136,7 +138,7 @@ public static class Pack
             }
         }
         return new Packed(Format.GetWord(file, payload), unit,
-                (file[payload + 3] & Format.CopiesFlag) != 0, replayed,
+                (file[payload + 3] & Format.CopiesFlag) != 0, replayed, 1,
                 at.Length, 0, 0, at);
     }
 
@@ -198,23 +200,35 @@ public static class Pack
     };
 
     /// <summary>
-    /// The period a table of these needs, the smallest that meets every rule
-    /// of doc/abi.md 4.
+    /// The period a table of these needs, the smallest of at least the
+    /// payload's period multiple times C that meets every rule of
+    /// doc/abi.md 4.
     /// </summary>
     /// <exception cref="ArgumentException">naming the rule none meets</exception>
     public static int Period(Header header, Packed given) =>
             Period(header.Rows, header.Repeat, header.Columns, header.Width,
-                    given.Ring, given.Unit, given.Replayed);
+                    given.Ring, given.Unit, given.Replayed, given.Multiple);
 
     /// <summary>
-    /// The same, of the figures a table and its payload define: a writer
-    /// that caps the tokens of a refill works out the period before the
-    /// payload exists.
+    /// The same, of the figures a table and its payload define, at a period
+    /// multiple of 1: a writer that caps the tokens of a refill works out
+    /// the period before the payload exists.
     /// </summary>
     /// <exception cref="ArgumentException">naming the rule none meets</exception>
     public static int Period(int rows, int repeat, int columns, int width, int n,
-            int k, bool replayed)
+            int k, bool replayed) =>
+            Period(rows, repeat, columns, width, n, k, replayed, 1);
+
+    /// <summary>
+    /// The same, at a period multiple of multiple: the smallest period of at
+    /// least multiple times columns that meets every rule of doc/abi.md 4.
+    /// </summary>
+    /// <exception cref="ArgumentException">where multiple is other than 1, 2
+    /// or 4, or naming the rule none meets</exception>
+    public static int Period(int rows, int repeat, int columns, int width, int n,
+            int k, bool replayed, int multiple)
     {
+        Dtx3.MultipleFlags(multiple); // Q is 1, 2 or 4
         if ((long)rows * width % k != 0)
         {
             throw new ArgumentException($"a column is {rows} times {width}"
@@ -224,7 +238,7 @@ public static class Pack
         // its sets end the reader seeds its rows and the first period's budget
         // is 0, and where they loop it seeds a period's rows round the loop
         // (abi.md 4).
-        for (int p = columns; ; p++)
+        for (int p = multiple * columns; ; p++)
         {
             long budget = (long)p * width / k;
             if (n < 2 * p * width)
@@ -245,7 +259,9 @@ public static class Pack
                 return p;
             }
         }
-        throw new ArgumentException($"no period from C of {columns} up meets N of"
+        string from = multiple == 1 ? $"C of {columns}"
+                : $"Q times C, {multiple} times {columns},";
+        throw new ArgumentException($"no period from {from} up meets N of"
                 + $" {n} and k of {k}: N divides by P times the width, is at least"
                 + " twice that, and the budget is a whole number of units");
     }
@@ -520,7 +536,7 @@ public static class Pack
             throw new ArgumentException(
                     $"the variant is 0 to 5, not {variant}");
         }
-        Packed given = new(0, 0, false, false, 0, 0, 0, Array.Empty<int>());
+        Packed given = new(0, 0, false, false, 1, 0, 0, 0, Array.Empty<int>());
         int period = 1;
         int state = StateBytes(header);
         if (Packs(variant))

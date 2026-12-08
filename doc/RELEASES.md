@@ -32,6 +32,42 @@ build.
 
 ## Published
 
+### 0.17.0, 2026-12-08
+
+<https://github.com/odipar/DTX/releases/tag/v0.17.0>, built from the commit
+tagged `v0.17.0`.
+
+What a caller reads: bits 2 and 3 of the flags of a DTX3, DTX4 or DTX5
+payload are the log2 of the period multiple `Q`, 1, 2 or 4, a 3 being an
+error, and the period `P` is the smallest of at least `Q` times `C` that
+meets the rules of abi.md 4 (SPEC.md 2.4 to 2.6). A writer at a `Q` of 1
+writes the bytes of 0.16.0, and a file of 0.16.0 reads under 0.17.0 at a
+`Q` of 1. A reader of 0.16.0 ignores bits 2 and 3, so it packages a file
+of a `Q` above 1 at the period of a `Q` of 1.
+
+- **`dtx-write -periodQ`** in the three trees writes the period multiple
+  under DTX3 to DTX5, and its report ends `, Q=2` or `, Q=4` where `Q` is
+  above 1. A `Q` other than 1, 2 or 4 is an error, and so is a ring that
+  no period of at least `Q` times `C` meets.
+- **`dtx-package`** writes the period of the payload's `Q` at +14 of the
+  format block. One image shares one `P`, and packaging two tables of
+  two periods into one image is an error, as it was.
+- **The 68000 images** are the bytes of 0.16.0. Each reads `P` from the
+  format block, and a `P` above `C` adds idle turns to a period. On the
+  eleven tunes of YMXR at a unit of 2, DTX's advance in a play call costs
+  26% to 46% less on average at a `Q` of 4 than at 1 on ten of them, and
+  83% more on Circus Attractions 2, whose eight frames are each a slot's
+  first refill; in the costliest frame it costs 0.73 to 2.8 times as much,
+  since a refill decodes four times the rows. The state blocks are 1.0 to
+  2.6 times as large, the same on DBA 2 and DBA 5, which pack through a
+  ring of 240 bytes at a `Q` of 1 as well; through the longer rings six of
+  the tables pack smaller, four to the same bytes and one larger.
+- **The three trees** read the multiple as an argument of
+  `Packager.period`, `Dtx3.write`, `Dtx4.write` and `Dtx4.write5`, in Go
+  of `dtx.PeriodOf`, `WriteDtx3Period`, `WriteDtx4Period` and
+  `WriteDtx5Period`, and in C# of the same methods, and record it in each
+  payload's `multiple`.
+
 ### 0.16.0, 2026-12-07
 
 <https://github.com/odipar/DTX/releases/tag/v0.16.0>, built from the commit

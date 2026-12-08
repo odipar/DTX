@@ -53,7 +53,19 @@ public static class Dtx4
     /// the column, a cap is set where no period meets the rules of abi.md 4,
     /// or no parse keeps the cap</exception>
     public static byte[] Write(Table table, int unit, int ring, int cap) =>
-            Write(table, unit, ring, cap, Format.Dtx4, 1);
+            Write(table, unit, ring, cap, 1);
+
+    /// <summary>
+    /// table as a DTX4 file, as Write writes it, with a period multiple of
+    /// multiple: P is the smallest period of at least multiple times C that
+    /// meets the rules of abi.md 4 (SPEC.md 2.5), and a cap counts the
+    /// tokens of a refill of that P.
+    /// </summary>
+    /// <exception cref="ArgumentException">as Write does, where multiple is
+    /// other than 1, 2 or 4, or where multiple is above 1 and no period of
+    /// at least multiple times C meets the rules of abi.md 4</exception>
+    public static byte[] Write(Table table, int unit, int ring, int cap, int multiple) =>
+            Write(table, unit, ring, cap, Format.Dtx4, 1, multiple);
 
     /// <summary>
     /// table as a DTX5 file, as Write writes DTX4, with at most depth calls
@@ -62,18 +74,28 @@ public static class Dtx4
     /// </summary>
     /// <exception cref="ArgumentException">as Write does, or where depth is
     /// outside 1 to 255</exception>
-    public static byte[] Write5(Table table, int unit, int ring, int cap, int depth)
+    public static byte[] Write5(Table table, int unit, int ring, int cap, int depth) =>
+            Write5(table, unit, ring, cap, depth, 1);
+
+    /// <summary>
+    /// table as a DTX5 file, as Write5 writes it, with a period multiple of
+    /// multiple, as Write defines it.
+    /// </summary>
+    /// <exception cref="ArgumentException">as Write does, or where depth is
+    /// outside 1 to 255</exception>
+    public static byte[] Write5(Table table, int unit, int ring, int cap, int depth,
+            int multiple)
     {
         if (depth < 1 || depth > MaatFormat.DepthMost)
         {
             throw new ArgumentException($"D is 1 to {MaatFormat.DepthMost}, not"
                     + $" {depth}");
         }
-        return Write(table, unit, ring, cap, Format.Dtx5, depth);
+        return Write(table, unit, ring, cap, Format.Dtx5, depth, multiple);
     }
 
     private static byte[] Write(Table table, int unit, int ring, int cap,
-            int variant, int depth)
+            int variant, int depth, int multiple)
     {
         if (unit != 1 && unit != 2 && unit != 4)
         {
@@ -88,6 +110,7 @@ public static class Dtx4
         {
             throw new ArgumentException($"the cap is 0 to 65535, not {cap}");
         }
+        int bits = Dtx3.MultipleFlags(multiple);
         int width = table.Width;
         int bytes = table.Rows * width;
         if (bytes % unit != 0)
@@ -100,11 +123,17 @@ public static class Dtx4
         bool replayed = loop >= 0 && bytes / unit - loop > reach;
         MaatPacker.Options options = MaatPacker.Options.Of(unit).WithReach(reach)
                 .WithLoop(loop).WithDepth(depth);
-        if (cap > 0)
+        // A cap counts the tokens of a period. At a multiple of 1 and no
+        // cap a ring no period meets is an error of the packager; above 1
+        // the writer checks the rules of abi.md 4 first.
+        if (cap > 0 || multiple > 1)
         {
             int period = Pack.Period(table.Rows, table.Repeat, table.Columns, width,
-                    ring, unit, replayed);
-            options = options.WithCap(period * width / unit, cap);
+                    ring, unit, replayed, multiple);
+            if (cap > 0)
+            {
+                options = options.WithCap(period * width / unit, cap);
+            }
         }
 
         int columns = table.Columns;
@@ -170,7 +199,7 @@ public static class Dtx4
         head.CopyTo(out_, 0);
         Format.PutWord(out_, p, ring);
         out_[p + 2] = (byte)unit;
-        out_[p + 3] = (byte)(replayed ? ReplayedFlag : 0);
+        out_[p + 3] = (byte)((replayed ? ReplayedFlag : 0) | bits);
         Format.PutWord(out_, p + 4, count);
         Format.PutWord(out_, p + 6, cap);
         if (variant == Format.Dtx5)
@@ -205,13 +234,14 @@ public static class Dtx4
 
     /// <summary>
     /// What a DTX4 or DTX5 payload defines, SPEC.md 2.5 and 2.6: the ring,
-    /// the unit, the replayed flag, the cap, D (1 under DTX4), the column
-    /// map, a constant column's value in its column, where slot j's stream
-    /// begins, from the payload's first byte, and under DTX5 the most frames
-    /// open at once in each slot's stream, empty under DTX4.
+    /// the unit, the replayed flag, the period multiple, the cap, D (1 under
+    /// DTX4), the column map, a constant column's value in its column,
+    /// where slot j's stream begins, from the payload's first byte, and
+    /// under DTX5 the most frames open at once in each slot's stream, empty
+    /// under DTX4.
     /// </summary>
-    public sealed record Payload(int Ring, int Unit, bool Replayed, int Cap,
-            int Depth, int[] Map, long[] Constants, int[] Records, int[] Depths)
+    public sealed record Payload(int Ring, int Unit, bool Replayed, int Multiple,
+            int Cap, int Depth, int[] Map, long[] Constants, int[] Records, int[] Depths)
     {
         /// <summary>Slot j's depth: the most frames open at once in its
         /// stream, 0 to D under DTX5, and 1 under DTX4.</summary>
@@ -250,9 +280,10 @@ public static class Dtx4
 
     /// <summary>
     /// What a DTX4 or DTX5 payload defines, checked against the rules
-    /// SPEC.md 2.5 and 2.6 lay down for it: L at most C, under DTX5 a D of 1
-    /// to 255, the slots of the live columns 0 to L minus one in column
-    /// order, and every stream inside the file, in order, on a long.
+    /// SPEC.md 2.5 and 2.6 lay down for it: a period multiple of 1, 2 or 4,
+    /// L at most C, under DTX5 a D of 1 to 255, the slots of the live
+    /// columns 0 to L minus one in column order, and every stream inside the
+    /// file, in order, on a long.
     /// </summary>
     /// <exception cref="ArgumentException">naming the rule the payload
     /// breaks</exception>
@@ -280,6 +311,7 @@ public static class Dtx4
             throw new ArgumentException($"D is 1 to {MaatFormat.DepthMost}, not"
                     + $" {depth}");
         }
+        int multiple = Dtx3.Multiple(flags);
         if (live > columns)
         {
             throw new ArgumentException($"L is 0 to C of {columns}, not {live}");
@@ -364,8 +396,8 @@ public static class Dtx4
             }
             last = record[j];
         }
-        return new Payload(ring, unit, (flags & ReplayedFlag) != 0, cap, depth,
-                map, constants, record, depths);
+        return new Payload(ring, unit, (flags & ReplayedFlag) != 0, multiple,
+                cap, depth, map, constants, record, depths);
     }
 
     /// <summary>

@@ -159,6 +159,8 @@ func TestAFlagTheToolDoesNotReadGivesTheToolsLine(t *testing.T) {
 		{[]string{"-v2", "-copiesx"}, "dtx-write does not read -copiesx"},
 		{[]string{"-vx"}, "dtx-write does not read -vx"},
 		{[]string{"-wx"}, "dtx-write does not read -wx"},
+		{[]string{"-period"}, "dtx-write does not read -period"},
+		{[]string{"-periodx"}, "dtx-write does not read -periodx"},
 	} {
 		_, _, err := ran(t, numbers(4, 2), one.flags...)
 		var m misuse
@@ -188,5 +190,37 @@ func TestHelpPrintsTheOneText(t *testing.T) {
 	}
 	if said != help {
 		t.Fatalf("-help printed %q", said)
+	}
+}
+
+// -periodQ reaches a DTX3 to DTX5 payload as its period multiple, and the
+// report names it. -period opens with -p, the packer's flag, and is read
+// before it: read as -p, it would name a packer eriod2 and the write would
+// fail.
+func TestThePeriodMultipleReachesADtx3ToDtx5Payload(t *testing.T) {
+	for _, variant := range []string{"-v3", "-v4", "-v5"} {
+		for _, multiple := range []int{1, 2, 4} {
+			flag := "-period" + strconv.Itoa(multiple)
+			file, said, err := ran(t, numbers(64, 3), variant, "-m240", "-p",
+				flag)
+			if err != nil {
+				t.Fatalf("%s %s: %v", variant, flag, err)
+			}
+			if strings.Contains(said, ", Q=") != (multiple > 1) {
+				t.Fatalf("%s %s: the report is %q", variant, flag, said)
+			}
+			header, err := dtx.ReadHeader(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			flags := file[header.Length()+3]
+			if got := 1 << ((flags & dtx.MultipleBits) >> 2); got != multiple {
+				t.Fatalf("%s %s: the flags are %02x", variant, flag, flags)
+			}
+		}
+	}
+	if _, _, err := ran(t, numbers(64, 3), "-v4", "-period3"); err == nil ||
+		err.Error() != "the period's multiple is 1, 2 or 4, not 3" {
+		t.Fatalf("-period3: %v", err)
 	}
 }

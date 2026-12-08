@@ -64,7 +64,25 @@ public final class Dtx4 {
      *     no period meets the rules of abi.md 4, or no parse keeps the cap
      */
     public static byte[] write(Table table, int unit, int ring, int cap) {
-        return write(table, unit, ring, cap, Dtx.DTX4, 1);
+        return write(table, unit, ring, cap, 1);
+    }
+
+    /**
+     * {@code table} as a DTX4 file, as {@link #write(Table, int, int, int)}
+     * writes it, with a period multiple of {@code multiple}: {@code P} is
+     * the smallest period of at least {@code multiple} times {@code C} that
+     * meets the rules of abi.md 4 (SPEC.md 2.5), and a cap counts the tokens
+     * of a refill of that {@code P}.
+     *
+     * @param multiple {@code Q}: 1, 2 or 4
+     * @throws IllegalArgumentException as {@link #write(Table, int, int,
+     *     int)} does, where {@code multiple} is other than 1, 2 or 4, or
+     *     where {@code multiple} is above 1 and no period of at least
+     *     {@code multiple} times {@code C} meets the rules of abi.md 4
+     */
+    public static byte[] write(Table table, int unit, int ring, int cap,
+            int multiple) {
+        return write(table, unit, ring, cap, Dtx.DTX4, 1, multiple);
     }
 
     /**
@@ -78,15 +96,28 @@ public final class Dtx4 {
      */
     public static byte[] write5(Table table, int unit, int ring, int cap,
             int depth) {
+        return write5(table, unit, ring, cap, depth, 1);
+    }
+
+    /**
+     * {@code table} as a DTX5 file, as {@link #write5(Table, int, int, int,
+     * int)} writes it, with a period multiple of {@code multiple}, as
+     * {@link #write(Table, int, int, int, int)} defines it.
+     *
+     * @throws IllegalArgumentException as {@link #write(Table, int, int,
+     *     int, int)} does, or where {@code depth} is outside 1 to 255
+     */
+    public static byte[] write5(Table table, int unit, int ring, int cap,
+            int depth, int multiple) {
         if (depth < 1 || depth > MaatFormat.DEPTH_MOST) {
             throw new IllegalArgumentException("D is 1 to "
                     + MaatFormat.DEPTH_MOST + ", not " + depth);
         }
-        return write(table, unit, ring, cap, Dtx.DTX5, depth);
+        return write(table, unit, ring, cap, Dtx.DTX5, depth, multiple);
     }
 
     private static byte[] write(Table table, int unit, int ring, int cap,
-            int variant, int depth) {
+            int variant, int depth, int multiple) {
         if (unit != 1 && unit != 2 && unit != 4) {
             throw new IllegalArgumentException("k is 1, 2 or 4, not " + unit);
         }
@@ -98,6 +129,7 @@ public final class Dtx4 {
             throw new IllegalArgumentException("the cap is 0 to 65535, not "
                     + cap);
         }
+        int bits = Dtx3.multipleBits(multiple);
         int width = table.width();
         int bytes = table.rows() * width;
         if (bytes % unit != 0) {
@@ -110,10 +142,15 @@ public final class Dtx4 {
         boolean replayed = loop >= 0 && bytes / unit - loop > reach;
         MaatPacker.Options options = MaatPacker.Options.of(unit)
                 .withReach(reach).withLoop(loop).withDepth(depth);
-        if (cap > 0) {
+        // A cap counts the tokens of a period. At a multiple of 1 and no
+        // cap a ring no period meets is an error of the packager; above 1
+        // the writer checks the rules of abi.md 4 first.
+        if (cap > 0 || multiple > 1) {
             int period = Packager.period(table.rows(), table.repeat(),
-                    table.columns(), width, ring, unit, replayed);
-            options = options.withCap(period * width / unit, cap);
+                    table.columns(), width, ring, unit, replayed, multiple);
+            if (cap > 0) {
+                options = options.withCap(period * width / unit, cap);
+            }
         }
 
         int columns = table.columns();
@@ -166,7 +203,7 @@ public final class Dtx4 {
         System.arraycopy(head, 0, out, 0, p);
         Dtx.putWord(out, p, ring);
         out[p + 2] = (byte) unit;
-        out[p + 3] = (byte) (replayed ? REPLAYED : 0);
+        out[p + 3] = (byte) ((replayed ? REPLAYED : 0) | bits);
         Dtx.putWord(out, p + 4, count);
         Dtx.putWord(out, p + 6, cap);
         if (variant == Dtx.DTX5) {
@@ -206,6 +243,8 @@ public final class Dtx4 {
      * @param ring {@code N}
      * @param unit {@code k}
      * @param replayed flags bit 1
+     * @param multiple the period multiple {@code Q}, flags bits 2 and 3: 1,
+     *     2 or 4
      * @param cap the most tokens a refill of {@code P} rows reads, 0 for none
      * @param depth {@code D}: 1 under DTX4
      * @param map the column map, a slot or {@link Dtx3#CONSTANT} a column
@@ -216,8 +255,8 @@ public final class Dtx4 {
      * @param depths under DTX5 the most frames open at once in each slot's
      *     stream, and empty under DTX4
      */
-    public record Payload(int ring, int unit, boolean replayed, int cap,
-            int depth, int[] map, long[] constants, int[] records,
+    public record Payload(int ring, int unit, boolean replayed, int multiple,
+            int cap, int depth, int[] map, long[] constants, int[] records,
             int[] depths) {
 
         /**
@@ -270,11 +309,11 @@ public final class Dtx4 {
 
     /**
      * What a DTX4 or DTX5 payload defines, checked against the rules
-     * SPEC.md 2.5 and 2.6 lay down for it: {@code L} at most {@code C},
-     * under DTX5 a {@code D} of 1 to 255 and the deepest of the slots'
-     * depths, or 1 where no slot has a call, the slots of the live columns 0
-     * to {@code L} minus one in column order, and every stream inside the
-     * file, in order, on a long.
+     * SPEC.md 2.5 and 2.6 lay down for it: a period multiple of 1, 2 or 4,
+     * {@code L} at most {@code C}, under DTX5 a {@code D} of 1 to 255 and
+     * the deepest of the slots' depths, or 1 where no slot has a call, the
+     * slots of the live columns 0 to {@code L} minus one in column order,
+     * and every stream inside the file, in order, on a long.
      *
      * @throws IllegalArgumentException naming the rule the payload breaks
      */
@@ -300,6 +339,7 @@ public final class Dtx4 {
             throw new IllegalArgumentException("D is 1 to "
                     + MaatFormat.DEPTH_MOST + ", not " + depth);
         }
+        int multiple = Dtx3.multiple(flags);
         if (live > columns) {
             throw new IllegalArgumentException("L is 0 to C of " + columns
                     + ", not " + live);
@@ -371,8 +411,8 @@ public final class Dtx4 {
             }
             last = record[j];
         }
-        return new Payload(ring, unit, (flags & REPLAYED) != 0, cap, depth,
-                map, constants, record, depths);
+        return new Payload(ring, unit, (flags & REPLAYED) != 0, multiple,
+                cap, depth, map, constants, record, depths);
     }
 
     /**

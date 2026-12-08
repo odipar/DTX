@@ -5,7 +5,7 @@
 // doc/tools.md defines the tool.
 //
 //	dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-//	          [-copies[S]] [-text]
+//	          [-periodQ] [-copies[S]] [-text]
 package main
 
 import (
@@ -26,7 +26,7 @@ import (
 // parentheses, examples, and the section of doc/tools.md that describes the
 // tool. The Java and C# trees print the same text.
 const help = `dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-          [-copies[S]] [-text]
+          [-periodQ] [-copies[S]] [-text]
 
 Writes the table on standard input to standard output. The input is a DTX
 file of any variant, or comma separated text; the output is a DTX file of
@@ -44,6 +44,8 @@ variant V, or comma separated text under -text.
   -tT          DTX4 and DTX5: the cap, the most tokens a refill of P
                rows reads (0, no cap)
   -dD          DTX5: the most calls open at once, 1 to 255 (6)
+  -periodQ     DTX3 to DTX5: the period multiple, 1, 2 or 4: P is the
+               smallest period of at least Q times C (1)
   -pPACKER     DTX2 and DTX3: an ST4 executable to pack with (the copy
                carried here)
   -copies[S]   copies from the literal stream, with S seconds of search
@@ -121,7 +123,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	}
 	variant, repeat, unit, ring := -1, -1, 1, -1
 	width, packer, copies := "", "", ""
-	cap, depth := 0, dtx.DepthDtx5
+	cap, depth, multiple := 0, dtx.DepthDtx5, 1
 	toText := false
 	for _, arg := range args {
 		var err error
@@ -149,6 +151,10 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			// literal stream, and -copiesS searches S seconds for a better
 			// parse. YMX spells it the same way.
 			copies = "-c" + arg[7:]
+		case strings.HasPrefix(arg, "-period"):
+			// DTX3 to DTX5: P is the smallest period of at least Q times C.
+			// Read before -p, which it opens with.
+			multiple, err = strconv.Atoi(arg[7:])
 		case strings.HasPrefix(arg, "-p"):
 			packer = arg[2:]
 		default:
@@ -247,11 +253,14 @@ func run(args []string, in io.Reader, out io.Writer) error {
 				}
 				packers = append(packers, with)
 			}
-			written, err = dtx.WriteDtx3(table, packers, unit, ring)
+			written, err = dtx.WriteDtx3Period(table, packers, unit, ring,
+				multiple)
 		case dtx.DTX4:
-			written, err = dtx.WriteDtx4(table, unit, ring, cap)
+			written, err = dtx.WriteDtx4Period(table, unit, ring, cap,
+				multiple)
 		case dtx.DTX5:
-			written, err = dtx.WriteDtx5(table, unit, ring, cap, depth)
+			written, err = dtx.WriteDtx5Period(table, unit, ring, cap, depth,
+				multiple)
 		default:
 			return fmt.Errorf("the variant is 0 to 5, not %d", variant)
 		}
@@ -270,6 +279,9 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		}
 		if variant >= dtx.DTX4 && cap > 0 {
 			packing += fmt.Sprintf(", cap=%d", cap)
+		}
+		if variant >= dtx.DTX3 && variant <= dtx.DTX5 && multiple > 1 {
+			packing += fmt.Sprintf(", Q=%d", multiple)
 		}
 		if variant == dtx.DTX5 {
 			header, err := dtx.ReadHeader(written)
