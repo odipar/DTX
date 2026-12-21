@@ -8,19 +8,20 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
 /**
- * doc/research.md against the results of the bench it reports.
+ * doc/research.md, and the section of doc/performance.md on DTX5 and DTX6
+ * on twelve tunes, against the results of the bench they report.
  *
- * <p>{@code research/bench.py check} prints every table of the document and
- * every sentence that has a figure outside a table from
- * {@code research/results/}, and fails where the document lacks one. So a
- * figure edited in the document, or a result written again without the
+ * <p>{@code research/bench.py check} prints every table of the two documents
+ * and every sentence that has a figure outside a table from
+ * {@code research/results/}, and fails where a document lacks one. So a
+ * figure edited in a document, or a result written again without the
  * document, fails here. The check reads text files: it runs neither the
  * emulator nor a packer.
  */
 final class ResearchTest {
 
     @Test
-    void theDocumentHasTheFiguresOfTheResults()
+    void theDocumentsHaveTheFiguresOfTheResults()
             throws IOException, InterruptedException {
         Process check = new ProcessBuilder("python3", "research/bench.py", "check")
                 .directory(Rig.root().toFile()).redirectErrorStream(true).start();
