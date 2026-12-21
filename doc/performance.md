@@ -2,15 +2,21 @@
 
 What each call of a packaged reader costs, in 68000 cycles, measured.
 
-The figures are cycle counts read out of the rig `68k/test/emu/test_dtx.py`.
-It runs each image under emulation and counts every instruction the machine
-runs at the cycles the M68000 user's manual's tables list for it, out of the
-opcode and, for a branch or a loop, out of where the machine went next; the
-rig checks this document against its totals and fails where a figure here
-differs from its count. Before it counts, it checks its tables against the
-manual on a set of encodings. The cycles are the processor's, with no wait
-state: a machine whose bus rounds an access up, as an Atari ST's does,
-runs longer.
+The figures are cycle counts read out of the rig
+`68k/test/emu/test_dtx.py`. It runs each image under emulation and counts
+every instruction the machine runs at the cycles the M68000 user's manual's
+tables list for it, out of the opcode and, for a branch or a loop, out of
+where the machine went next; the rig checks every section but the last
+against its totals and fails where a figure here differs from its count.
+Before it counts, it checks its tables against the manual on a set of
+encodings. The cycles are the processor's, with no wait state: a machine
+whose bus rounds an access up, as an Atari ST's does, runs longer.
+
+The last section is on twelve tunes, which are not in this repository. The
+same rig counts them, `research/bench.py dtx` records the counts in
+`research/results/dtx.tsv`, and `research/bench.py check`, which
+`ResearchTest` runs, fails where a figure of that section differs from
+them.
 
 ## The example tables
 
@@ -152,3 +158,45 @@ thirty columns, thirteen of them live, initialises in about half the cycles
 of the twenty column table. The code is 16 bytes larger than DTX2's at a
 width and a unit: init works out where the stream records are behind the
 map and the constant values.
+
+## DTX5 and DTX6 on twelve tunes
+
+The tunes are the twelve of research.md, every 45th by name of the 517
+dumps in `ym_example` of odipar/jm2149. Each is a table of sixteen columns
+at a width of 1, a register a column and a frame a row, without a repeat,
+its frames cut to a multiple of 4 so that every unit divides them. DTX5 is
+at its ring of 96 bytes and at 256, and DTX6 at its one ring of 256.
+`dtx-write` writes each with its defaults, no cap and a `D` of 6, and the
+rig reads it whole, an advance a row, each row against the dump: 135964
+rows in all.
+
+| build | k | files, bytes | state block, bytes | code, bytes | cycles a row, mean | costliest row, mean of the tunes | costliest row |
+|---|---|---|---|---|---|---|---|
+| DTX5, ring 96 | 1 | 66698 | 1656-2332 | 1492 | 766 | 2713 | 3570 |
+| DTX5, ring 96 | 2 | 93988 | 1636-2344 | 1484 | 676 | 2017 | 2336 |
+| DTX5, ring 96 | 4 | 119312 | 1616-2328 | 1492 | 651 | 1768 | 1958 |
+| DTX5, ring 256 | 1 | 62840 | 3228-4532 | 1492 | 714 | 2534 | 3248 |
+| DTX5, ring 256 | 2 | 85344 | 3216-4528 | 1484 | 627 | 1961 | 2130 |
+| DTX5, ring 256 | 4 | 108470 | 3204-4516 | 1492 | 605 | 1703 | 1916 |
+| DTX6 | 1 | 65780 | 3480-4792 | 2224 | 642 | 1569 | 1712 |
+| DTX6 | 2 | 83964 | 3472-4776 | 1956 | 563 | 1355 | 1736 |
+| DTX6 | 4 | 106628 | 3464-4764 | 1960 | 548 | 1367 | 1642 |
+
+The files are the twelve together, and the mean is over every row of them.
+A tune's costliest row is its advance of the most cycles; the table lists
+the mean of the twelve and the most of them.
+
+At a `k` of 2 DTX6 reads a row in 16.7 per cent fewer cycles than DTX5 at a
+ring of 96 bytes on the mean and its costliest rows in 32.8 per cent fewer,
+from 10.7 per cent fewer bytes of file, with state blocks 2.1 times the
+size. Against DTX5 at a ring of 256 bytes it reads a row in 10.2 per cent
+fewer cycles on the mean and its costliest rows in 30.9 per cent fewer,
+from 1.6 per cent fewer bytes of file, and its state blocks are 248 to 268
+bytes larger. So at a `k` of 2 the ring of 256 bytes accounts for most of
+the smaller files, and MAAT's jump form for most of the fewer cycles and
+nearly all of the cheaper costliest rows.
+
+At a `k` of 1 DTX6 packs to 4.7 per cent more bytes than DTX5 at a ring of
+256 bytes and 1.4 per cent fewer than at 96. DTX6 reads each of the twelve
+tunes in fewer cycles than DTX5 at either ring at every `k`, on the mean
+and in the costliest row.

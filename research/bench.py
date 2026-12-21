@@ -1,24 +1,28 @@
 #!/usr/bin/env python3
 """The bench of doc/research.md: packed bytes and 68000 cycles of ST4, of
-MinYMiser and of MAAT, on YM2149 register dumps, at small rings.
+MinYMiser and of MAAT, on YM2149 register dumps, at small rings; and of
+DTX5 and DTX6 on the same dumps, for the last section of
+doc/performance.md.
 
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py run
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py wide
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py delta
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py nest
+    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py dtx
     python3 research/bench.py tables
     python3 research/bench.py claims
     python3 research/bench.py check
 
 `run` measures and writes research/results/, `wide` the part of it that
 is the tables of words and of longs, `delta` the part that is the columns
-as deltas, and `nest` the part that is calls inside the span of a call.
+as deltas, `nest` the part that is calls inside the span of a call, and
+`dtx` the part that is DTX5 and DTX6 read by the 68000 reader of 68k/.
 The tunes are every 45th dump of the directory in the order of their names.
 $MINYMISER names a clone of MinYMiser for the cycles of its player; without
 it the sizes of its packer are measured and the cycles are left out.
-`tables` prints the tables of the document from those results and `claims`
-the sentences of it that carry a figure outside a table. `check` fails
-where the document lacks one of either.
+`tables` prints the tables of the two documents from those results and
+`claims` the sentences of them that carry a figure outside a table. `check`
+fails where a document lacks one of either.
 
 A table is the sixteen bytes a frame of a dump, a column a byte, a width
 of 1 and a unit of 1, and does not repeat. Every decoder reads it a period
@@ -529,6 +533,53 @@ def job_nest(corpus, name):
     return "nest", name, rows, cycles, code
 
 
+# DTX5 and DTX6, read by the DTX reader of this repository: the variant
+# and the ring of each build.
+DTX_BUILDS = ((5, 96), (5, 256), (6, 256))
+DTX_UNITS = (1, 2, 4)
+
+
+def job_dtx(corpus, name, variant, ring, unit):
+    """One tune as a DTX5 or DTX6 table at a ring and a unit, written by
+    the Java writer at its defaults and packaged, and read whole by the
+    68000 of 68k/test/emu/test_dtx.py, an advance a row, each row against
+    the dump. The frames are cut to a multiple of 4, so every unit divides
+    them. A row of results/dtx.tsv: the rows, the file's bytes, the state
+    block's, the code's, the cycles of every advance together and the
+    costliest."""
+    import struct
+    sys.path.insert(0, os.path.join(os.path.dirname(HERE), "68k", "test",
+                                    "emu"))
+    import test_dtx
+    dump = ym.load(os.path.join(corpus, name))
+    frames = dump.frames // 4 * 4
+    rows = [bytes(c[r] for c in dump.columns) for r in range(frames)]
+    text = "".join(",".join(str(v) for v in row) + "\n" for row in rows)
+    blob = test_dtx.write_table(text, variant, 1, None, unit, ring)
+    image, _ = test_dtx.package(blob)
+    state, header_at = struct.unpack(">II", image[20:28])
+    code = struct.unpack(">I", image[36:40])[0] - 44
+    stride = struct.unpack(">I", image[40:44])[0]
+    m = test_dtx.Machine(image, state, test_dtx.base(variant))
+    cycles = test_dtx.Cycles(m)
+    cycles.call(m, "init", a1=test_dtx.IMAGE + header_at)
+    read = test_dtx.caller(image, header_at, stride)
+    total = most = 0
+    for r in range(frames):
+        cost = cycles.call(m, "advance")
+        total += cost
+        most = max(most, cost)
+        got = read(m, m.mu.reg_read(test_dtx.A[1]))
+        if got != rows[r]:
+            raise AssertionError("%s, DTX%d at a ring of %d and k of %d:"
+                                 " row %d reads %s, not %s" % (
+                                     name, variant, ring, unit, r,
+                                     got.hex(), rows[r].hex()))
+    return None, "%s DTX%d %d k=%d" % (name, variant, ring, unit), [
+        (name, variant, ring, unit, frames, len(blob), state, code, total,
+         most)]
+
+
 def work(job):
     return globals()[job[0]](*job[1:])
 
@@ -838,6 +889,30 @@ def nest():
     tsv("nest-cycles.tsv", ("coding", "ring", "cycles", "count"),
         [key + (count,) for key, count in sorted(histogram.items())])
     tsv("nest-code.tsv", ("depth", "bytes"), sorted(code.items()))
+    print("results in %s, %.0f s" % (RESULTS, time.time() - began))
+
+
+def dtx():
+    """DTX5 at rings of 96 and 256 bytes and DTX6, each at a unit of 1, 2
+    and 4: results/dtx.tsv."""
+    corpus = os.environ.get("YM_CORPUS")
+    if not corpus:
+        raise SystemExit("YM_CORPUS is the directory of the dumps")
+    names = tunes(corpus)
+    os.makedirs(RESULTS, exist_ok=True)
+    jobs = [("job_dtx", corpus, n, variant, ring, unit) for n in names
+            for variant, ring in DTX_BUILDS for unit in DTX_UNITS]
+    rows = []
+    began = time.time()
+    # Each job runs the Java writer and packager, which use several cores
+    # each, so three jobs run at once.
+    with multiprocessing.Pool(3) as pool:
+        for done, got in enumerate(pool.imap_unordered(work, jobs), 1):
+            rows += got[2]
+            print("%4d of %d jobs, %4.0f s  dtx %s" % (
+                done, len(jobs), time.time() - began, got[1]), flush=True)
+    tsv("dtx.tsv", ("tune", "variant", "ring", "unit", "rows", "file",
+                    "state", "code", "cycles", "most"), sorted(rows))
     print("results in %s, %.0f s" % (RESULTS, time.time() - began))
 
 
@@ -1795,29 +1870,146 @@ def claims():
     return out
 
 
+# --------------------------------------------------------------------------
+# doc/performance.md: DTX5 and DTX6 on the twelve tunes
+
+DTX_NAMES = {(5, 96): "DTX5, ring 96", (5, 256): "DTX5, ring 256",
+             (6, 256): "DTX6"}
+
+
+def dtx_results():
+    """results/dtx.tsv by variant, ring and unit, a tune to its row."""
+    out = collections.defaultdict(dict)
+    for row in load("dtx.tsv"):
+        key = (int(row["variant"]), int(row["ring"]), int(row["unit"]))
+        out[key][row["tune"]] = {
+            f: int(row[f]) for f in ("rows", "file", "state", "code",
+                                     "cycles", "most")}
+    return out
+
+
+def dtx_figures(each):
+    """The rows and the files of the tunes together, the cycles of a row
+    on the mean over every row, the mean of the tunes' costliest rows, the
+    costliest of all, the state blocks together and the least and most of
+    the state blocks and of the code."""
+    rows = sum(t["rows"] for t in each.values())
+    return {
+        "rows": rows,
+        "file": sum(t["file"] for t in each.values()),
+        "mean": sum(t["cycles"] for t in each.values()) / rows,
+        "worst": sum(t["most"] for t in each.values()) / len(each),
+        "most": max(t["most"] for t in each.values()),
+        "blocks": sum(t["state"] for t in each.values()),
+        "state": (min(t["state"] for t in each.values()),
+                  max(t["state"] for t in each.values())),
+        "code": (min(t["code"] for t in each.values()),
+                 max(t["code"] for t in each.values())),
+    }
+
+
+def span(pair):
+    return str(pair[0]) if pair[0] == pair[1] else "%d-%d" % pair
+
+
+def performance_tables():
+    """The table of doc/performance.md that comes from results/dtx.tsv, by
+    name, as Markdown."""
+    got = dtx_results()
+    rows = []
+    for variant, ring in DTX_BUILDS:
+        for unit in DTX_UNITS:
+            f = dtx_figures(got[(variant, ring, unit)])
+            rows.append([DTX_NAMES[(variant, ring)], str(unit),
+                         str(f["file"]), span(f["state"]), span(f["code"]),
+                         "%.0f" % f["mean"], "%.0f" % f["worst"],
+                         str(f["most"])])
+    return {"DTX5 and DTX6 on twelve tunes": grid(
+        ("build", "k", "files, bytes", "state block, bytes", "code, bytes",
+         "cycles a row, mean", "costliest row, mean of the tunes",
+         "costliest row"), rows)}
+
+
+def than(a, b, less, more):
+    """a against b, in per cent of b, and the word for its side."""
+    change = 100.0 * (b - a) / b
+    return "%.1f per cent %s" % (abs(change), less if change >= 0 else more)
+
+
+def performance_claims():
+    """The sentences of doc/performance.md that carry a figure of
+    results/dtx.tsv outside its table."""
+    got = dtx_results()
+    f = {key: dtx_figures(each) for key, each in got.items()}
+    six, five, wide = (6, 256, 2), (5, 96, 2), (5, 256, 2)
+    grown = [got[six][t]["state"] - got[wide][t]["state"] for t in got[six]]
+    faster = [t for t in got[six] if all(
+        got[(6, 256, k)][t][x] < got[(5, ring, k)][t][x]
+        for k in DTX_UNITS for ring in (96, 256)
+        for x in ("cycles", "most"))]
+    return [
+        "`dtx-write` writes each with its defaults, no cap and a `D` of 6, "
+        "and the rig reads it whole, an advance a row, each row against the "
+        "dump: %d rows in all." % f[six]["rows"],
+        "At a `k` of 2 DTX6 reads a row in %s cycles than DTX5 at a ring of "
+        "96 bytes on the mean and its costliest rows in %s, from %s bytes "
+        "of file, with state blocks %.1f times the size." % (
+            than(f[six]["mean"], f[five]["mean"], "fewer", "more"),
+            than(f[six]["worst"], f[five]["worst"], "fewer", "more"),
+            than(f[six]["file"], f[five]["file"], "fewer", "more"),
+            f[six]["blocks"] / f[five]["blocks"]),
+        "Against DTX5 at a ring of 256 bytes it reads a row in %s cycles on "
+        "the mean and its costliest rows in %s, from %s bytes of file, and "
+        "its state blocks are %d to %d bytes larger." % (
+            than(f[six]["mean"], f[wide]["mean"], "fewer", "more"),
+            than(f[six]["worst"], f[wide]["worst"], "fewer", "more"),
+            than(f[six]["file"], f[wide]["file"], "fewer", "more"),
+            min(grown), max(grown)),
+        "At a `k` of 1 DTX6 packs to %s bytes than DTX5 at a ring of 256 "
+        "bytes and %s than at 96." % (
+            than(f[(6, 256, 1)]["file"], f[(5, 256, 1)]["file"],
+                 "fewer", "more"),
+            than(f[(6, 256, 1)]["file"], f[(5, 96, 1)]["file"],
+                 "fewer", "more")),
+        "DTX6 reads %s of the twelve tunes in fewer cycles than DTX5 at "
+        "either ring at every `k`, on the mean and in the costliest row." % (
+            "each" if len(faster) == len(got[six]) else "%d" % len(faster)),
+    ]
+
+
 def squeeze(text):
     return " ".join(text.split())
 
 
+def counted(n, noun):
+    return "%d %s%s" % (n, noun, "" if n == 1 else "s")
+
+
 def check():
     """Every table of `tables` is in doc/research.md as it is printed, and
-    every sentence of `claims` as it is worded."""
-    with open(os.path.join(os.path.dirname(HERE), "doc",
-                           "research.md")) as source:
-        text = source.read()
-    absent = [name for name, table in tables().items() if table not in text]
-    if absent:
-        raise SystemExit("doc/research.md does not have the tables: "
-                         + ", ".join(absent))
-    flat = squeeze(text)
-    absent = [sentence for sentences in claims().values()
-              for sentence in sentences if squeeze(sentence) not in flat]
-    if absent:
-        raise SystemExit("doc/research.md does not have the sentences:\n"
-                         + "\n".join(absent))
-    print("doc/research.md has the %d tables and the %d sentences of the "
-          "results" % (len(tables()), sum(map(len, claims().values()))))
-
+    every sentence of `claims` as it is worded; and so are those of
+    `performance_tables` and `performance_claims` in doc/performance.md."""
+    for name, tables_, claims_ in (
+            ("research.md", tables(), claims()),
+            ("performance.md", performance_tables(),
+             {"dtx": performance_claims()})):
+        with open(os.path.join(os.path.dirname(HERE), "doc",
+                               name)) as source:
+            text = source.read()
+        absent = [n for n, table in tables_.items() if table not in text]
+        if absent:
+            raise SystemExit("doc/%s does not have the tables: %s"
+                             % (name, ", ".join(absent)))
+        flat = squeeze(text)
+        absent = [sentence for sentences in claims_.values()
+                  for sentence in sentences
+                  if squeeze(sentence) not in flat]
+        if absent:
+            raise SystemExit("doc/%s does not have the sentences:\n%s"
+                             % (name, "\n".join(absent)))
+        print("doc/%s has the %s and the %s of the results" % (
+            name, counted(len(tables_), "table"),
+            counted(sum(map(len, claims_.values())), "sentence")))
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["run"]:
@@ -1825,6 +2017,9 @@ if __name__ == "__main__":
         wide()
         delta()
         nest()
+        dtx()
+    elif sys.argv[1:] == ["dtx"]:
+        dtx()
     elif sys.argv[1:] == ["wide"]:
         wide()
     elif sys.argv[1:] == ["delta"]:
@@ -1832,10 +2027,12 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["nest"]:
         nest()
     elif sys.argv[1:] == ["tables"]:
-        for name, table in tables().items():
+        for name, table in list(tables().items()) + list(
+                performance_tables().items()):
             print("\n%s\n\n%s" % (name, table))
     elif sys.argv[1:] == ["claims"]:
-        for name, sentences in claims().items():
+        for name, sentences in list(claims().items()) + [
+                ("DTX5 and DTX6, doc/performance.md", performance_claims())]:
             print("\n%s\n\n%s" % (name, "\n\n".join(sentences)))
     elif sys.argv[1:] == ["check"]:
         check()

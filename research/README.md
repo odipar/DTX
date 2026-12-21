@@ -2,8 +2,9 @@
 
 The bench of [doc/research.md](../doc/research.md): packed bytes and 68000
 cycles of ST4, of MinYMiser and of MAAT on YM2149 register dumps, at rings
-of 32 to 1024 bytes a column. It is not part of a DTX
-reader or of the build.
+of 32 to 1024 bytes a column. It is not part of a DTX reader or of the
+build. It also measures DTX5 and DTX6 on the same dumps for the last
+section of [doc/performance.md](../doc/performance.md).
 
 | file | what it is |
 |---|---|
@@ -14,7 +15,7 @@ reader or of the build.
 | `minyfill.S` | a 68000 decoder for MinYMiser's tokens, a period a call |
 | `delta.S` | the 68000 running sum of a column packed as deltas, a period a call |
 | `rig.py` | runs the decoders, the DTX3 reader and MinYMiser's player under emulation and counts cycles |
-| `bench.py` | runs every coding on every tune, and prints the tables of the document |
+| `bench.py` | runs every coding on every tune, and prints the tables of the two documents |
 | `results/` | what the last run measured, as tab-separated text |
 
 ## Running it
@@ -24,20 +25,22 @@ reader or of the build.
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py wide
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py delta
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py nest
+    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py dtx
     python3 research/bench.py tables
     python3 research/bench.py claims
     python3 research/bench.py check
 
 `wide` measures the part of `run` that is the tables of words and of longs,
-`delta` the part that is the columns as deltas, and `nest` the part that is
-calls inside the span of a call. `run` needs Python 3 with numpy and
+`delta` the part that is the columns as deltas, `nest` the part that is
+calls inside the span of a call, and `dtx` the part that is DTX5 and DTX6
+read by the 68000 reader of `68k/`. `run` needs Python 3 with numpy and
 unicorn, rmac on the path, and the Java classes of this repository built,
-for the packager. The dumps are not in this
-repository: the twelve the document measures are every 45th by name of the
-517 in `ym_example` of odipar/jm2149. `$MINYMISER` is a clone of
+for the packager. The dumps are not in this repository: the twelve the
+documents measure are every 45th by name of the 517 in `ym_example` of
+odipar/jm2149. `$MINYMISER` is a clone of
 <https://github.com/tattlemuss/minymiser> at commit `62121e0`; the bench
 assembles its `player/ymp.s` after checking the file's SHA-256, and without
-the clone it measures the packer's bytes and leaves the player's cycles out.
-`tables` prints the document's tables and `claims` its sentences that have a
-figure outside a table; `check` fails where the document lacks one of
-either, and `ResearchTest` runs it with the suite.
+the clone it measures the packer's bytes and leaves the player's cycles
+out. `tables` prints the tables of the two documents and `claims` their
+sentences that have a figure outside a table; `check` fails where a
+document lacks one of either, and `ResearchTest` runs it with the suite.
