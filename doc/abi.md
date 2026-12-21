@@ -14,7 +14,7 @@ One image is one variant, resolved at package time behind four slots, so the
 caller has one contract and one state block under each of the four. `R`,
 `C` and `RR` reach the code at run time out of the table's header, so one
 build assembles to one code at any shape. The width does move it, and under
-DTX2 to DTX5 `k` with it, and under DTX2 and DTX3 the copy code, so there is
+DTX2 to DTX6 `k` with it, and under DTX2 and DTX3 the copy code, so there is
 one build a width and a decoder (section 5).
 
 Under DTX0 and DTX1, and under DTX2 and DTX3 with copies, init writes into
@@ -31,7 +31,10 @@ payload. DTX4's reader is DTX3's with MAAT's wrap decoder in place of
 ST4's (SPEC.md 2.5). DTX5's reader is DTX4's with a stack of open calls a
 slot, for a MAAT stream whose calls contain calls (SPEC.md 2.6): what this
 document defines of DTX4 is true of DTX5, except where a sentence names
-DTX5.
+DTX5. DTX6's reader is DTX5's with MAAT's decoder of the jump form in place
+of the wrap decoder, through rings of 256 bytes (SPEC.md 2.7): what this
+document defines of DTX5 is true of DTX6, except where a sentence names
+DTX6.
 
 Terms are the glossary's. This document adds four: **state block**, what a
 caller supplies and passes back; **pointer**, the address, in a ring or in
@@ -51,13 +54,14 @@ In this order, from the image's first byte:
 | +44 | .. | the bodies for the variant |
 | .. | 310, 314 or 316, and 340, 346 or 352 with the copy code | under DTX2 and DTX3, ST4's wrap decoder at `k` |
 | .. | 308, 292 or 300 | under DTX4 and DTX5, MAAT's wrap decoder at `k`, one size under both |
+| .. | 1024, 746 or 750 | under DTX6, MAAT's decoder of the jump form at `k`, with `DTX_resume` behind it |
 | .. | .. | the tables, the pair below repeated one a table |
 
 One table, in this order:
 
 | at | bytes | contains |
 |---|---|---|
-| .. | 16`C` | under DTX2 that table's column table, on a long. The plain variants and DTX3 to DTX5 do not have one |
+| .. | 16`C` | under DTX2 that table's column table, on a long. The plain variants and DTX3 to DTX6 do not have one |
 | .. | .. | that table's bytes, header and payload, on a long |
 
 A table's column table is immediately before that table's header, so
@@ -79,17 +83,17 @@ no call tests the variant, the packager having emitted the bodies for it.
 | +8 | 4 | the first table's header, from the image's first byte |
 | +12 | 2 | the first table's row bytes, `C` times the width |
 | +14 | 2 | `P`, the period in rows, which every table shares. 1 under DTX0 and DTX1 |
-| +16 | 2 | `N`, a ring's bytes, which every table shares under DTX2; under DTX3 to DTX5 the first table's, since each table defines one. Zero under DTX0 and DTX1 |
+| +16 | 2 | `N`, a ring's bytes, which every table shares under DTX2; under DTX3 to DTX6 the first table's, since each table defines one. Zero under DTX0 and DTX1 |
 | +18 | 1 | `k`, which every table shares. Zero under DTX0 and DTX1 |
 | +19 | 1 | the width this image reads. Zero under DTX0, whose code is the same at every width |
-| +20 | 4 | the first table's column table, from the image's first byte: where the code ends, and the first table's header under the plain variants and DTX3 to DTX5 |
+| +20 | 4 | the first table's column table, from the image's first byte: where the code ends, and the first table's header under the plain variants and DTX3 to DTX6 |
 | +24 | 4 | the first table's stride from one column's value to the next |
 
 The four fields naming *the first table's* are there for a caller that has
 only the image; a caller of another table reads that table's figures out of
 its header and out of what the packager printed. `P`, `k` and the width are
 the image's, one figure for every table in it, and under DTX2 `N` as well.
-Under DTX3 to DTX5 a caller of another table reads its `N` out of its
+Under DTX3 to DTX6 a caller of another table reads its `N` out of its
 payload.
 
 `R`, `C` and `RR` are in the table's header at the offsets SPEC.md 1
@@ -115,9 +119,9 @@ past column 0's. One seed loop and one refill body reach every column, and
 the decoder ST4 contributes is in the image once.
 
 Under DTX3 the stream records are in the payload, one a slot in the same
-four longs (SPEC.md 2.4), and init reads them there. Under DTX4 and DTX5 a
-slot's record is one long, where its MAAT stream begins (SPEC.md 2.5 and
-2.6). Slot `j`'s record, ring and decoder state are `j` strides past slot
+four longs (SPEC.md 2.4), and init reads them there. Under DTX4 to DTX6 a
+slot's record is one long, where its MAAT stream begins (SPEC.md 2.5 to
+2.7). Slot `j`'s record, ring and decoder state are `j` strides past slot
 0's.
 
 ---
@@ -127,15 +131,15 @@ slot's record is one long, where its MAAT stream begins (SPEC.md 2.5 and
 `d6`, `d7`, `a6` and the stack beyond the return address survive every
 call, as they survive an ST4 call and a MAAT call. No call builds a stack
 frame. The state block is in `a6`, where both decoders leave it alone and a
-reader reads it without parking anything. Under DTX5 MAAT keeps a slot's
-open calls on a stack in the state block (section 3), reached through `a5`
-and saved with the slot's registers: `a7` remains the caller's stack and
-`a6` the state block, as under DTX4.
+reader reads it without parking anything. Under DTX5 and DTX6 MAAT keeps a
+slot's open calls on a stack in the state block (section 3), reached
+through `a5` and saved with the slot's registers: `a7` remains the caller's
+stack and `a6` the state block, as under DTX4.
 
 | call | in | out | clobbered |
 |---|---|---|---|
 | `DTX_init` | `a6` the state block, `a1` the header of the table to read | nothing | d0-d5, a0-a5 |
-| `DTX_metadata` | nothing | `a0` format block, `a1` the table's header, `d0.l` `R`, `d1.w` `C`, `d2.l` `RR`, `d3.l` the stride, and under DTX3 to DTX5 `a2` the column map | d0-d3, a0-a1, and a2 under DTX3 to DTX5 |
+| `DTX_metadata` | nothing | `a0` format block, `a1` the table's header, `d0.l` `R`, `d1.w` `C`, `d2.l` `RR`, `d3.l` the stride, and under DTX3 to DTX6 `a2` the column map | d0-d3, a0-a1, and a2 under DTX3 to DTX6 |
 | `DTX_jump` | `a6`, `d0.l` the row | `a1` that row's first value | d0-d5, a0-a5 |
 | `DTX_advance` | `a6` | `a1` the row's first value | d0-d5, a0-a5 |
 
@@ -187,9 +191,9 @@ call that may be made before it.
 Both blocks are bytes in the image, reached with one `lea` each, so this
 call is apart from the block and may be made before init. Its fields
 are at fixed offsets, so a caller that builds against one image reads
-them out of the file and never makes the call. Under DTX3 to DTX5 it
+them out of the file and never makes the call. Under DTX3 to DTX6 it
 reports the first table's column map in `a2`, at +8 of that table's
-payload, and at +10 under DTX5.
+payload, and at +10 under DTX5 and DTX6.
 
 ### 2. `DTX_jump`, image+8
 
@@ -316,7 +320,7 @@ read `C`.
 | +16 | 4 | where the stream records are |
 | +20 | 2 | the column a seed is at, the slot under DTX3 and DTX4 |
 | +22 | 2 | `C`, and `L` under DTX3 and DTX4 |
-| +24 | 4 | where the rings begin, from the block's first byte |
+| +24 | 4 | where the rings begin, from the block's first byte; under DTX6 on a boundary of 256 bytes |
 | +28 | 4 | `P` |
 | +32 | 4 | `N` |
 | +36 | 4 | the rows every column has produced |
@@ -327,7 +331,7 @@ read `C`.
 | +56 | 4 | the decoder state whose turn the next row is |
 | +60 | 4 | column 0's ring, the pointer ring |
 | +64 | 4 | one past its last byte |
-| +68 | 4 | under DTX5 the bytes of the stacks of the slots a seed has seeded, 0 between seeds; unused under DTX2 to DTX4 |
+| +68 | 4 | under DTX5 and DTX6 the bytes of the stacks of the slots a seed has seeded, 0 between seeds; unused under DTX2 to DTX4 |
 | +70 | 2 | unused |
 
 The rows produced grow at each period's end, by `P` or by what is left to
@@ -346,16 +350,16 @@ longs a column's decoder is saved in, in `movem`'s order so that
 `movem.l (a3)+,d0-d2/a0-a2/a4-a5` loads them whole, and five fields the
 refill reads. ST4 and MAAT keep different values in the eight:
 
-| at in the decoder state | ST4, under DTX2 and DTX3 | MAAT, under DTX4 and DTX5 |
-|---|---|---|
-| +0 | `d0`, the bit queue in the low word | `d0`, the negated ring start in the low word with the ring's bytes above it |
-| +4 | `d1`, the remaining count with the negated ring start above it | `d1`, the units left of the token in hand |
-| +8 | `d2`, the byte offset with the ring's bytes above it | `d2`, the negated offset or 0 in the low word |
-| +12 | `a0`, the position in stream A | `a0`, the next byte of the stream |
-| +16 | `a1`, the write pointer | `a1`, the write pointer |
-| +20 | `a2`, the position in stream B | `a2`, the stream source of a literal run or a copy |
-| +24 | `a4`, the position in stream C | `a4`, where the span of a call ends, or 0; under DTX5 the innermost open call's, and outside a call 0 or an address below `a0` |
-| +28 | `a5`, the position in stream D | `a5`, where the stream goes on behind a call; under DTX5 the top of the slot's stack of open calls |
+| at in the decoder state | ST4, under DTX2 and DTX3 | MAAT, under DTX4 and DTX5 | MAAT, under DTX6 |
+|---|---|---|---|
+| +0 | `d0`, the bit queue in the low word | `d0`, the negated ring start in the low word with the ring's bytes above it | `d0`, the stream source of a copy in hand, or the unit of a repeat |
+| +4 | `d1`, the remaining count with the negated ring start above it | `d1`, the units left of the token in hand | `d1`, minus twice the units of the token in hand in the low word |
+| +8 | `d2`, the byte offset with the ring's bytes above it | `d2`, the negated offset or 0 in the low word | `d2`, minus the offset in bytes of a match in hand, or 0 for a copy, in the low word |
+| +12 | `a0`, the position in stream A | `a0`, the next byte of the stream | `a0`, the next byte of the stream |
+| +16 | `a1`, the write pointer | `a1`, the write pointer | `a1`, the write pointer |
+| +20 | `a2`, the position in stream B | `a2`, the stream source of a literal run or a copy | `a2`, the path the next call enters |
+| +24 | `a4`, the position in stream C | `a4`, where the span of a call ends, or 0; under DTX5 the innermost open call's, and outside a call 0 or an address below `a0` | `a4`, as under DTX5 |
+| +28 | `a5`, the position in stream D | `a5`, where the stream goes on behind a call; under DTX5 the top of the slot's stack of open calls | `a5`, as under DTX5 |
 
 | at in the decoder state | contains |
 |---|---|
@@ -368,33 +372,37 @@ refill reads. ST4 and MAAT keep different values in the eight:
 A turn past `C` minus one has a state whose budget is 0, and nothing else
 in it is read. `d0`, `d1` and `d2` are stored and put back as longs: ST4's
 ring decoders keep the ring's bounds in the high words of `d1` and `d2`,
-and MAAT's keeps the ring's bytes in `d0`'s, so the low words alone would
-decode into another column's ring.
+MAAT's wrap decoder keeps the ring's bytes in `d0`'s, and its decoder of
+the jump form keeps an address in `d0`, so the low words alone would decode
+into another column's ring.
 
-Under DTX3 to DTX5 one such state follows the last slot's, the **idle
+Under DTX3 to DTX6 one such state follows the last slot's, the **idle
 state**: every turn past `L` minus one reads it and leaves the next state
 where it is, so `P` minus `L` idle turns cost one state.
 
-Under DTX5 the stacks of frames follow the idle state, 4 bytes for
+Under DTX5 and DTX6 the stacks of frames follow the idle state, 4 bytes for
 each frame of a slot's depth, the depths read out of the payload behind the
-stream records (SPEC.md 2.6). Init sums the depths to place the rings.
-Slot 0's stack is the last of them, so slot `j`'s ends the stacks of slots
-0 to `j` minus one before the rings: the seed keeps their bytes at +68
-and puts the end of the slot's stack in the slot's `a5` before
-`MAAT_init`, which leaves it as it is. A call pushes two words, 4 bytes:
-how far past the position behind the call the span around it ends, and
-how far that position is past the end of the call's span. A call that is
-the last token of a span adds to the words on top in place of a push. The
-end of a span pops two words, so a slot uses 4 bytes for each frame of its
-depth at most.
-A pass that is replayed puts the eight registers away and back as under
-DTX4: at MAAT's format version 3 no call is open at the loop's row, so the
+stream records (SPEC.md 2.6). Init sums the depths to place the rings. Slot
+0's stack is the last of them, so slot `j`'s ends the stacks of slots 0 to
+`j` minus one before the rings: the seed keeps their bytes at +68 and puts
+the end of the slot's stack in the slot's `a5` before `MAAT_init`, which
+leaves it as it is. A call pushes two words, 4 bytes: how far past the
+position behind the call the span around it ends, and how far that position
+is past the end of the call's span. A call that is the last token of a span
+adds to the words on top in place of a push. The end of a span pops two
+words, so a slot uses 4 bytes for each frame of its depth at most. A pass
+that is replayed puts the eight registers away and back as under DTX4: at
+MAAT's format versions 3 and 4 no call is open at the loop's row, so the
 stack is empty there, and the bytes of the stacks keep their value.
 
 The rings follow, `N` bytes a column at a stride of `N`, R5.5's one size
 and one stride. Column `i`'s ring is the ring area plus `i` times
 `N`, and its value for the current row is the pointer plus the same. Under
-DTX3 to DTX5 a ring is a slot's (R8.4).
+DTX3 to DTX6 a ring is a slot's (R8.4). Under DTX6 init moves the ring area
+on to the next address that divides by 256, at most 252 bytes, the block
+being on a long, and +24 records where it begins. The stacks end where the
+rings begin, as under DTX5, so the bytes the rings move on come between
+the idle state and the stacks.
 
 Sizes: DTX0 and DTX1 12 bytes, at every width and every `C`. DTX2 72 plus
 48`P` plus `NC`, and 32`C` more where a pass is replayed, for a copy of the
@@ -402,7 +410,9 @@ registers a column behind the rings. DTX3 and DTX4 72 plus 48 times `L`
 plus 1, plus `NL`, and 32`L` more where a pass is replayed. DTX5 that of
 DTX4 plus 4`S`, for the stacks, `S` the slots' depths summed: 72 plus 48
 times `L` plus 1, plus 4`S`, plus `NL`, and 32`L` more where a pass is
-replayed.
+replayed. DTX6 that of DTX5 plus 252, the most bytes init moves the rings
+on, with `N` of 256: 72 plus 48 times `L` plus 1, plus 4`S`, plus 252, plus
+256`L`, and 32`L` more where a pass is replayed.
 
 ---
 
@@ -425,7 +435,7 @@ times the width, the refill on row `j` writes over the row that row reads.
 **The five rules the packager checks, and fails the package on.**
 
 - `P` is at least `Q` times `C`, so one column a row refills every column
-  in time. `Q` is the period multiple a DTX3 to DTX5 payload records in its
+  in time. `Q` is the period multiple a DTX3 to DTX6 payload records in its
   flags, 1, 2 or 4 (SPEC.md 2.4), and 1 under DTX2. A table of fewer rows
   than `P` whose sets end seeds them all and its first period's budget is
   0; one that repeats seeds `P` rows round its loop
@@ -454,6 +464,14 @@ four times the rows, through rings as much larger, and a period has `P`
 minus `L` idle turns. A writer works out the same `P`, from the table and
 the payload's `N`, `k` and `Q`, and a cap the payload sets counts the
 tokens of a period of these `P` rows (SPEC.md 2.5).
+
+Under DTX6 `N` is 256, so `P` times the width divides 256 and is at most
+128, and the packager and a writer reject a table whose `Q` times `C` times
+the width is above 128. A refill of `P` rows is `P` times the width over
+`k` units, and `DTX_resume` decodes it in calls of at most `MAAT_RUNG`
+units, 32 at a `k` of 1 and 16 at a `k` of 2 or 4, the budget of one call
+of MAAT's decoder of the jump form. The writer packs each live column for
+calls of that budget.
 
 **The repeat.** A data set of a table that repeats loops at `RR` (R5.11),
 so the advance out of row `R` minus one is the advance into row `RR`. A
@@ -509,6 +527,13 @@ section 3 lays out. That code is the same at every `MAAT_DEPTH` above 1,
 and the slots' depths set the room init reserves, so one build a unit
 reads a payload of any `D`.
 
+Under DTX6 the carried decoder is MAAT's decoder of the jump form, built at
+`MAAT_UNIT` equal to `k`, a `MAAT_DEPTH` of 2 and a `MAAT_ALIGNED` of 256,
+with `DTX_resume`, which splits a refill into its calls. That code too is
+the same at every `MAAT_DEPTH` above 1. A writer packs each live column at
+MAAT's format version 4, a reach of 256 over `k`, without a cap (SPEC.md
+2.7).
+
 A column may be packed with `-c` as well, so that a match beyond the ring
 copies from the column's literal stream. That packs a small ring far
 smaller, and the package uses the decoder built with its copy code,
@@ -531,13 +556,13 @@ where any of them sets it.
 **How many images there are.** DTX0 assembles to one at every width, a row
 being one run of bytes. DTX1 assembles to one a width, three in all. DTX2
 and DTX3 each assemble to one a width a decoder, `k` of 1, 2 or 4 with the
-copy code and without: eighteen each. DTX4 and DTX5 each assemble to one a
-width a `k`, nine each. Fifty-eight in all. `StabilityTest` builds the
+copy code and without: eighteen each. DTX4, DTX5 and DTX6 each assemble to
+one a width a `k`, nine each. Sixty-seven in all. `StabilityTest` builds the
 thirty-six of DTX2 and DTX3 and checks that no two are the same bytes.
 
-Which a table needs is its width, in the header at +14, under DTX2 to DTX5
+Which a table needs is its width, in the header at +14, under DTX2 to DTX6
 `k`, and under DTX2 and DTX3 the copies flag, both in the payload (SPEC.md
-2.3 to 2.6).
+2.3 to 2.7).
 
 At package time the packager checks what no call checks: the header against
 R6, so an `R` at or above 2147483648 fails R6.1 and no row number reads as
@@ -597,7 +622,11 @@ costs is the caller's, one move a column.
     assumptions 1 to 4 are met, which the writer's options set up. DTX5:
     those four as well, every slot's stream has at most its depth of calls
     open at once, and no call is open at the loop's row, MAAT_wrap's 5 and
-    6 with the slot's depth in place of `MAAT_DEPTH`.
+    6 with the slot's depth in place of `MAAT_DEPTH`. DTX6: those of DTX5,
+    which apply to MAAT's decoder of the jump form as to MAAT_wrap, every
+    ring on a boundary of 256, which init sets up, and a budget of 1 to
+    `MAAT_RUNG` units a call of the decoder, which `DTX_resume` splits a
+    refill into.
 11. DTX3 and DTX4: a caller reads a live column at its slot's displacement
     and a constant column out of the payload, as the column map defines.
 

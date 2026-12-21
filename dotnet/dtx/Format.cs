@@ -30,6 +30,10 @@ public static class Format
     /// a MAAT stream of version 3.</summary>
     public const int Dtx5 = 5;
 
+    /// <summary>The variant byte of DTX5's layout with every live column a
+    /// MAAT stream of version 4 through a ring of 256 bytes.</summary>
+    public const int Dtx6 = 6;
+
     /// <summary>The three bytes a file opens with.</summary>
     public static readonly byte[] Magic = { (byte)'D', (byte)'T', (byte)'X' };
 

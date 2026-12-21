@@ -32,19 +32,20 @@ Writes the table on standard input to standard output. The input is a DTX
 file of any variant, or comma separated text; the output is a DTX file of
 variant V, or comma separated text under -text.
 
-  -vV          the variant to write, 0 to 5 (the one read, or 0 for
+  -vV          the variant to write, 0 to 6 (the one read, or 0 for
                text)
   -wW          text: the bytes of every value, 1, 2 or 4 (what the
                text's first comment declares, or else the narrowest
                that fits every value)
   -rRR         the repeat: the row an advance past the last steps to, R for
                none (what the file or the text's first comment declares, or R)
-  -kK          DTX2 to DTX5: the unit, 1, 2 or 4 (1)
-  -mN          DTX2 to DTX5: the ring, in bytes (960, and 96 under DTX5)
+  -kK          DTX2 to DTX6: the unit, 1, 2 or 4 (1)
+  -mN          DTX2 to DTX6: the ring, in bytes (960, 96 under DTX5,
+               and 256 under DTX6, the one ring it reads)
   -tT          DTX4 and DTX5: the cap, the most tokens a refill of P
                rows reads (0, no cap)
-  -dD          DTX5: the most calls open at once, 1 to 255 (6)
-  -periodQ     DTX3 to DTX5: the period multiple, 1, 2 or 4: P is the
+  -dD          DTX5 and DTX6: the most calls open at once, 1 to 255 (6)
+  -periodQ     DTX3 to DTX6: the period multiple, 1, 2 or 4: P is the
                smallest period of at least Q times C (1)
   -pPACKER     DTX2 and DTX3: an ST4 executable to pack with (the copy
                carried here)
@@ -90,6 +91,9 @@ Examples
   dtx-write -v5 -t3 < t.csv > t.dtx
       text into a DTX5 file: DTX4 with calls inside a call, at
       most 6 open at once, through a ring of 96 bytes
+  dtx-write -v6 -k2 < t.csv > t.dtx
+      text into a DTX6 file: DTX5's layout with each live column
+      in MAAT's jump form, through a ring of 256 bytes
 
 doc/tools.md, Write.
 `
@@ -134,7 +138,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			// DTX4 and DTX5: the most tokens a refill of P rows reads
 			cap, err = strconv.Atoi(arg[2:])
 		case strings.HasPrefix(arg, "-d"):
-			// DTX5: the most calls open at once
+			// DTX5 and DTX6: the most calls open at once
 			depth, err = strconv.Atoi(arg[2:])
 		case strings.HasPrefix(arg, "-v"):
 			variant, err = strconv.Atoi(arg[2:])
@@ -152,7 +156,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			// parse. YMX spells it the same way.
 			copies = "-c" + arg[7:]
 		case strings.HasPrefix(arg, "-period"):
-			// DTX3 to DTX5: P is the smallest period of at least Q times C.
+			// DTX3 to DTX6: P is the smallest period of at least Q times C.
 			// Read before -p, which it opens with.
 			multiple, err = strconv.Atoi(arg[7:])
 		case strings.HasPrefix(arg, "-p"):
@@ -222,6 +226,19 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		if variant == dtx.DTX5 {
 			ring = 96
 		}
+		if variant == dtx.DTX6 {
+			ring = dtx.RingDtx6
+		}
+	}
+	if variant == dtx.DTX6 && !toText {
+		if ring != dtx.RingDtx6 {
+			return misuse(fmt.Sprintf("-m%d: DTX6 reads rings of %d bytes",
+				ring, dtx.RingDtx6))
+		}
+		if cap > 0 {
+			return misuse(fmt.Sprintf("-t%d: a cap goes with DTX4 and DTX5,"+
+				" and DTX6 is written without one", cap))
+		}
 	}
 	var written []byte
 	if toText {
@@ -261,8 +278,10 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		case dtx.DTX5:
 			written, err = dtx.WriteDtx5Period(table, unit, ring, cap, depth,
 				multiple)
+		case dtx.DTX6:
+			written, err = dtx.WriteDtx6Period(table, unit, depth, multiple)
 		default:
-			return fmt.Errorf("the variant is 0 to 5, not %d", variant)
+			return fmt.Errorf("the variant is 0 to 6, not %d", variant)
 		}
 		if err != nil {
 			return err
@@ -274,16 +293,16 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	kind, packing := "text", ""
 	if !toText {
 		kind = fmt.Sprintf("DTX%d", variant)
-		if variant >= dtx.DTX2 && variant <= dtx.DTX5 {
+		if variant >= dtx.DTX2 && variant <= dtx.DTX6 {
 			packing = fmt.Sprintf(", k=%d, N=%d", unit, ring)
 		}
 		if variant >= dtx.DTX4 && cap > 0 {
 			packing += fmt.Sprintf(", cap=%d", cap)
 		}
-		if variant >= dtx.DTX3 && variant <= dtx.DTX5 && multiple > 1 {
+		if variant >= dtx.DTX3 && variant <= dtx.DTX6 && multiple > 1 {
 			packing += fmt.Sprintf(", Q=%d", multiple)
 		}
-		if variant == dtx.DTX5 {
+		if variant == dtx.DTX5 || variant == dtx.DTX6 {
 			header, err := dtx.ReadHeader(written)
 			if err != nil {
 				return err

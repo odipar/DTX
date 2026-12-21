@@ -40,7 +40,7 @@ public final class Dtx3 {
     public static final int REPLAYED = 2;
 
     /**
-     * The flags bits, 2 and 3, of a DTX3 to DTX5 payload that record the
+     * The flags bits, 2 and 3, of a DTX3 to DTX6 payload that record the
      * period multiple {@code Q} as its log2: 0 for 1, 1 for 2 and 2 for 4.
      * {@code P} is the smallest period of at least {@code Q} times
      * {@code C} that meets the rules of abi.md 4.
@@ -63,7 +63,7 @@ public final class Dtx3 {
     }
 
     /**
-     * The period multiple the flags byte of a DTX3 to DTX5 payload records.
+     * The period multiple the flags byte of a DTX3 to DTX6 payload records.
      *
      * @throws IllegalArgumentException where bits 2 and 3 read 3
      */

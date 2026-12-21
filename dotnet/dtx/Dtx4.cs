@@ -14,7 +14,9 @@ using Maat;
 ///
 /// <para>DTX5 is this layout with D after the cap, and every live column a
 /// stream of MAAT format version 3, where a span may contain calls (SPEC.md
-/// 2.6, R10). This class writes and reads both.</para>
+/// 2.6, R10). DTX6 is DTX5's layout with N of 256, a cap of 0, and every
+/// live column a stream of MAAT format version 4, the jump form (SPEC.md
+/// 2.7, R11). This class writes and reads the three.</para>
 /// </summary>
 public static class Dtx4
 {
@@ -31,12 +33,21 @@ public static class Dtx4
     /// <summary>Where the column map begins in a DTX4 payload.</summary>
     internal const int MapAt = 8;
 
-    /// <summary>Where the column map begins in a DTX5 payload, behind
-    /// D.</summary>
+    /// <summary>Where the column map begins in a DTX5 or DTX6 payload,
+    /// behind D.</summary>
     internal const int MapAt5 = 10;
 
-    /// <summary>The D a writer of DTX5 packs with by default.</summary>
+    /// <summary>The D a writer of DTX5 or DTX6 packs with by default.</summary>
     public const int Depth = MaatPacker.Depth;
+
+    /// <summary>N under DTX6: the ring MAAT_fast.S is built for, on a
+    /// boundary of 256 (SPEC.md 2.7).</summary>
+    public const int Ring6 = 256;
+
+    /// <summary>Whether variant is DTX4, DTX5 or DTX6, which this class
+    /// reads.</summary>
+    internal static bool Slots(int variant) =>
+            variant == Format.Dtx4 || variant == Format.Dtx5 || variant == Format.Dtx6;
 
     /// <summary>What one stream record runs to: where the slot's stream
     /// begins.</summary>
@@ -94,6 +105,31 @@ public static class Dtx4
         return Write(table, unit, ring, cap, Format.Dtx5, depth, multiple);
     }
 
+    /// <summary>
+    /// table as a DTX6 file: DTX5's layout through rings of Ring6 bytes,
+    /// without a cap, and every live column a stream of MAAT format version
+    /// 4, the jump form, packed for 68k/MAAT_fast.S with at most depth calls
+    /// open at once (SPEC.md 2.7, R11).
+    /// </summary>
+    /// <exception cref="ArgumentException">as Write5 does, or where no
+    /// period meets the rules of abi.md 4 at a ring of 256 bytes</exception>
+    public static byte[] Write6(Table table, int unit, int depth) =>
+            Write6(table, unit, depth, 1);
+
+    /// <summary>
+    /// table as a DTX6 file, as Write6 writes it, with a period multiple of
+    /// multiple, as Write defines it.
+    /// </summary>
+    public static byte[] Write6(Table table, int unit, int depth, int multiple)
+    {
+        if (depth < 1 || depth > MaatFormat.DepthMost)
+        {
+            throw new ArgumentException($"D is 1 to {MaatFormat.DepthMost}, not"
+                    + $" {depth}");
+        }
+        return Write(table, unit, Ring6, 0, Format.Dtx6, depth, multiple);
+    }
+
     private static byte[] Write(Table table, int unit, int ring, int cap,
             int variant, int depth, int multiple)
     {
@@ -123,6 +159,18 @@ public static class Dtx4
         bool replayed = loop >= 0 && bytes / unit - loop > reach;
         MaatPacker.Options options = MaatPacker.Options.Of(unit).WithReach(reach)
                 .WithLoop(loop).WithDepth(depth);
+        if (variant == Format.Dtx6)
+        {
+            // MAAT_fast.S decodes a refill of P rows in calls of at most a
+            // budget of JumpBudgetMost units, and the parse prices a cut
+            // where each call ends.
+            int period = Pack.Period(table.Rows, table.Repeat, table.Columns,
+                    width, ring, unit, replayed, multiple);
+            int refill = Math.Min(period * width / unit,
+                    MaatPacker.JumpBudgetMost(unit));
+            options = MaatPacker.Options.Jump(unit, ring, refill)
+                    .WithLoop(loop).WithDepth(depth);
+        }
         // A cap counts the tokens of a period. At a multiple of 1 and no
         // cap a ring no period meets is an error of the packager; above 1
         // the writer checks the rules of abi.md 4 first.
@@ -174,16 +222,17 @@ public static class Dtx4
         }
 
         int deepest = Math.Max(1, count > 0 ? deep.Max() : 1);
-        int map = variant == Format.Dtx5 ? MapAt5 : MapAt;
+        int map = variant == Format.Dtx4 ? MapAt : MapAt5;
 
-        // SPEC.md 2.5: N, k, the flags, L, the cap, under DTX5 D (2.6), the
-        // map, the constant values up to a long, a record a slot, under DTX5
-        // a depth a slot, then each slot's stream on a long.
+        // SPEC.md 2.5: N, k, the flags, L, the cap, under DTX5 and DTX6 D
+        // (2.6), the map, the constant values up to a long, a record a slot,
+        // under DTX5 and DTX6 a depth a slot, then each slot's stream on a
+        // long.
         int records = Format.Align(map + columns + width * (columns - count), 4);
         int[] at = new int[count];
         int next = records + Record * count;
         int depths = next;
-        if (variant == Format.Dtx5)
+        if (variant != Format.Dtx4)
         {
             next += count;
         }
@@ -202,7 +251,7 @@ public static class Dtx4
         out_[p + 3] = (byte)((replayed ? ReplayedFlag : 0) | bits);
         Format.PutWord(out_, p + 4, count);
         Format.PutWord(out_, p + 6, cap);
-        if (variant == Format.Dtx5)
+        if (variant != Format.Dtx4)
         {
             Format.PutWord(out_, p + 8, deepest);
         }
@@ -223,7 +272,7 @@ public static class Dtx4
         for (int j = 0; j < count; j++)
         {
             Format.PutLong(out_, p + records + Record * j, at[j]);
-            if (variant == Format.Dtx5)
+            if (variant != Format.Dtx4)
             {
                 out_[p + depths + j] = (byte)deep[j];
             }
@@ -233,22 +282,23 @@ public static class Dtx4
     }
 
     /// <summary>
-    /// What a DTX4 or DTX5 payload defines, SPEC.md 2.5 and 2.6: the ring,
+    /// What a DTX4 to DTX6 payload defines, SPEC.md 2.5 to 2.7: the ring,
     /// the unit, the replayed flag, the period multiple, the cap, D (1 under
     /// DTX4), the column map, a constant column's value in its column,
     /// where slot j's stream begins, from the payload's first byte, and
-    /// under DTX5 the most frames open at once in each slot's stream, empty
-    /// under DTX4.
+    /// under DTX5 and DTX6 the most frames open at once in each slot's
+    /// stream, empty under DTX4.
     /// </summary>
     public sealed record Payload(int Ring, int Unit, bool Replayed, int Multiple,
             int Cap, int Depth, int[] Map, long[] Constants, int[] Records, int[] Depths)
     {
         /// <summary>Slot j's depth: the most frames open at once in its
-        /// stream, 0 to D under DTX5, and 1 under DTX4.</summary>
+        /// stream, 0 to D under DTX5 and DTX6, and 1 under DTX4.</summary>
         public int SlotDepth(int j) => Depths.Length == 0 ? 1 : Depths[j];
 
         /// <summary>The open calls of every slot's stack together: under
-        /// DTX5 the depths of the slots summed, and 0 under DTX4.</summary>
+        /// DTX5 and DTX6 the depths of the slots summed, and 0 under
+        /// DTX4.</summary>
         public int Stacked => Depths.Sum();
 
         /// <summary>L, the live columns.</summary>
@@ -263,27 +313,28 @@ public static class Dtx4
                 (j + 1 < Records.Length ? Records[j + 1] : payload) - Records[j];
     }
 
-    /// <summary>What the DTX4 or DTX5 file file defines in its payload,
+    /// <summary>What the DTX4 to DTX6 file file defines in its payload,
     /// checked as ReadPayload(file, header) checks it.</summary>
-    /// <exception cref="ArgumentException">where the file is not DTX4 or
-    /// DTX5, or naming the rule the payload breaks</exception>
+    /// <exception cref="ArgumentException">where the file is not DTX4 to
+    /// DTX6, or naming the rule the payload breaks</exception>
     public static Payload ReadPayload(byte[] file)
     {
         Header header = Format.ReadHeader(file);
-        if (header.Variant != Format.Dtx4 && header.Variant != Format.Dtx5)
+        if (!Slots(header.Variant))
         {
             throw new ArgumentException($"variant {header.Variant} is not DTX4"
-                    + " or DTX5");
+                    + " to DTX6");
         }
         return ReadPayload(file, header);
     }
 
     /// <summary>
-    /// What a DTX4 or DTX5 payload defines, checked against the rules
-    /// SPEC.md 2.5 and 2.6 lay down for it: a period multiple of 1, 2 or 4,
-    /// L at most C, under DTX5 a D of 1 to 255, the slots of the live
-    /// columns 0 to L minus one in column order, and every stream inside the
-    /// file, in order, on a long.
+    /// What a DTX4 to DTX6 payload defines, checked against the rules
+    /// SPEC.md 2.5 to 2.7 lay down for it: a period multiple of 1, 2 or 4,
+    /// L at most C, under DTX5 and DTX6 a D of 1 to 255, under DTX6 an N of
+    /// 256 and a cap of 0, the slots of the live columns 0 to L minus one
+    /// in column order, and every stream inside the file, in order, on a
+    /// long.
     /// </summary>
     /// <exception cref="ArgumentException">naming the rule the payload
     /// breaks</exception>
@@ -292,8 +343,8 @@ public static class Dtx4
         int p = header.Length;
         int columns = header.Columns;
         int width = header.Width;
-        bool five = header.Variant == Format.Dtx5;
-        int map0 = five ? MapAt5 : MapAt;
+        bool withD = header.Variant != Format.Dtx4;
+        int map0 = withD ? MapAt5 : MapAt;
         if (file.Length < p + map0 + columns)
         {
             throw new ArgumentException($"a DTX{header.Variant} payload of"
@@ -305,13 +356,18 @@ public static class Dtx4
         int flags = file[p + 3];
         int live = Format.GetWord(file, p + 4);
         int cap = Format.GetWord(file, p + 6);
-        int depth = five ? Format.GetWord(file, p + 8) : 1;
+        int depth = withD ? Format.GetWord(file, p + 8) : 1;
         if (depth < 1 || depth > MaatFormat.DepthMost)
         {
             throw new ArgumentException($"D is 1 to {MaatFormat.DepthMost}, not"
                     + $" {depth}");
         }
         int multiple = Dtx3.Multiple(flags);
+        if (header.Variant == Format.Dtx6 && (ring != Ring6 || cap != 0))
+        {
+            throw new ArgumentException($"a DTX6 payload has N of {Ring6} and"
+                    + $" a cap of 0, not N of {ring} and a cap of {cap}");
+        }
         if (live > columns)
         {
             throw new ArgumentException($"L is 0 to C of {columns}, not {live}");
@@ -354,7 +410,7 @@ public static class Dtx4
         int[] record = new int[live];
         int last = records + Record * live;
         int[] depths = Array.Empty<int>();
-        if (five)
+        if (withD)
         {
             if (p + last + live > file.Length)
             {
@@ -401,25 +457,29 @@ public static class Dtx4
     }
 
     /// <summary>
-    /// The table in a DTX4 or DTX5 file: each constant column its value R
+    /// The table in a DTX4 to DTX6 file: each constant column its value R
     /// times, and each live column decoded with the copy of MAAT in this
     /// repository. A slot's stream runs to the next slot's, or to the end
     /// of the file.
     /// </summary>
-    /// <exception cref="ArgumentException">where the file is not DTX4 or
-    /// DTX5, breaks a rule of its payload, or a stream does not decode to R
+    /// <exception cref="ArgumentException">where the file is not DTX4 to
+    /// DTX6, breaks a rule of its payload, or a stream does not decode to R
     /// times the width</exception>
     public static Table Read(byte[] file)
     {
         Header header = Format.ReadHeader(file);
-        if (header.Variant != Format.Dtx4 && header.Variant != Format.Dtx5)
+        if (!Slots(header.Variant))
         {
             throw new ArgumentException($"variant {header.Variant} is not DTX4"
-                    + " or DTX5");
+                    + " to DTX6");
         }
         Payload payload = ReadPayload(file, header);
-        int version = header.Variant == Format.Dtx5 ? MaatFormat.Version
-                : MaatFormat.FlatVersion;
+        int version = header.Variant switch
+        {
+            Format.Dtx5 => MaatFormat.Version,
+            Format.Dtx6 => MaatFormat.JumpVersion,
+            _ => MaatFormat.FlatVersion,
+        };
         int p = header.Length;
         int width = header.Width;
         int bytes = header.Rows * width;

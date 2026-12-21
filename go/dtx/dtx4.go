@@ -19,11 +19,15 @@ const ReplayedDtx4 = 2
 // A DTX4 stream record is one long, where the slot's stream begins.
 const record4 = 4
 
-// The column map begins at payload byte 10 under DTX5, behind D.
+// The column map begins at payload byte 10 under DTX5 and DTX6, behind D.
 const mapAt5 = 10
 
-// DepthDtx5 is the D a writer of DTX5 packs with by default.
+// DepthDtx5 is the D a writer of DTX5 or DTX6 packs with by default.
 const DepthDtx5 = maat.Depth
+
+// RingDtx6 is N under DTX6: the ring MAAT_fast.S is built for, on a
+// boundary of 256 (SPEC.md 2.7).
+const RingDtx6 = 256
 
 // WriteDtx4 returns table as a DTX4 file, every live column packed by MAAT
 // at unit through a ring of ring bytes, with cap the most tokens a refill
@@ -73,6 +77,26 @@ func WriteDtx5Period(t *Table, unit, ring, cap, depth,
 	return writeDtx4(t, unit, ring, cap, DTX5, depth, multiple)
 }
 
+// WriteDtx6 returns table as a DTX6 file: DTX5's layout through rings of
+// RingDtx6 bytes, without a cap, and every live column a stream of MAAT
+// format version 4, the jump form, packed for 68k/MAAT_fast.S with at most
+// depth calls open at once (SPEC.md 2.7, R11).
+//
+// It is an error as WriteDtx5 has one, or where no period meets the rules
+// of abi.md 4 at a ring of 256 bytes.
+func WriteDtx6(t *Table, unit, depth int) ([]byte, error) {
+	return WriteDtx6Period(t, unit, depth, 1)
+}
+
+// WriteDtx6Period returns table as a DTX6 file, as WriteDtx6 writes it, with
+// a period multiple of multiple, as WriteDtx4Period defines it.
+func WriteDtx6Period(t *Table, unit, depth, multiple int) ([]byte, error) {
+	if depth < 1 || depth > maat.DepthMost {
+		return nil, fmt.Errorf("D is 1 to %d, not %d", maat.DepthMost, depth)
+	}
+	return writeDtx4(t, unit, RingDtx6, 0, DTX6, depth, multiple)
+}
+
 func writeDtx4(t *Table, unit, ring, cap, variant, depth,
 	multiple int) ([]byte, error) {
 	if unit != 1 && unit != 2 && unit != 4 {
@@ -103,6 +127,20 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth,
 	replayed := loop >= 0 && bytes/unit-loop > reach
 	options := maat.DefaultOptions(unit)
 	options.Reach = reach
+	if variant == DTX6 {
+		// MAAT_fast.S decodes a refill of P rows in calls of at most a
+		// budget of JumpBudgetMost units, and the parse prices a cut
+		// where each call ends.
+		period, err := PeriodOf(t.Rows(), t.Repeat(), t.Columns(), width,
+			ring, unit, replayed, multiple)
+		if err != nil {
+			return nil, err
+		}
+		refill := min(period*width/unit, maat.JumpBudgetMost(unit))
+		if options, err = maat.JumpOptions(unit, ring, refill); err != nil {
+			return nil, err
+		}
+	}
 	options.Loop = loop
 	options.Depth = depth
 	// A cap counts the tokens of a period. At a multiple of 1 and no cap a
@@ -169,18 +207,18 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth,
 		deepest = max(deepest, d)
 	}
 	at0 := mapAt
-	if variant == DTX5 {
+	if variant != DTX4 {
 		at0 = mapAt5
 	}
 
-	// SPEC.md 2.5: N, k, the flags, L, the cap, under DTX5 D (2.6), the map,
-	// the constant values up to a long, a record a slot, under DTX5 a depth
-	// a slot, then each slot's stream on a long.
+	// SPEC.md 2.5: N, k, the flags, L, the cap, under DTX5 and DTX6 D (2.6),
+	// the map, the constant values up to a long, a record a slot, under DTX5
+	// and DTX6 a depth a slot, then each slot's stream on a long.
 	records := Align(at0+columns+width*(columns-count), 4)
 	at := make([]int, count)
 	next := records + record4*count
 	depths := next
-	if variant == DTX5 {
+	if variant != DTX4 {
 		next += count
 	}
 	for j := range stream {
@@ -200,7 +238,7 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth,
 	}
 	PutWord(out, p+4, count)
 	PutWord(out, p+6, cap)
-	if variant == DTX5 {
+	if variant != DTX4 {
 		PutWord(out, p+8, deepest)
 	}
 	value := p + at0 + columns
@@ -217,7 +255,7 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth,
 	}
 	for j := range stream {
 		PutLong(out, p+records+record4*j, at[j])
-		if variant == DTX5 {
+		if variant != DTX4 {
 			out[p+depths+j] = byte(deep[j])
 		}
 		copy(out[p+at[j]:], stream[j])
@@ -235,10 +273,10 @@ func Dtx4From(file []byte, unit, ring, cap int) ([]byte, error) {
 	return WriteDtx4(t, unit, ring, cap)
 }
 
-// Payload4 is a DTX4 or DTX5 payload's figures: the ring, the unit, the
+// Payload4 is a DTX4 to DTX6 payload's figures: the ring, the unit, the
 // replayed flag, the period multiple, the cap, D, the column map, a constant column's value in
 // its column, where slot j's stream begins, from the payload's first byte,
-// and under DTX5 slot j's depth.
+// and under DTX5 and DTX6 slot j's depth.
 type Payload4 struct {
 	Ring      int // N
 	Unit      int // k
@@ -253,7 +291,7 @@ type Payload4 struct {
 }
 
 // SlotDepth returns slot j's depth: the most frames open at once in its
-// stream, 0 to D under DTX5, and 1 under DTX4.
+// stream, 0 to D under DTX5 and DTX6, and 1 under DTX4.
 func (p Payload4) SlotDepth(j int) int {
 	if p.Depths == nil {
 		return 1
@@ -262,7 +300,7 @@ func (p Payload4) SlotDepth(j int) int {
 }
 
 // Stacked returns the open calls of every slot's stack together: under
-// DTX5 the depths of the slots summed, and 0 under DTX4.
+// DTX5 and DTX6 the depths of the slots summed, and 0 under DTX4.
 func (p Payload4) Stacked() int {
 	sum := 0
 	for _, d := range p.Depths {
@@ -290,19 +328,19 @@ func (p Payload4) Bytes(j, payload int) int {
 	return payload - p.Records[j]
 }
 
-// ReadPayload4 reads those out of a DTX4 or DTX5 payload, SPEC.md 2.5 and
-// 2.6, checked against the rules they lay down: a period multiple of 1, 2
-// or 4, L at most C, under DTX5 a D of 1 to 255 and the deepest of the
-// slots' depths, or 1 where no slot has a call, the slots of the live
-// columns 0 to L minus one in column order, and every stream inside the
-// file, in order, on a long.
+// ReadPayload4 reads those out of a DTX4 to DTX6 payload, SPEC.md 2.5 to
+// 2.7, checked against the rules they lay down: a period multiple of 1, 2
+// or 4, L at most C, under DTX5 and DTX6 a D of 1 to 255 and the deepest of
+// the slots' depths, or 1 where no slot has a call, under DTX6 an N of 256
+// and a cap of 0, the slots of the live columns 0 to L minus one in column
+// order, and every stream inside the file, in order, on a long.
 func ReadPayload4(file []byte, header Header) (Payload4, error) {
 	p := header.Length()
 	columns := header.Columns
 	width := header.Width
-	five := header.Variant == DTX5
+	withD := header.Variant != DTX4
 	at0 := mapAt
-	if five {
+	if withD {
 		at0 = mapAt5
 	}
 	if len(file) < p+at0+columns {
@@ -311,7 +349,7 @@ func ReadPayload4(file []byte, header Header) (Payload4, error) {
 			header.Variant, columns, at0+columns, len(file)-p)
 	}
 	depth := 1
-	if five {
+	if withD {
 		depth = GetWord(file, p+8)
 	}
 	if depth < 1 || depth > maat.DepthMost {
@@ -337,6 +375,11 @@ func ReadPayload4(file []byte, header Header) (Payload4, error) {
 		Map:       make([]int, columns),
 		Constants: make([]uint32, columns),
 		Records:   make([]int, live),
+	}
+	if header.Variant == DTX6 && (out.Ring != RingDtx6 || out.Cap != 0) {
+		return Payload4{}, fmt.Errorf("a DTX6 payload has N of %d and a"+
+			" cap of 0, not N of %d and a cap of %d", RingDtx6, out.Ring,
+			out.Cap)
 	}
 	value := p + at0 + columns
 	slot := 0
@@ -368,7 +411,7 @@ func ReadPayload4(file []byte, header Header) (Payload4, error) {
 	}
 	records := Align(at0+columns+width*(columns-live), 4)
 	last := records + record4*live
-	if five {
+	if withD {
 		if p+last+live > len(file) {
 			return Payload4{}, fmt.Errorf("the slots' depths are past the" +
 				" file's end")
@@ -406,19 +449,20 @@ func ReadPayload4(file []byte, header Header) (Payload4, error) {
 	return out, nil
 }
 
-// ReadDtx4 returns the table in a DTX4 or DTX5 file: each constant column
+// ReadDtx4 returns the table in a DTX4 to DTX6 file: each constant column
 // its value R times, and each live column decoded with MAAT. A slot's
 // stream runs to the next slot's, or to the end of the file.
 //
-// It is an error where the file is not DTX4 or DTX5, breaks a rule of its
+// It is an error where the file is not DTX4 to DTX6, breaks a rule of its
 // payload, or a stream does not decode to R times the width.
 func ReadDtx4(file []byte) (*Table, error) {
 	header, err := ReadHeader(file)
 	if err != nil {
 		return nil, err
 	}
-	if header.Variant != DTX4 && header.Variant != DTX5 {
-		return nil, fmt.Errorf("variant %d is not DTX4 or DTX5", header.Variant)
+	if header.Variant != DTX4 && header.Variant != DTX5 &&
+		header.Variant != DTX6 {
+		return nil, fmt.Errorf("variant %d is not DTX4 to DTX6", header.Variant)
 	}
 	payload, err := ReadPayload4(file, header)
 	if err != nil {
@@ -441,8 +485,11 @@ func ReadDtx4(file []byte) (*Table, error) {
 			" not divide by k of %d", header.Rows, width, unit)
 	}
 	version := maat.FlatVersion
-	if header.Variant == DTX5 {
+	switch header.Variant {
+	case DTX5:
 		version = maat.Version
+	case DTX6:
+		version = maat.JumpVersion
 	}
 	rewind := maat.NoRewind
 	if payload.Replayed {

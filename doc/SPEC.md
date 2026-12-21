@@ -15,7 +15,7 @@ by 2, and on a long where it divides by 4.
 | offset | bytes | contains |
 |---|---|---|
 | 0 | 3 | `DTX` |
-| 3 | 1 | the variant: 0 to 5, or a number a later specification assigns |
+| 3 | 1 | the variant: 0 to 6, or a number a later specification assigns |
 | 4 | 4 | `R`, the row count, 1 upward |
 | 8 | 2 | `C`, the column count, 1 to 256 |
 | 10 | 4 | `RR`, the row the table repeats to |
@@ -55,13 +55,13 @@ header, and the pictures below lay out that same table:
 `W` is the width from the header, the bytes every value is written in. The
 payload begins on a long. Inside it DTX0 does not pad, DTX1 pads before each
 column to a word, DTX2 pads before each data set to a long, and DTX3 to
-DTX5 before their stream records and each slot's streams to a long: each
+DTX6 before their stream records and each slot's streams to a long: each
 variant's section defines where. A pad byte is zero.
 
 In DTX0 and DTX1 an offset is arithmetic on `R`, `C` and `W` (R3.3, R4.2),
-and DTX1's pad enters that arithmetic as a fixed term. DTX2 to DTX5
+and DTX1's pad enters that arithmetic as a fixed term. DTX2 to DTX6
 differ: the payload defines at what offset each packed column begins, and a
-value within a packed column is found by unpacking (2.3 to 2.5).
+value within a packed column is found by unpacking (2.3 to 2.7).
 
 ### 2.1 DTX0, row by row
 
@@ -441,6 +441,34 @@ the end of its span.
      2  1  1   2    2    2   \  map /  W     4      4     1  1   0's    1's
                                   \ up to a long /             on a long each
 ```
+
+### 2.7 DTX6, DTX5 in MAAT's jump form
+
+DTX5's layout (2.6), with every live column a stream of MAAT format
+version 4, the jump form (MAAT, SPEC.md 3.9 and 8). Two fields have one
+value:
+
+| offset | bytes | contains |
+|---|---|---|
+| 0 | 2 | `N`: 256 |
+| 6 | 2 | the cap: 0 |
+
+A payload with another `N` or another cap is an error. Every other field,
+the depths and the streams are where 2.6 lays them out, and a reader reads
+a row as 2.4 defines. The MAAT header of every live column is DTX5's
+(2.6) with the version 4:
+
+| MAAT header field | in DTX6 |
+|---|---|
+| the signature | `M`, `A`, the version 4, and the payload's `k` |
+| M, the reach in units | 256 over `k`: 256, 128 or 64 |
+| P, the period in units | 0 |
+| D, at bytes 18 and 19 | the slot's depth, or 1 where it is 0 |
+
+At version 4, as at version 3, no call is open where the output reaches
+the rewind point (MAAT, SPEC.md 7), so where bit 1 of the flags is set a
+reader saves the registers of a slot's decoder at `RR` and leaves its
+frames in memory as they are.
 
 ---
 

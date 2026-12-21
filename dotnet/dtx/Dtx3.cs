@@ -29,7 +29,7 @@ public static class Dtx3
     public const int ReplayedFlag = 2;
 
     /// <summary>
-    /// The flags bits, 2 and 3, of a DTX3 to DTX5 payload that record the
+    /// The flags bits, 2 and 3, of a DTX3 to DTX6 payload that record the
     /// period multiple Q as its log2: 0 for 1, 1 for 2 and 2 for 4. P is the
     /// smallest period of at least Q times C that meets the rules of
     /// abi.md 4.
@@ -40,7 +40,7 @@ public static class Dtx3
     /// byte.</summary>
     internal const int MultipleShift = 2;
 
-    /// <summary>The period multiple the flags byte of a DTX3 to DTX5
+    /// <summary>The period multiple the flags byte of a DTX3 to DTX6
     /// payload records.</summary>
     /// <exception cref="ArgumentException">where bits 2 and 3 read
     /// 3</exception>

@@ -43,10 +43,10 @@ is the same under all of them, and the variant is the whole of the
 difference: DTX0 lays the rows out row by row, DTX1 column by column, DTX2
 column by column with each column packed, DTX3 column by column with a
 constant column as its value and each other column packed, DTX4 as DTX3
-with each live column packed by MAAT, and DTX5 as DTX4 with calls inside a
-call.
+with each live column packed by MAAT, DTX5 as DTX4 with calls inside a
+call, and DTX6 as DTX5 in MAAT's jump form through rings of 256 bytes.
 
-The five are for two things. DTX0 and DTX1 are for reading and writing
+The variants are for two things. DTX0 and DTX1 are for reading and writing
 plainly: the bytes are the rows, so a reader finds a value by arithmetic
 and reads it, and a writer puts a row down as it is. Row by row a whole
 row is one run of bytes; column by column a column's values lie together,
@@ -90,6 +90,11 @@ where the span of a call may contain calls, at most `D` frames open at
 once. A pattern of patterns then costs a call, and a smaller ring keeps
 the columns about as small: a reader keeps `D` frames a slot in place of
 the ring bytes it saves (requirements.md, R10).
+
+DTX6 is DTX5 with every live column a stream of MAAT format version 4, the
+jump form, through a ring of 256 bytes on a boundary of 256 and without a
+cap. A reader decodes a refill in calls of a fixed budget of units, each a
+jump into a run of moves (requirements.md, R11).
 
 ---
 
