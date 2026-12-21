@@ -110,7 +110,7 @@ public static class Tools
             if (arg == "-text") toText = true;
             // DTX4 and DTX5: the most tokens a refill of P rows reads
             else if (arg.StartsWith("-t", StringComparison.Ordinal)) cap = Number(arg);
-            // DTX5: the most calls open at once
+            // DTX5 and DTX6: the most calls open at once
             else if (arg.StartsWith("-d", StringComparison.Ordinal)) depth = Number(arg);
             else if (arg.StartsWith("-v", StringComparison.Ordinal)) variant = Number(arg);
             else if (arg.StartsWith("-w", StringComparison.Ordinal)) width = arg;
@@ -121,7 +121,7 @@ public static class Tools
             // literal stream, and -copiesS searches S seconds for a better
             // parse. YMX spells it the same way.
             else if (arg.StartsWith("-copies", StringComparison.Ordinal)) copies = "-c" + arg[7..];
-            // DTX3 to DTX5: P is the smallest period of at least Q times C.
+            // DTX3 to DTX6: P is the smallest period of at least Q times C.
             // Read before -p, which it opens with.
             else if (arg.StartsWith("-period", StringComparison.Ordinal)) multiple = Number(arg, 7);
             else if (arg.StartsWith("-p", StringComparison.Ordinal)) packer = arg[2..];
@@ -172,7 +172,27 @@ public static class Tools
         }
         if (ring < 0)
         {
-            ring = variant == Format.Dtx5 ? 96 : 960;
+            ring = variant switch
+            {
+                Format.Dtx5 => 96,
+                Format.Dtx6 => Dtx4.Ring6,
+                _ => 960,
+            };
+        }
+        if (variant == Format.Dtx6 && !toText)
+        {
+            if (ring != Dtx4.Ring6)
+            {
+                Console.Error.WriteLine($"-m{ring}: DTX6 reads rings of"
+                        + $" {Dtx4.Ring6} bytes");
+                return 2;
+            }
+            if (cap > 0)
+            {
+                Console.Error.WriteLine($"-t{cap}: a cap goes with DTX4 and"
+                        + " DTX5, and DTX6 is written without one");
+                return 2;
+            }
         }
         byte[] out_ = toText ? Encoding.UTF8.GetBytes(Csv.Text(table)) : variant switch
         {
@@ -188,15 +208,16 @@ public static class Tools
                     unit, ring, multiple),
             Format.Dtx4 => Dtx4.Write(table, unit, ring, cap, multiple),
             Format.Dtx5 => Dtx4.Write5(table, unit, ring, cap, depth, multiple),
+            Format.Dtx6 => Dtx4.Write6(table, unit, depth, multiple),
             _ => throw new ArgumentException(
-                    $"the variant is 0 to 5, not {variant}"),
+                    $"the variant is 0 to 6, not {variant}"),
         };
         Write(out_);
         string packing = (!toText && Pack.Packs(variant)
                 ? $", k={unit}, N={ring}" : "")
                 + (!toText && variant >= Format.Dtx4 && cap > 0 ? $", cap={cap}" : "")
                 + (!toText && variant >= Format.Dtx3 && multiple > 1 ? $", Q={multiple}" : "")
-                + (!toText && variant == Format.Dtx5
+                + (!toText && variant >= Format.Dtx5
                         ? $", D={Dtx4.ReadPayload(out_).Depth}" : "");
         Console.Error.WriteLine($"{(toText ? "text" : $"DTX{variant}")}"
                 + $" {out_.Length} bytes, {table.Rows} rows, {table.Columns}"
@@ -340,7 +361,7 @@ public static class Tools
             Pack.AnyStateBytes(file, header);
 
     /// <summary>
-    /// The fifty-eight 68000 images the packager combines from, one file a
+    /// The sixty-seven 68000 images the packager combines from, one file a
     /// build.
     ///
     /// <para>The table each is assembled from is made here rather than read:
@@ -396,9 +417,9 @@ public static class Tools
     /// A table that fixes the figures one build's assembly reads. Any
     /// table of the kind does, since the code does not move with it: this
     /// one is 64 rows of two columns, at the build's width, and at a ring of
-    /// 960 where it is packed. Under DTX3 to DTX5 a column whose values are
-    /// equal is written as its value, so the seed's two columns count up and
-    /// both are packed.
+    /// 960 where it is packed, and 256 under DTX6. Under DTX3 to DTX6 a
+    /// column whose values are equal is written as its value, so the seed's
+    /// two columns count up and both are packed.
     /// </summary>
     private static byte[] Seed(Images.Build build)
     {
@@ -425,6 +446,7 @@ public static class Tools
             Format.Dtx3 => Dtx3.Write(table, new IPacker[] { new Plain(build.Copies) },
                     build.Unit, 960),
             Format.Dtx5 => Dtx4.Write5(table, build.Unit, 960, 0, 1),
+            Format.Dtx6 => Dtx4.Write6(table, build.Unit, 1),
             _ => Dtx4.Write(table, build.Unit, 960, 0),
         };
     }

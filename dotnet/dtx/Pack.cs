@@ -49,9 +49,13 @@ public static class Pack
     /// decoder states.</summary>
     public const int PackedHead = 72;
 
-    /// <summary>What one open call costs on a DTX5 slot's stack: two
-    /// words, each a distance between two stream positions.</summary>
+    /// <summary>What one open call costs on a DTX5 or DTX6 slot's stack:
+    /// two words, each a distance between two stream positions.</summary>
     public const int Call = 4;
+
+    /// <summary>The most bytes a DTX6 reader moves its rings on, to the
+    /// next boundary of 256 in a state block on a long (abi.md 3).</summary>
+    public const int Aligned = 252;
 
     /// <summary>The state block DTX0 and DTX1 need: the head, and one pointer.</summary>
     public const int Plain = Pointer + 4;
@@ -60,22 +64,21 @@ public static class Pack
     /// What a packed payload defines: the ring, the unit, whether its
     /// columns contain copies from the literal stream, whether its loop is
     /// replayed, the period multiple, 1 under DTX2, the columns with a ring
-    /// and a decoder, under DTX5 the most frames open at once and the slots'
-    /// depths summed, each 0 under every other variant, and under DTX2 where
-    /// each data set begins.
+    /// and a decoder, under DTX5 and DTX6 the most frames open at once and
+    /// the slots' depths summed, each 0 under every other variant, and under
+    /// DTX2 where each data set begins.
     /// </summary>
     public readonly record struct Packed(int Ring, int Unit, bool Copies,
             bool Replayed, int Multiple, int Live, int Depth, int Stacked, int[] At);
 
-    /// <summary>Whether variant packs its columns, DTX2 to DTX5.</summary>
+    /// <summary>Whether variant packs its columns, DTX2 to DTX6.</summary>
     public static bool Packs(int variant) =>
             variant == Format.Dtx2 || Slots(variant);
 
     /// <summary>Whether variant reads its live columns by slot, DTX3 to
-    /// DTX5.</summary>
+    /// DTX6.</summary>
     public static bool Slots(int variant) =>
-            variant == Format.Dtx3 || variant == Format.Dtx4
-                    || variant == Format.Dtx5;
+            variant == Format.Dtx3 || Dtx4.Slots(variant);
 
     /// <summary>What the payload of a table of any variant defines.</summary>
     public static Packed Given(byte[] file, Header header)
@@ -91,12 +94,12 @@ public static class Pack
                     payload.Replayed, payload.Multiple, payload.Live, 0, 0,
                     Array.Empty<int>());
         }
-        if (header.Variant == Format.Dtx4 || header.Variant == Format.Dtx5)
+        if (Dtx4.Slots(header.Variant))
         {
             Dtx4.Payload payload = Dtx4.ReadPayload(file, header);
             return new Packed(payload.Ring, payload.Unit, false, payload.Replayed,
                     payload.Multiple, payload.Live,
-                    header.Variant == Format.Dtx5 ? payload.Depth : 0,
+                    header.Variant != Format.Dtx4 ? payload.Depth : 0,
                     payload.Stacked, Array.Empty<int>());
         }
         return new Packed(0, 0, false, false, 1, 0, 0, 0, Array.Empty<int>());
@@ -147,9 +150,10 @@ public static class Pack
 
     /// <summary>Where the rings are in the state block: under DTX2 behind
     /// a decoder state a turn, under DTX3 and DTX4 behind a decoder state a
-    /// live column and the one every idle turn reads, and under DTX5 behind
-    /// those and a stack a live column of as many open calls as its depth
-    /// (abi.md 3).</summary>
+    /// live column and the one every idle turn reads, and under DTX5 and
+    /// DTX6 behind those and a stack a live column of as many open calls as
+    /// its depth (abi.md 3). A DTX6 reader moves them on to the next
+    /// boundary of 256, at most Aligned bytes.</summary>
     public static int Ring(Header header, Packed given)
     {
         int period = Period(header, given);
@@ -167,16 +171,18 @@ public static class Pack
     public static int StateBytes(Header header) => Plain;
 
     /// <summary>
-    /// The state block a packaged DTX2 to DTX5 reader needs, in bytes. A
+    /// The state block a packaged DTX2 to DTX6 reader needs, in bytes. A
     /// replayed payload adds a copy of the registers a column with a ring
     /// behind the rings, where the reader puts them at the row its loop
-    /// begins (abi.md 4). DTX2 has a ring for every column; DTX3 to DTX5 for
-    /// their live columns alone. DTX5 adds a stack of D open calls a live
-    /// column, before the rings.
+    /// begins (abi.md 4). DTX2 has a ring for every column; DTX3 to DTX6 for
+    /// their live columns alone. DTX5 and DTX6 add a stack of D open calls a
+    /// live column, before the rings, and DTX6 the Aligned bytes its rings
+    /// move on.
     /// </summary>
     public static int PackedStateBytes(Header header, Packed given) =>
             Ring(header, given) + given.Ring * given.Live
-                    + (given.Replayed ? Saved * given.Live : 0);
+                    + (given.Replayed ? Saved * given.Live : 0)
+                    + (header.Variant == Format.Dtx6 ? Aligned : 0);
 
     /// <summary>The state block a reader of a table of any variant needs.</summary>
     public static int AnyStateBytes(byte[] file, Header header) =>
@@ -436,10 +442,11 @@ public static class Pack
 
     /// <summary>
     /// One image defines the variant, the width, the unit and, under DTX2
-    /// to DTX5, P once, and under DTX2 N and the copies flag (doc/abi.md
+    /// to DTX6, P once, and under DTX2 N and the copies flag (doc/abi.md
     /// 1), so every table past the first meets what the first defines.
-    /// Under DTX3 to DTX5 each table defines its ring, under DTX5 its D,
-    /// and under DTX3 a table without copies reads through the copy code.
+    /// Under DTX3 to DTX6 each table defines its ring, under DTX5 and DTX6
+    /// its D, and under DTX3 a table without copies reads through the copy
+    /// code.
     /// </summary>
     private static void Same(Header first, Packed given, byte[] file,
             Header header)
@@ -476,8 +483,8 @@ public static class Pack
     /// <summary>
     /// The image for this table, from the code this build contains.
     ///
-    /// <para>Which of the fifty-eight it needs is the file's to define: the
-    /// variant, the width every value is written in, under DTX2 to DTX5 the
+    /// <para>Which of the sixty-seven it needs is the file's to define: the
+    /// variant, the width every value is written in, under DTX2 to DTX6 the
     /// unit its columns are packed at, and under DTX2 and DTX3 whether they
     /// contain copies from the literal stream (R5.10, R8.7). No word from a caller enters
     /// it, so no word can differ from the bytes.</para>
@@ -534,7 +541,7 @@ public static class Pack
         if (variant != Format.Dtx0 && variant != Format.Dtx1 && !Packs(variant))
         {
             throw new ArgumentException(
-                    $"the variant is 0 to 5, not {variant}");
+                    $"the variant is 0 to 6, not {variant}");
         }
         Packed given = new(0, 0, false, false, 1, 0, 0, 0, Array.Empty<int>());
         int period = 1;
@@ -561,12 +568,12 @@ public static class Pack
         {
             // Nothing parks a6 under the plain variants, so the payload
             // init was seeded on is in that long instead, which a jump
-            // reaches (abi.md 3). Under DTX2 to DTX5 the template names it.
+            // reaches (abi.md 3). Under DTX2 to DTX6 the template names it.
             out_.Append(Equ("DTX_PAYLOAD", Park));
         }
         out_.Append("\n; What the code reads at assembly time.\n")
                 .Append(Equ("DTX_WIDTH", header.Width));
-        if (variant == Format.Dtx4 || variant == Format.Dtx5)
+        if (Dtx4.Slots(variant))
         {
             out_.Append(Equ("MAAT_UNIT", given.Unit));
         }

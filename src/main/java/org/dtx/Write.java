@@ -52,7 +52,7 @@ public final class Write {
                 // DTX4 and DTX5: the most tokens a refill of P rows reads
                 cap = number(arg);
             } else if (arg.startsWith("-d")) {
-                // DTX5: the most calls open at once
+                // DTX5 and DTX6: the most calls open at once
                 depth = number(arg);
             } else if (arg.startsWith("-v")) {
                 variant = number(arg);
@@ -70,7 +70,7 @@ public final class Write {
                 // better parse. YMX spells it the same way.
                 copies = "-c" + arg.substring(7);
             } else if (arg.startsWith("-period")) {
-                // DTX3 to DTX5: P is the smallest period of at least Q
+                // DTX3 to DTX6: P is the smallest period of at least Q
                 // times C. Read before -p, which it opens with.
                 multiple = number(arg, 7);
             } else if (arg.startsWith("-p")) {
@@ -112,7 +112,25 @@ public final class Write {
             }
         }
         if (ring < 0) {
-            ring = variant == Dtx.DTX5 ? 96 : 960;
+            ring = switch (variant) {
+                case Dtx.DTX5 -> 96;
+                case Dtx.DTX6 -> Dtx4.RING6;
+                default -> 960;
+            };
+        }
+        if (variant == Dtx.DTX6 && !toText) {
+            if (ring != Dtx4.RING6) {
+                System.err.println("-m" + ring + ": DTX6 reads rings of "
+                        + Dtx4.RING6 + " bytes");
+                System.exit(2);
+                return;
+            }
+            if (cap > 0) {
+                System.err.println("-t" + cap + ": a cap goes with DTX4 and"
+                        + " DTX5, and DTX6 is written without one");
+                System.exit(2);
+                return;
+            }
         }
         byte[] out;
         if (toText) {
@@ -132,8 +150,9 @@ public final class Write {
                 case Dtx.DTX4 -> Dtx4.write(table, unit, ring, cap, multiple);
                 case Dtx.DTX5 -> Dtx4.write5(table, unit, ring, cap, depth,
                         multiple);
+                case Dtx.DTX6 -> Dtx4.write6(table, unit, depth, multiple);
                 default -> throw new IllegalArgumentException(
-                        "the variant is 0 to 5, not " + variant);
+                        "the variant is 0 to 6, not " + variant);
             };
         }
         System.out.write(out);
@@ -153,7 +172,7 @@ public final class Write {
                         ? ", cap=" + cap : "")
                 + (!toText && variant >= Dtx.DTX3 && multiple > 1
                         ? ", Q=" + multiple : "")
-                + (!toText && variant == Dtx.DTX5
+                + (!toText && variant >= Dtx.DTX5
                         ? ", D=" + Dtx4.payload(out).depth() : ""));
     }
 

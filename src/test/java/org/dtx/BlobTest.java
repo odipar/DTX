@@ -51,9 +51,9 @@ class BlobTest {
                     code[Packager.FORMAT_AT + Packager.WIDTH_AT] & 0xFF,
                     build.name() + "'s width");
         }
-        assertEquals(58, name.size(),
-                "DTX0, three DTX1, eighteen DTX2, eighteen DTX3, nine DTX4"
-                        + " and nine DTX5");
+        assertEquals(67, name.size(),
+                "DTX0, three DTX1, eighteen DTX2, eighteen DTX3, nine DTX4,"
+                        + " nine DTX5 and nine DTX6");
     }
 
     @Test
@@ -123,7 +123,7 @@ class BlobTest {
      */
     @Test
     void theImagesMeasureWhatBinariesRecords() throws Exception {
-        int[][] span = new int[6][];
+        int[][] span = new int[7][];
         for (Blobs.Build build : Blobs.all()) {
             int bytes = Packager.carriedCode(build.variant(), build.width(),
                     build.unit(), build.copies()).length;
@@ -137,7 +137,8 @@ class BlobTest {
                 "no table behind it: (\\d+) bytes for DTX0, (\\d+) for a DTX1"
                 + " image, (\\d+) to (\\d+) for a DTX2 image, (\\d+) to"
                 + " (\\d+) for a DTX3 image, (\\d+) to (\\d+) for a DTX4"
-                + " image and (\\d+) to (\\d+) for a DTX5 image")
+                + " image, (\\d+) to (\\d+) for a DTX5 image and (\\d+) to"
+                + " (\\d+) for a DTX6 image")
                 .matcher(said);
         assertTrue(m.find(), "doc/BINARIES.md no longer records the images'"
                 + " bytes");
@@ -153,6 +154,8 @@ class BlobTest {
         assertEquals(span[Dtx.DTX4][1], Integer.parseInt(m.group(8)), "DTX4, the most");
         assertEquals(span[Dtx.DTX5][0], Integer.parseInt(m.group(9)), "DTX5, the least");
         assertEquals(span[Dtx.DTX5][1], Integer.parseInt(m.group(10)), "DTX5, the most");
+        assertEquals(span[Dtx.DTX6][0], Integer.parseInt(m.group(11)), "DTX6, the least");
+        assertEquals(span[Dtx.DTX6][1], Integer.parseInt(m.group(12)), "DTX6, the most");
     }
 
     @Test

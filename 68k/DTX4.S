@@ -1,14 +1,15 @@
 ; -----------------------------------------------------------------------------
-; DTX4.S - a DTX4 or DTX5 table read on the 68000: four calls, one table, PC
-; relative
+; DTX4.S - a DTX4, DTX5 or DTX6 table read on the 68000: four calls, one
+; table, PC relative
 ;
 ; By Robbert van Dalen. Written by Claude (Anthropic's Claude Code) under
 ; Robbert's direction. Use it freely, including commercially, as long as your
 ; documentation says you used DTX (see LICENSE).
 ;
 ; doc/abi.md defines the calls, the format block and the state block. One
-; template a variant: this file reads only DTX4, or only DTX5 where DTX5.S
-; includes it, so no call in it tests which variant it contains. dtx-blobs
+; template a variant: this file reads only DTX4, or only DTX5 or DTX6 where
+; DTX5.S or DTX6.S includes it, so no call in it tests which variant it
+; contains. dtx-blobs
 ; assembles this once a width and a unit, and a packager combines that code
 ; with the table (doc/abi.md 5).
 ;
@@ -75,6 +76,15 @@
 ; stack in the state block, 4 bytes for each call of the slot's depth,
 ; which init places and the seed points a5 at. Every other line is DTX4's,
 ; and a DTX4 build assembles to the bytes it did before DTX5.
+;
+; DTX6 is DTX5's layout with N of 256, a cap of 0, and every live column a
+; MAAT stream of format version 4, the jump form (SPEC.md 2.7). DTX6.S sets
+; DTX_VARIANT to 6 and includes this file, and MAAT_fast.S is the decoder.
+; Init moves the rings on to the next boundary of 256, at most 252 bytes,
+; and a refill is calls of at most MAAT_RUNG units, the budget of a call
+; of MAAT_fast.S, through DTX_resume. MAAT_init reads the stream, the ring
+; and the stack, without N. A DTX5 build assembles to the bytes it did
+; before DTX6.
 ; -----------------------------------------------------------------------------
 
         .if     ^^defined DTX_VARIANT
@@ -125,8 +135,8 @@ DTX_STACKFIG        equ     68              ; under DTX5, the bytes of the
 DTX_DECODERS        equ     72
 
 ; Where the column map is in the payload: behind the cap under DTX4, and
-; behind D under DTX5.
-        .if     DTX_VARIANT=5
+; behind D under DTX5 and DTX6.
+        .if     DTX_VARIANT>=5
 DTX_MAP             equ     10
         .else
 DTX_MAP             equ     8
@@ -265,14 +275,22 @@ DTX_state:
         move.l  d4,DTX_D_MARK(a3)
 .whole\~:
         movem.l (a3),d0-d2/a0-a2/a4-a5
+        .if     DTX_VARIANT=6
+        bsr     DTX_resume
+        .else
         bsr     MAAT_resume
+        .endif
         bra.s   .filled\~
 .split\~:
         neg.l   d4                      ; the rest, past the mark
         move.w  d4,-(a7)
         sub.w   d4,d3                   ; up to the mark
         movem.l (a3),d0-d2/a0-a2/a4-a5
+        .if     DTX_VARIANT=6
+        bsr     DTX_resume
+        .else
         bsr     MAAT_resume
+        .endif
         movea.l DTX_NEXT(a6),a3
         tst.w   DTX_D_PHASE(a3)
         bne.s   .back\~
@@ -293,7 +311,11 @@ DTX_state:
         move.l  d4,DTX_D_MARK(a3)       ; the next mark, the loop on
         tst.w   d3
         beq.s   .filled\~
+        .if     DTX_VARIANT=6
+        bsr     DTX_resume
+        .else
         bsr     MAAT_resume
+        .endif
 .filled\~:
         movea.l DTX_NEXT(a6),a3
         cmpa.l  DTX_D_END(a3),a1
@@ -344,8 +366,10 @@ seed_slot:
         bsr.s   DTX_record              ; a3 the record
         movea.l DTX_PAYLOAD(a6),a0
         adda.l  (a3),a0                 ; the slot's stream
+        .if     DTX_VARIANT<6
         move.w  DTX_NFIG+2(a6),d3       ; N, a ring's bytes, in a word
-        .if     DTX_VARIANT=5
+        .endif
+        .if     DTX_VARIANT>=5
         movea.l DTX_RECORDS(a6),a5
         move.w  DTX_LFIG(a6),d4
         add.w   d4,d4
@@ -388,7 +412,7 @@ seed_slot:
 seed_idle:
         bsr     DTX_state               ; the state of slot L
         clr.w   DTX_D_BUDGET(a3)
-        .if     DTX_VARIANT=5
+        .if     DTX_VARIANT>=5
         clr.l   DTX_STACKFIG(a6)        ; for the seed of a jump
         .endif
 
@@ -442,11 +466,11 @@ DTX_init:
         mulu.w  #DTX_D_SIZE,d2
         addi.w  #DTX_DECODERS,d2
 
-; Under DTX5 the stacks of open calls come between the idle state and the
-; rings, 4 bytes for each call of a slot's depth, and slot 0's last: slot
-; j's stack ends the stacks of slots 0 to j minus one before the rings, and
-; grows down from there.
-        .if     DTX_VARIANT=5
+; Under DTX5 and DTX6 the stacks of open calls come between the idle state
+; and the rings, 4 bytes for each call of a slot's depth, and slot 0's last:
+; slot j's stack ends the stacks of slots 0 to j minus one before the rings,
+; and grows down from there.
+        .if     DTX_VARIANT>=5
         movea.l DTX_RECORDS(a6),a4
         move.w  d1,d4
         add.w   d4,d4
@@ -465,6 +489,19 @@ DTX_init:
         add.l   d3,d3                   ; 4 bytes an open call
         add.l   d3,d2
         clr.l   DTX_STACKFIG(a6)        ; for the first seed
+        .endif
+
+; Under DTX6 the rings move on to the next boundary of 256, where
+; MAAT_fast.S reads a ring: at most 252 bytes, since the state block is on
+; a long (abi.md 7). The stacks end where the rings begin, so the bytes
+; the rings move on come between the idle state and the stacks.
+        .if     DTX_VARIANT=6
+        move.l  a6,d4
+        add.l   d2,d4
+        addi.l  #255,d4
+        clr.b   d4                      ; down to a boundary of 256
+        sub.l   a6,d4
+        move.l  d4,d2
         .endif
         move.l  d2,DTX_RINGS(a6)
         add.l   a6,d2
@@ -629,10 +666,38 @@ DTX_advance:
 
 ; -----------------------------------------------------------------------------
 ; The carried decoder, MAAT_wrap.S at this payload's unit, and under DTX5 at
-; the MAAT_DEPTH DTX5.S sets.
+; the MAAT_DEPTH DTX5.S sets; under DTX6 MAAT_fast.S at this payload's unit,
+; for a ring of 256 bytes.
 
         .align  4
+        .if     DTX_VARIANT=6
+        include "MAAT_fast.S"
+
+; -----------------------------------------------------------------------------
+; DTX_resume, under DTX6: one refill of d3.w units, in calls of MAAT_fast.S
+; of at most MAAT_RUNG units, each with twice its units in d3.w. A call
+; leaves d6, d7 and a6 alone, and this code leaves d6 and d7 as they are,
+; so the units past a call are on the stack. N divides by P times the
+; width, so a refill ends at the ring's end or short of it, and no call
+; writes past the ring's last byte.
+
+DTX_resume:
+        cmpi.w  #MAAT_RUNG,d3
+        bls.s   .last                   ; one call
+.call:
+        subi.w  #MAAT_RUNG,d3
+        move.w  d3,-(a7)                ; the units past this call
+        moveq   #2*MAAT_RUNG,d3
+        bsr     MAAT_resume
+        move.w  (a7)+,d3
+        cmpi.w  #MAAT_RUNG,d3
+        bhi.s   .call
+.last:
+        add.w   d3,d3                   ; twice the units
+        bra     MAAT_resume
+        .else
         include "MAAT_wrap.S"
+        .endif
 
 ; -----------------------------------------------------------------------------
         DTX_TABLE_FOLLOWS

@@ -407,6 +407,27 @@ final class PackagerTest {
                 Packager.stateBytes(header, given), "a ring a slot");
     }
 
+    @Test
+    void aDtx6StateBlockHasRoomToMoveItsRingsOnToABoundaryOf256() {
+        StringBuilder text = new StringBuilder();
+        for (int r = 0; r < 256; r++) {
+            text.append(r % 37).append(',').append(r % 37 * 7 % 251)
+                    .append('\n');
+        }
+        byte[] file = Dtx4.write6(Csv.table(text.toString(), 1), 1, 6);
+        Dtx.Header header = Dtx.header(file);
+        Packager.Packed given = Packager.given(file, header);
+        int stacked = given.stacked();
+        assertEquals(Dtx4.RING6, given.ring(), "N under DTX6");
+        assertEquals(72 + 48 * 3 + 4 * stacked,
+                Packager.ring(header, given),
+                "the rings follow the stacks, as under DTX5");
+        assertEquals(72 + 48 * 3 + 4 * stacked + Packager.ALIGNED + 256 * 2,
+                Packager.stateBytes(header, given),
+                "a ring a slot, and the 252 bytes init moves them on at most");
+        assertEquals(252, Packager.ALIGNED, "a block on a long");
+    }
+
     /**
      * 0 for a column of random bytes, which does not call, more for a column
      * that repeats a phrase longer than the ring, and {@code D} the deepest

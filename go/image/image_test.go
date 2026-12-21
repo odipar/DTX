@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// A build with the images contains all fifty-eight, and each is the bytes the
-// Maven build wrote. A tree built without them does not contain one, which is
-// the other whole state: half of them would be a build gone wrong.
+// A build with the images contains all sixty-seven, and each is the bytes
+// the Maven build wrote. A tree built without them does not contain one,
+// which is the other whole state: half of them would be a build gone wrong.
 func TestContainsEveryImageOrNone(t *testing.T) {
 	embedded := Embedded()
 	if embedded == 0 {
@@ -49,13 +49,14 @@ func TestContainsEveryImageOrNone(t *testing.T) {
 				build.Name(), got, want)
 		}
 	}
-	if len(name) != 58 {
+	if len(name) != 67 {
 		t.Fatalf("%d builds, not the DTX0, three DTX1, eighteen DTX2,"+
-			" eighteen DTX3, nine DTX4 and nine DTX5 there are", len(name))
+			" eighteen DTX3, nine DTX4, nine DTX5 and nine DTX6 there are",
+			len(name))
 	}
 }
 
-// No two of the fifty-eight are one bytes. A build is a variant, a width and
+// No two of the sixty-seven are one bytes. A build is a variant, a width and
 // a decoder, and each of the three moves the code: two builds that assembled
 // to the same bytes would be one build named twice.
 func TestNoTwoImagesAreTheSameBytes(t *testing.T) {

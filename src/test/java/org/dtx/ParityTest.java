@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
  * The three trees against each other, byte for byte.
  *
  * <p>One input has one output. Java, Go and C# write the same DTX files,
- * rewrite them the same way, build the same fifty-eight images and combine the
+ * rewrite them the same way, build the same sixty-seven images and combine the
  * same packages, so a caller who runs any one of them has the same bytes
  * at every step.
  *
@@ -210,13 +210,16 @@ class ParityTest {
         Files.writeString(constant, Rig.mixed(64, 3, java.util.Set.of(0, 1, 2)));
         same("DTX3, every column constant", each("write", constant,
                 List.of("-v3", "-w1"), "w"));
-        // DTX4 and DTX5 have DTX3's map, DTX5 behind D.
+        // DTX4 to DTX6 have DTX3's map, DTX5 and DTX6 behind D.
         for (List<String> argv : List.of(
                 List.of("-v4", "-w1", "-m240", "-t3"),
                 List.of("-v4", "-w2", "-k2", "-m120"),
                 List.of("-v5", "-w1", "-t3"),
                 List.of("-v5", "-w2", "-k2", "-m120", "-d3"),
-                List.of("-v5", "-w1", "-r100", "-m240", "-t2"))) {
+                List.of("-v5", "-w1", "-r100", "-m240", "-t2"),
+                List.of("-v6", "-w1"),
+                List.of("-v6", "-w2", "-k2", "-d3"),
+                List.of("-v6", "-w1", "-r100", "-k4"))) {
             same(argv.toString(), each("write", mixed, argv, "w"));
         }
         // A period multiple is flags bits 2 and 3, and a cap counts the
@@ -227,7 +230,9 @@ class ParityTest {
                 List.of("-v4", "-w1", "-m240", "-t3", "-period2"),
                 List.of("-v4", "-w1", "-m240", "-period4"),
                 List.of("-v5", "-w2", "-k2", "-m120", "-period2"),
-                List.of("-v5", "-w1", "-r100", "-m240", "-t2", "-period4"))) {
+                List.of("-v5", "-w1", "-r100", "-m240", "-t2", "-period4"),
+                List.of("-v6", "-w1", "-period2"),
+                List.of("-v6", "-w2", "-k2", "-r100", "-period4"))) {
             same(argv.toString(), each("write", mixed, argv, "w"));
         }
         // A table of phrases inside phrases packs with calls inside a call.
@@ -298,6 +303,8 @@ class ParityTest {
                 2, null, 1, 960, false));
         Path five = work.resolve("five.dtx");
         Files.write(five, Rig.write(work, nested(), 5, 1, null, 1, 96, false));
+        Path six = work.resolve("six.dtx");
+        Files.write(six, Rig.write(work, nested(), 6, 1, null, 1, 256, false));
         record Case(String name, Path in, List<String> flags, String out) {}
         for (Case one : List.of(
                 new Case("DTX1 to DTX2, k of 1", plain, List.of("-v2", "-k1", "-m960"), "r.dtx"),
@@ -317,7 +324,12 @@ class ParityTest {
                 new Case("DTX5 to DTX5, a cap", five, List.of("-m192", "-t3"), "r.dtx"),
                 new Case("DTX5 to DTX4", five, List.of("-v4", "-m240"), "r.dtx"),
                 new Case("DTX5 to DTX1", five, List.of("-v1"), "r.dtx"),
-                new Case("DTX5 to text", five, List.of("-text"), "r.csv"))) {
+                new Case("DTX5 to text", five, List.of("-text"), "r.csv"),
+                new Case("DTX2 to DTX6", packed, List.of("-v6"), "r.dtx"),
+                new Case("DTX5 to DTX6", five, List.of("-v6"), "r.dtx"),
+                new Case("DTX6 to DTX6, D of 1", six, List.of("-d1"), "r.dtx"),
+                new Case("DTX6 to DTX5", six, List.of("-v5"), "r.dtx"),
+                new Case("DTX6 to text", six, List.of("-text"), "r.csv"))) {
             same(one.name(), each("write", one.in(), one.flags(), one.out()));
         }
     }
@@ -377,7 +389,10 @@ class ParityTest {
                 new Case("DTX3, with copies", 3, 64, 2, 2, null, 1, 64, true),
                 new Case("DTX4, k of 1", 4, 64, 3, 1, null, 1, 960, false),
                 new Case("DTX5, k of 1", 5, 64, 3, 1, null, 1, 960, false),
-                new Case("DTX5, k of 2 at a width of 2", 5, 64, 2, 2, null, 2, 960, false))) {
+                new Case("DTX5, k of 2 at a width of 2", 5, 64, 2, 2, null, 2, 960, false),
+                new Case("DTX6, k of 1", 6, 64, 3, 1, null, 1, 256, false),
+                new Case("DTX6, k of 2 at a width of 2", 6, 64, 2, 2, null, 2, 256, false),
+                new Case("DTX6, k of 4 at a width of 4, repeating", 6, 64, 3, 4, 8, 4, 256, false))) {
             Path src = work.resolve("p.dtx");
             Files.write(src, Rig.write(work, Rig.numbers(one.rows(), one.columns()),
                     one.variant(), one.width(), one.repeat(), one.unit(),
@@ -389,11 +404,15 @@ class ParityTest {
         Path five = work.resolve("n.dtx");
         Files.write(five, Rig.write(work, nested(), 5, 1, null, 1, 96, false));
         same("DTX5, calls inside calls", each("package", five, List.of(), "p"));
+        Path six = work.resolve("n6.dtx");
+        Files.write(six, Rig.write(work, nested(), 6, 1, null, 1, 256, false));
+        same("DTX6, calls inside calls", each("package", six, List.of(), "p"));
         // A period multiple of 2 and 4: the format block records P of Q
         // times C, and the state block follows.
         for (List<String> argv : List.of(List.of("-v3", "-w1", "-m240", "-period2"),
                 List.of("-v4", "-w1", "-m240", "-t3", "-period4"),
-                List.of("-v5", "-w1", "-m240", "-period2"))) {
+                List.of("-v5", "-w1", "-m240", "-period2"),
+                List.of("-v6", "-w1", "-period4"))) {
             Path src = work.resolve("m.dtx");
             Path text = work.resolve("m.csv");
             Files.writeString(text, Rig.numbers(64, 3));
@@ -420,13 +439,15 @@ class ParityTest {
                 new Case("DTX2, three tables with copies", 2, 2, 1, true),
                 new Case("DTX3, three tables", 3, 2, 1, false),
                 new Case("DTX3, three tables with copies", 3, 2, 1, true),
-                new Case("DTX5, three tables", 5, 2, 1, false))) {
+                new Case("DTX5, three tables", 5, 2, 1, false),
+                new Case("DTX6, three tables", 6, 2, 2, false))) {
             List<String> named = new ArrayList<>();
             int[] rows = {24, 40, 9};
             for (int i = 0; i < rows.length; i++) {
                 Path src = work.resolve("p" + i + ".dtx");
                 Files.write(src, Rig.write(work, Rig.numbers(rows[i], 3),
-                        one.variant(), one.width(), null, one.unit(), 960,
+                        one.variant(), one.width(), null, one.unit(),
+                        one.variant() == Dtx.DTX6 ? Dtx4.RING6 : 960,
                         one.copies()));
                 named.add(src.toString());
             }

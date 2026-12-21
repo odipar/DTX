@@ -124,11 +124,11 @@ public static class Variants
 
     /// <summary>
     /// The table in a file, under any variant. A DTX2 or DTX3 file is
-    /// unpacked with the copy of ST4 in this repository, and a DTX4 or DTX5
+    /// unpacked with the copy of ST4 in this repository, and a DTX4 to DTX6
     /// file with the copy of MAAT.
     /// </summary>
     /// <exception cref="ArgumentException">where the variant is not 0 to
-    /// 5</exception>
+    /// 6</exception>
     public static Table Read(byte[] file)
     {
         Header header = Format.ReadHeader(file);
@@ -138,9 +138,9 @@ public static class Variants
             Format.Dtx1 => ReadDtx1(file),
             Format.Dtx2 => ReadDtx2(file),
             Format.Dtx3 => Dtx3.Read(file),
-            Format.Dtx4 or Format.Dtx5 => Dtx4.Read(file),
+            Format.Dtx4 or Format.Dtx5 or Format.Dtx6 => Dtx4.Read(file),
             _ => throw new ArgumentException(
-                    $"variant {header.Variant} is not 0 to 5"),
+                    $"variant {header.Variant} is not 0 to 6"),
         };
     }
 

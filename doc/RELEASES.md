@@ -10,9 +10,9 @@ below it.
 
 - one zip a platform, over six: Windows, macOS and Linux, each on x64 and
   arm64. A zip contains the three tools as executables, and each executable
-  contains the fifty-eight 68000 images, so a caller who unpacks one has the
+  contains the sixty-seven 68000 images, so a caller who unpacks one has the
   whole of what packaging needs
-- one zip of the fifty-eight images, one file a build inside it, for a
+- one zip of the sixty-seven images, one file a build inside it, for a
   caller who needs an image and no tool (BINARIES.md)
 - `MANIFEST.txt`: every file's size and sha256 beside what identifies it -
   a variant, a width, a unit and copies for an image, what it contains for
@@ -31,6 +31,33 @@ assembly, so an image that does not match what rmac writes today fails the
 build.
 
 ## Published
+
+### 0.18.0, 2026-12-21
+
+<https://github.com/odipar/DTX/releases/tag/v0.18.0>, built from the commit
+tagged `v0.18.0`.
+
+What a caller reads: variant 6, DTX6 (SPEC.md 2.7), DTX5's layout with `N`
+of 256, a cap of 0, and every live column a stream of MAAT format version
+4, the jump form. A file of DTX0 to DTX5 writes and packages to the bytes
+of 0.17.0. A reader of 0.17.0 reads a DTX6 file as an error.
+
+- **`dtx-write -v6`** in the three trees writes DTX6 at a `k` of 1, 2 or
+  4, with `-d` and `-period` as under DTX5. Its ring is 256 bytes, and
+  `-m` of another ring or `-t` of a cap exits 2. A table whose `Q` times
+  `C` times the width is above 128 is an error: a period at that ring is
+  at most 128 bytes.
+- **`dtx-package`** packages a DTX6 table behind one of nine new images,
+  `DTX6-wW-kK.bin`, 1996 to 2280 bytes. Its state block is DTX5's at `N`
+  of 256 plus 252 bytes, the most init moves the rings on to an address
+  that divides by 256.
+- **The 68000 images** are sixty-seven. The fifty-eight of DTX0 to DTX5
+  are the bytes of 0.17.0, and the nine of DTX6 contain MAAT_fast.S,
+  MAAT's decoder of the jump form, which decodes a refill in calls of at
+  most 32 units at a `k` of 1 and 16 at a `k` of 2 or 4.
+- **MAAT** is release go/v0.4.0 in the three trees: the Go module, the
+  copies of the Java and C# packers, `68k/MAAT_wrap.S` and the new
+  `68k/MAAT_fast.S`.
 
 ### 0.17.0, 2026-12-08
 

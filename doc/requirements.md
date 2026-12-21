@@ -46,8 +46,8 @@ before what it describes, and what things are called comes before both.
 
 - **R2.1** A **variant** is one way of laying the rows out, and the only
   thing two layouts of one table differ in (R1.3).
-- **R2.2** **DTX0** to **DTX5** are the variants this specification
-  defines, in R3, R4, R5, R8, R9 and R10. A later
+- **R2.2** **DTX0** to **DTX6** are the variants this specification
+  defines, in R3, R4, R5, R8, R9, R10 and R11. A later
   variant gets the next number, and **DTXN** names one of those.
 - **R2.3** A table defines which variant it is, and a reader which variants
   it reads. Where either defines it is SPEC.md's.
@@ -224,3 +224,13 @@ and R9 require.
   (R9.2, R9.4): a reader reserves room for `D` frames a slot.
 - **R10.3** A reader replays a loop as under DTX4 (R9.6) by the registers
   of a slot's decoder: at version 3 no call is open at the rewind point.
+
+## R11. DTX6
+
+- **R11.1** DTX5's layout (R10.1) with every live column the stream of a
+  MAAT file of format version 4, the jump form.
+- **R11.2** One `N` of 256 for every payload, and a cap of 0: a reader
+  keeps each ring on a boundary of 256 bytes and decodes a refill in calls
+  of a fixed budget of units (abi.md 7).
+- **R11.3** A reader replays a loop as under DTX5 (R10.3): at version 4 no
+  call is open at the rewind point.

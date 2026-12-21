@@ -111,6 +111,41 @@ final class WriteTest {
     }
 
     @Test
+    void aDtx6FileIsWrittenThroughARingOf256WithoutACap(@TempDir Path work)
+            throws Exception {
+        Path text = work.resolve("t.csv");
+        Files.writeString(text, Rig.numbers(64, 3));
+        Path out = work.resolve("t.dtx");
+        write(text, out, "-v6", "-k2", "-d3");
+        byte[] file = Files.readAllBytes(out);
+        Dtx.Header header = Dtx.header(file);
+        Packager.Packed given = Packager.given(file, header);
+        assertEquals(Dtx.DTX6, header.variant());
+        assertEquals(Dtx4.RING6, given.ring(), "N under DTX6");
+        assertEquals(2, given.unit());
+        assertEquals(Dtx.read(file), Csv.table(Rig.numbers(64, 3), 1),
+                "the table");
+        // Another ring or a cap is a wrong call, and the tool exits 2. It is
+        // run as a caller runs it, since it exits the JVM it is in.
+        for (String[] flags : new String[][] {
+                {"-v6", "-m128", "-m128: DTX6 reads rings of 256 bytes"},
+                {"-v6", "-t3", "-t3: a cap goes with DTX4 and DTX5, and DTX6"
+                        + " is written without one"}}) {
+            List<String> argv = new ArrayList<>(List.of("java", "-cp",
+                    Rig.root().resolve("target/classes").toString(),
+                    "org.dtx.Write", flags[0], flags[1]));
+            Process ran = new ProcessBuilder(argv).directory(Rig.root().toFile())
+                    .redirectInput(text.toFile()).redirectOutput(out.toFile())
+                    .start();
+            String said = new String(ran.getErrorStream().readAllBytes(),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(2, ran.waitFor(), "dtx-write " + flags[1]);
+            assertTrue(said.contains(flags[2]), "dtx-write " + flags[1]
+                    + " reported " + said);
+        }
+    }
+
+    @Test
     void thePeriodMultipleReachesADtx3ToDtx5Payload(@TempDir Path work)
             throws IOException {
         // -period opens with -p, the packer's flag, and is read before it:

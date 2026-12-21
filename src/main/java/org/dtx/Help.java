@@ -45,19 +45,20 @@ final class Help {
             file of any variant, or comma separated text; the output is a DTX file of
             variant V, or comma separated text under -text.
 
-              -vV          the variant to write, 0 to 5 (the one read, or 0 for
+              -vV          the variant to write, 0 to 6 (the one read, or 0 for
                            text)
               -wW          text: the bytes of every value, 1, 2 or 4 (what the
                            text's first comment declares, or else the narrowest
                            that fits every value)
               -rRR         the repeat: the row an advance past the last steps to, R for
                            none (what the file or the text's first comment declares, or R)
-              -kK          DTX2 to DTX5: the unit, 1, 2 or 4 (1)
-              -mN          DTX2 to DTX5: the ring, in bytes (960, and 96 under DTX5)
+              -kK          DTX2 to DTX6: the unit, 1, 2 or 4 (1)
+              -mN          DTX2 to DTX6: the ring, in bytes (960, 96 under DTX5,
+                           and 256 under DTX6, the one ring it reads)
               -tT          DTX4 and DTX5: the cap, the most tokens a refill of P
                            rows reads (0, no cap)
-              -dD          DTX5: the most calls open at once, 1 to 255 (6)
-              -periodQ     DTX3 to DTX5: the period multiple, 1, 2 or 4: P is the
+              -dD          DTX5 and DTX6: the most calls open at once, 1 to 255 (6)
+              -periodQ     DTX3 to DTX6: the period multiple, 1, 2 or 4: P is the
                            smallest period of at least Q times C (1)
               -pPACKER     DTX2 and DTX3: an ST4 executable to pack with (the copy
                            carried here)
@@ -103,6 +104,9 @@ final class Help {
               dtx-write -v5 -t3 < t.csv > t.dtx
                   text into a DTX5 file: DTX4 with calls inside a call, at
                   most 6 open at once, through a ring of 96 bytes
+              dtx-write -v6 -k2 < t.csv > t.dtx
+                  text into a DTX6 file: DTX5's layout with each live column
+                  in MAAT's jump form, through a ring of 256 bytes
 
             doc/tools.md, Write.
             """;
@@ -111,7 +115,7 @@ final class Help {
             dtx-package [in.dtx...] [-aRMAC] [-s] < in.dtx > out.bin
 
             Packages one DTX file or several as a 68000 image, on standard output:
-            the code for their variant and, under DTX1 to DTX5, their width,
+            the code for their variant and, under DTX1 to DTX6, their width,
             then for each a file, behind its column table under DTX2. One table comes
             in on standard input, and several are named. doc/abi.md defines the four
             calls into the image.
@@ -142,10 +146,10 @@ final class Help {
     static final String BLOBS = """
             dtx-blobs DIR [DIR..] [-aRMAC] [-tTEMPLATES]
 
-            Builds the fifty-eight images from the 68k/ templates with rmac and writes
+            Builds the sixty-seven images from the 68k/ templates with rmac and writes
             them into each DIR: DTX0, DTX1 at each width, DTX2 and DTX3 at each width
-            and a unit of 1, 2 and 4, with the copy code and without, and DTX4 and DTX5
-            at each width and unit.
+            and a unit of 1, 2 and 4, with the copy code and without, and DTX4, DTX5
+            and DTX6 at each width and unit.
 
               -aRMAC       the assembler (rmac, on the path)
               -tTEMPLATES  the directory the templates are read from (68k, or what
@@ -155,7 +159,7 @@ final class Help {
             Examples
 
               dtx-blobs build/68k
-                  the fifty-eight images into build/68k, with the rmac on the path
+                  the sixty-seven images into build/68k, with the rmac on the path
               dtx-blobs build/68k go/image/data -a/usr/local/bin/rmac
                   into two directories, with that rmac
               dtx-blobs -t/src/dtx/68k build/68k

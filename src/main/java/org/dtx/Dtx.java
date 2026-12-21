@@ -41,6 +41,12 @@ public final class Dtx {
      */
     public static final int DTX5 = 5;
 
+    /**
+     * The variant byte of DTX5's layout with every live column a MAAT stream
+     * of version 4 through a ring of 256 bytes.
+     */
+    public static final int DTX6 = 6;
+
     /** What a header runs to, under every variant and every {@code C}. */
     public static final int HEADER = 16;
 
@@ -138,10 +144,10 @@ public final class Dtx {
 
     /**
      * The table in {@code file}, under any variant. A DTX2 or DTX3 file is
-     * unpacked with the copy of ST4 in this repository, and a DTX4 or DTX5
+     * unpacked with the copy of ST4 in this repository, and a DTX4 to DTX6
      * file with the copy of MAAT.
      *
-     * @throws IllegalArgumentException where the variant is not 0 to 5
+     * @throws IllegalArgumentException where the variant is not 0 to 6
      */
     public static Table read(byte[] file) {
         Header header = header(file);
@@ -150,9 +156,9 @@ public final class Dtx {
             case DTX1 -> Dtx1.read(file);
             case DTX2 -> Dtx2.read(file);
             case DTX3 -> Dtx3.read(file);
-            case DTX4, DTX5 -> Dtx4.read(file);
+            case DTX4, DTX5, DTX6 -> Dtx4.read(file);
             default -> throw new IllegalArgumentException(
-                    "variant " + header.variant() + " is not 0 to 5");
+                    "variant " + header.variant() + " is not 0 to 6");
         };
     }
 
