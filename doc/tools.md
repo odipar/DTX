@@ -368,7 +368,7 @@ Writing DTX4 to DTX7 needs a MAAT packer, in the same three shapes. The Java
 and C# trees contain one, `src/main/java/org/maat` and `dotnet/maat`,
 `68k/MAAT_wrap.S` and `68k/MAAT_fast.S` are MAAT's decoders, and
 `68k/MAAT_rows.S` its reader of format version 5; the five are copied from
-odipar/MAAT@0e564c8, a commit of its branch `row-address`, the C# tree from
+odipar/MAAT@06b79b4, a commit of its branch `row-address`, the C# tree from
 its `csharp/src/Maat`, and edited nowhere here. The Go tree requires
 `github.com/odipar/maat/go` at the same commit. The three pack the same
 bytes, which `ParityTest` checks.

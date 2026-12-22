@@ -32,6 +32,36 @@ build.
 
 ## Published
 
+### 0.19.0, 2026-12-22
+
+<https://github.com/odipar/DTX/releases/tag/v0.19.0>, built from the commit
+tagged `v0.19.0`.
+
+What a caller reads: variant 7, DTX7 (SPEC.md 2.8), DTX3's constant columns
+and column map with the live columns in one MAAT file of format version 5,
+and groups of 2 to 16 columns behind one slot. A file of DTX0 to DTX6
+writes and packages to the bytes of 0.18.0. A reader of 0.18.0 reports a
+DTX7 file as an error.
+
+- **`dtx-write -v7`** in the three trees writes DTX7 at a `k` of 1 or 2, 1
+  by default. `-fF` sets the refill, 16 or 32 bytes, `-mN` a ring of two
+  refills to 256 bytes, and `-g0+1,2+3` the groups. Without `-m` the writer
+  finds the ring. `-t` and `-period` with `-v7` exit 2, and so do `-f` and
+  `-g` with another variant.
+- **`dtx-package`** packages a DTX7 table behind one of twelve new images,
+  `DTX7-wW-kK-fF.bin`, 1540 to 2304 bytes. The rings are 256 bytes apart at
+  every `N`, and the row's address is at +8 of the state block, as under
+  every other variant (abi.md 3).
+- **The figures.** On the twelve tunes of performance.md DTX7 reads a row
+  at a `k` of 1 in 256 cycles on the mean where DTX6 needs 642, from 18.4
+  per cent fewer bytes of file. Its costliest rows need 2.8 per cent more.
+- **The 68000 images** are seventy-nine. The sixty-seven of DTX0 to DTX6
+  are the bytes of 0.18.0. `MANIFEST.txt` lists the variant of every image,
+  where it had `-` for DTX3 to DTX6, and the refill of a DTX7 image.
+- **MAAT** is release go/v0.5.0 in the three trees: the Go module, the
+  copies of the Java and C# sources, `68k/MAAT_wrap.S`, `68k/MAAT_fast.S`
+  and the new `68k/MAAT_rows.S`.
+
 ### 0.18.0, 2026-12-21
 
 <https://github.com/odipar/DTX/releases/tag/v0.18.0>, built from the commit
