@@ -341,9 +341,9 @@ is on a long.
 | +0 | 2 | the turns left in the period, `P` down to 1. Zero under DTX0 and DTX1 |
 | +2 | 2 | unused |
 | +4 | 4 | under DTX0 and DTX1 the payload of the table init was seeded on; unused under DTX2 |
-| +8 | 4 | the pointer, under DTX0 to DTX6 |
+| +8 | 4 | the pointer |
 
-The fields of a DTX7 reader's block are at the end of this section.
+The other fields of a DTX7 reader's block are at the end of this section.
 
 One pointer reaches every column, since every column is one width and they
 lie at one stride. Under DTX2 to DTX4 the block contains more because the
@@ -448,8 +448,8 @@ the idle state and the stacks.
 | at | bytes | contains |
 |---|---|---|
 | +0 | 4 | the turn that is next, an address in the block |
-| +4 | 4 | the pointer |
-| +8 | 4 | the MAAT file |
+| +4 | 4 | the MAAT file |
+| +8 | 4 | the pointer |
 | +12 | 2 | `N` |
 | +14 | 1 | where in every ring the refills of this period write |
 | +15 | 1 | `N` less F |
@@ -547,9 +547,10 @@ calls of that budget.
 **Under DTX7** the five rules do not apply. `P` is F over the width, the
 rows of a refill, and the build defines it. `N` divides by F and is at least
 2F (SPEC.md 2.8), so the rows of a period remain in the rings while the
-turns of that period write the next. Turn `j` of a period, slot `j`'s, is on
-row `j` where `L` is at most `P`, with `P` minus `L` idle turns behind the
-last. Where `L` is above `P` it is on row `j` times `P` over `L`, rounded
+turns of that period write the next. Where `L` is below `P` turn `j` of a
+period, slot `j`'s, is on row `j` plus 1, with `P` minus `L` idle turns
+behind the last slot's: the last of them is on row 0 of the next period.
+Where `L` is `P` or more, turn `j` is on row `j` times `P` over `L`, rounded
 down, so the turns are spread over the rows and a row has at most one turn
 more than another.
 

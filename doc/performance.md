@@ -163,19 +163,19 @@ map and the constant values.
 
 The three tables of DTX3, each written at the ring the writer finds and at
 the refill of its default. An advance is counted over the 64 rows, on the
-rows with the turn of a slot, and an idle turn on the rows behind the last
-slot that do not end a period.
+rows with the turn of a slot, and an idle turn on the rows of the others but
+the last of a period, which is on row 0 of the next (abi.md 4).
 
 ### Three columns
 
 | call | DTX7 k=1 | DTX7 k=2 |
 |---|---|---|
-| init | 4266 | 4266 |
+| init | 4048 | 4048 |
 | advance | 134-754 | 362-394 |
 | an idle turn | 102 | 102 |
-| jump to row 0 | 4736 | 4708 |
-| jump to row 63 | 24094 | 20196 |
-| code, bytes | 1852 | 1500 |
+| jump to row 0 | 4288 | 4288 |
+| jump to row 63 | 23736 | 19852 |
+| code, bytes | 1844 | 1496 |
 | ring, bytes | 64 | 128 |
 | refill, bytes | 16 | 16 |
 
@@ -188,7 +188,7 @@ slot that do not end a period.
 | an idle turn | - | - |
 | jump to row 0 | 28706 | 25518 |
 | jump to row 63 | 89552 | 73742 |
-| code, bytes | 2268 | 1760 |
+| code, bytes | 2260 | 1752 |
 | ring, bytes | 64 | 128 |
 | refill, bytes | 32 | 32 |
 
@@ -196,12 +196,12 @@ slot that do not end a period.
 
 | call | DTX7 k=1 | DTX7 k=2 |
 |---|---|---|
-| init | 17456 | 13620 |
+| init | 17238 | 13402 |
 | advance | 134-1224 | 256-870 |
 | an idle turn | 102 | 102 |
-| jump to row 0 | 18554 | 14062 |
-| jump to row 63 | 56610 | 42574 |
-| code, bytes | 1852 | 1500 |
+| jump to row 0 | 17478 | 13642 |
+| jump to row 63 | 56322 | 42298 |
+| code, bytes | 1844 | 1496 |
 | ring, bytes | 64 | 80 |
 | refill, bytes | 16 | 16 |
 
@@ -249,10 +249,10 @@ whole, an advance a row, each row against the dump: 135964 rows in all.
 | DTX6 | 1 | 65780 | 3480-4792 | 2224 | 642 | 1569 | 1712 |
 | DTX6 | 2 | 83964 | 3472-4776 | 1956 | 563 | 1355 | 1736 |
 | DTX6 | 4 | 106628 | 3464-4764 | 1960 | 548 | 1367 | 1642 |
-| DTX7 | 1 | 53688 | 3210-4530 | 1852 | 256 | 1612 | 1884 |
-| DTX7 | 2 | 71980 | 3210-4530 | 1500 | 233 | 1341 | 1576 |
-| DTX7, five groups | 1 | 55446 | 2328-3322 | 1852 | 224 | 1584 | 1884 |
-| DTX7, five groups | 2 | 73034 | 2328-3402 | 1500 | 204 | 1314 | 1582 |
+| DTX7 | 1 | 53688 | 3210-4530 | 1844 | 256 | 1612 | 1884 |
+| DTX7 | 2 | 71980 | 3210-4530 | 1496 | 233 | 1341 | 1576 |
+| DTX7, five groups | 1 | 55446 | 2328-3322 | 1844 | 223 | 1584 | 1884 |
+| DTX7, five groups | 2 | 73034 | 2328-3402 | 1496 | 203 | 1314 | 1582 |
 
 The files are the twelve together, and the mean is over every row of them.
 A tune's costliest row is its advance of the most cycles; the table lists
@@ -273,21 +273,21 @@ At a `k` of 1 DTX6 packs to 4.7 per cent more bytes than DTX5 at a ring of
 tunes in fewer cycles than DTX5 at either ring at every `k`, on the mean
 and in the costliest row.
 
-At a `k` of 1 and with a slot a column DTX7 reads a row in 60.1 per cent
+At a `k` of 1 and with a slot a column DTX7 reads a row in 60.2 per cent
 fewer cycles than DTX6 on the mean and its costliest rows in 2.8 per cent
 more, from 18.4 per cent fewer bytes of file, with state blocks 6.3 per cent
-smaller. At a `k` of 2 it reads a row in 58.6 per cent fewer cycles than
+smaller. At a `k` of 2 it reads a row in 58.7 per cent fewer cycles than
 DTX6 on the mean and its costliest rows in 1.0 per cent fewer, from 14.3 per
 cent fewer bytes. It reads each of the twelve tunes in fewer cycles on the
 mean and from fewer bytes than DTX6 at the same `k`. An advance is one jump,
 to the path of the token its slot has in hand, and a refill inside one token
 runs without a loop (abi.md 2).
 
-A `k` of 2 in place of 1 reads a row in 8.9 per cent fewer cycles on the
+A `k` of 2 in place of 1 reads a row in 9.0 per cent fewer cycles on the
 mean and its costliest rows in 16.8 per cent fewer, from 34.1 per cent more
 bytes of file. The default is 1.
 
-At a `k` of 1 the five groups read a row in 12.5 per cent fewer cycles on
+At a `k` of 1 the five groups read a row in 12.6 per cent fewer cycles on
 the mean, from 3.3 per cent more bytes of file, with state blocks 27.9 per
 cent smaller. The cycles are those of the advance. The registers of a dump
 have their values in every row, so reading each of them through the groups

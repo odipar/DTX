@@ -352,6 +352,11 @@ class Machine:
         assert mu.reg_read(UC_M68K_REG_D6) == 0x6D6D6D6D, name + " moved d6"
         assert mu.reg_read(UC_M68K_REG_D7) == 0x7D7D7D7D, name + " moved d7"
         assert mu.reg_read(UC_M68K_REG_A6) == a0, name + " moved a6"
+        if name in ("advance", "jump"):
+            row = mu.reg_read(UC_M68K_REG_A1)
+            kept, = struct.unpack(">I", mu.mem_read(a0 + 8, 4))
+            assert kept == row, "%s returned the row at %08x, and the state" \
+                " block has %08x" % (name, row, kept)
         return {"d0": mu.reg_read(UC_M68K_REG_D0),
                 "d1": mu.reg_read(UC_M68K_REG_D1),
                 "d2": mu.reg_read(UC_M68K_REG_D2),
@@ -1737,7 +1742,9 @@ def measured3(unit, columns, width, csv):
 
 # DTX7 on the three tables of DTX3, at the ring and the refill the writer
 # finds. An advance is counted over the 64 rows, idle turns left out, since
-# its cycles are those of the tokens its refill reads.
+# its cycles are those of the tokens its refill reads. Where a period has
+# idle turns, row 0 has the last of them and slot 0's turn is on row 1
+# (doc/abi.md 4).
 BUILDS7 = (1, 2)
 
 
@@ -1755,8 +1762,9 @@ def measured7(unit, columns, width, csv):
     cycles = Cycles(m)
     init = cycles.call(m, "init", a1=IMAGE + header_at)
     advance = [cycles.call(m, "advance") for _ in range(64)]
-    idle = [c for r, c in enumerate(advance) if live <= r % p < p - 1]
-    turns = [c for r, c in enumerate(advance) if r % p < live]
+    first = int(live < p)
+    idle = [c for r, c in enumerate(advance) if live <= (r - first) % p < p - 1]
+    turns = [c for r, c in enumerate(advance) if (r - first) % p < live]
     jump0 = cycles.call(m, "jump", d0=0)
     jump63 = cycles.call(m, "jump", d0=63)
     return {"init": str(init), "advance": spread(turns),

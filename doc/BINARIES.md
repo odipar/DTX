@@ -37,8 +37,8 @@ and a refill of 16 or 32 bytes: twelve. Seventy-nine in all (abi.md 5).
 32. Each file is the code with its four slots and format block in front, and
 no table behind it: 176 bytes for DTX0, 124 for a DTX1 image, 1436 to 1484
 for a DTX2 image, 1448 to 1500 for a DTX3 image, 1412 to 1436 for a DTX4
-image, 1524 to 1548 for a DTX5 image, 1996 to 2280 for a DTX6 image and 1544
-to 2312 for a DTX7 image. `bin/dtx-blobs` prints each figure as it writes
+image, 1524 to 1548 for a DTX5 image, 1996 to 2280 for a DTX6 image and 1540
+to 2304 for a DTX7 image. `bin/dtx-blobs` prints each figure as it writes
 the file.
 
 The six fields of an image's format block that come from a table - the state
