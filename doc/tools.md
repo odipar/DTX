@@ -375,14 +375,27 @@ bytes, which `ParityTest` checks.
 
 ## The rigs
 
-`.github/workflows/test.yml` runs `bin/suite` on a GitHub runner, with
-Go, the .NET SDK, rmac 2.4.3 and ST4's packer on it so that no check
+`.github/workflows/test.yml` runs `bin/suite` on GitHub runners, with
+Go, the .NET SDK, rmac 2.4.3 and ST4's packer on each so that no check
 skips: the parity check of the three trees reads the first three, and
 `St4Test` reads the copy of the packer here against the real one. No
 push starts it: a caller starts it from the Actions tab or by `gh
-workflow run test.yml`. `RigCallsTest` runs the rig below whole within
-that suite, about an hour, with `ST4` left out of its environment
-so that it packs with the carried packer; it runs by hand as well.
+workflow run test.yml`. Four jobs run a quarter of the rig below each, by
+the property `rig.shard`, and one job runs every other test.
+
+`RigCallsTest` runs that rig whole within the suite, with `ST4` left out of
+its environment so that it packs with the carried packer; it runs by hand
+as well. It deals the calls of the rig into parts of about equal length and
+runs each part in a process, as many at once as the machine has processors.
+The property `rig.parallel` sets another number, for a machine with other
+work on it:
+
+```
+nice -n 10 bin/suite -Drig.parallel=4
+```
+
+On an Apple M5 busy with other work that runs 10 minutes, 8.5 of them the
+rig.
 
 `bin/suite [maven argument ...]` runs that suite on the caller's machine.
 A skipped test is a check that did not run, so the script requires go and
@@ -395,11 +408,15 @@ bytes.
 
 ```
 python3 68k/test/emu/test_dtx.py
+python3 68k/test/emu/test_dtx.py -part 3/16
 ```
 
-It needs `mvn compile`, [rmac](http://rmac.is-slick.com) on the path or at
-`$RMAC`, and `pip install unicorn`. `$ST4` names a packer to pack with
-instead of the carried one. Three kinds of check:
+The first makes every call in one process, and the second those of part 3 of
+16. Parts 0 to 15 together make every call once, and add up to 34 minutes on
+the same machine. The rig needs `mvn compile`,
+[rmac](http://rmac.is-slick.com) on the path or at `$RMAC`, and `pip install
+unicorn`. `$ST4` names a packer to pack with instead of the carried one.
+Three kinds of check:
 
 **The calls.** Every table of a corpus packaged at each variant and run on
 a plain 68000 under emulation: every row through advance and read, a jump

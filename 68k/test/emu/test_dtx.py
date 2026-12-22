@@ -32,18 +32,25 @@ the run. The state block of a DTX6 and a DTX7 table is on a long and not on
 a boundary of 256, so their readers move the rings on (abi.md 3).
 
     python3 68k/test/emu/test_dtx.py
+    python3 68k/test/emu/test_dtx.py -part 3/16
+
+The second makes the calls of part 3 of 16. Parts 0 to 15 together make
+every call once, and each runs about as long as the others.
 
 Needs `mvn process-classes` with rmac on the path or at $RMAC, `pip
 install unicorn`, and $ST4 to pack with a packer other than the carried
 one.
 """
 
+import gc
 import os
 import re
 import struct
 import subprocess
 import sys
 import tempfile
+import time
+from functools import partial
 
 from unicorn import (Uc, UC_ARCH_M68K, UC_HOOK_CODE, UC_HOOK_MEM_READ,
                      UC_HOOK_MEM_WRITE, UC_MODE_BIG_ENDIAN, UcError)
@@ -171,6 +178,10 @@ def csv_rows(csv, width=None):
 def ran(argv, stdin=None):
     """One tool, and both streams back: the file on standard output and the
     report on standard error."""
+    # A machine and its hooks refer to one another, so a collection alone
+    # frees it. macOS starts a tool as a copy of this process, and the copy
+    # costs 15 ms more for every machine left in it.
+    gc.collect()
     done = subprocess.run(argv, input=stdin, capture_output=True)
     if done.returncode != 0:
         raise SystemExit("%s reported %s%s" % (argv[0],
@@ -186,12 +197,7 @@ def run(argv, stdin=None):
     on standard input and writes the file on standard output, with the report
     on standard error. So the rig hands it bytes and reads bytes.
     """
-    done = subprocess.run(argv, input=stdin, capture_output=True)
-    if done.returncode != 0:
-        raise SystemExit("%s reported %s%s" % (argv[0],
-                                           done.stdout.decode(errors="replace"),
-                                           done.stderr.decode(errors="replace")))
-    return done.stdout
+    return ran(argv, stdin)[0]
 
 
 def write_table(csv, variant, width=None, repeat=None, unit=1, ring=960,
@@ -239,22 +245,24 @@ def package(blob):
     figures, for the listing's symbol table alone: the rig counts the decoder's
     calls at ST4_resume's address in it.
     """
-    work = tempfile.mkdtemp(prefix="dtx68")
-    lst = os.path.join(work, "t.lst")
     # No -copies: the payload defines it (R5.10), so the packager reads
     # which decoder the table needs out of the file. The packager is a
     # filter too, so the image and the figures come back on standard
     # output and the rig writes the figures where rmac includes them from.
     image = run(["java", "-cp", CLASSES, "org.dtx.Packager"], blob)
     figures = run(["java", "-cp", CLASSES, "org.dtx.Packager", "-s"], blob)
-    with open(os.path.join(work, "DTX_table.i"), "wb") as f:
-        f.write(figures)
-    run([RMAC, "-m68000", "-fr", "+o3", "-i" + work,
-         "-i" + os.path.join(ROOT, "68k"), "-l*" + lst,
-         "-o", os.path.join(work, "code.bin"),
-         os.path.join(ROOT, "68k", "DTX%d.S" % blob[3])])
+    with tempfile.TemporaryDirectory(prefix="dtx68") as work:
+        with open(os.path.join(work, "DTX_table.i"), "wb") as f:
+            f.write(figures)
+        run([RMAC, "-m68000", "-fr", "+o3", "-i" + work,
+             "-i" + os.path.join(ROOT, "68k"),
+             "-l*" + os.path.join(work, "t.lst"),
+             "-o", os.path.join(work, "code.bin"),
+             os.path.join(ROOT, "68k", "DTX%d.S" % blob[3])])
+        with open(os.path.join(work, "t.lst")) as f:
+            listing = f.readlines()
     at = {}
-    for line in open(lst):
+    for line in listing:
         # rmac lays its symbol table in as many columns as the page fits,
         # so a line has one name, address and kind or several.
         cell = line.split()
@@ -292,14 +300,18 @@ class Machine:
         # A write into the state block's region outside the bytes the format
         # block records is a reader that runs past its state block.
         self.outside = []
-        self.mu.hook_add(UC_HOOK_MEM_WRITE, self._inside, begin=STATE,
-                         end=STATE + 0xFFFF)
+        # The guard of the variant's stacks reads the writes into that region
+        # too, where guard_stacks or guard_frames set one.
+        self.stacks = None
         # A 68000 raises an address error on a word or long at an odd
         # address, and Unicorn's model does not: it reads and writes the
         # bytes. So the rig watches every access itself, and a misaligned one
         # is a fault here as it is on the hardware.
         self.misaligned = []
-        self.mu.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, self._aligned)
+        # A hook costs as much as twenty instructions, so an access runs one,
+        # and _written makes the three checks of a write.
+        self.mu.hook_add(UC_HOOK_MEM_READ, self._aligned)
+        self.mu.hook_add(UC_HOOK_MEM_WRITE, self._written)
         # every call runs until the pc reaches DONE, the return address the
         # rig pushes
         self.seed()
@@ -308,9 +320,14 @@ class Machine:
         if size > 1 and address & 1:
             self.misaligned.append((mu.reg_read(UC_M68K_REG_PC), address, size))
 
-    def _inside(self, mu, access, address, size, value, data):
+    def _written(self, mu, access, address, size, value, data):
+        self._aligned(mu, access, address, size, value, data)
+        if not STATE <= address <= STATE + 0xFFFF:
+            return
         if address < self.base or address + size > self.base + self.state_bytes:
             self.outside.append((mu.reg_read(UC_M68K_REG_PC), address, size))
+        if self.stacks:
+            self.stacks(mu, address, size)
 
     def seed(self):
         self.mu.mem_write(STATE, b"\x00" * max(0x1000, self.state_bytes + 0x100))
@@ -385,7 +402,7 @@ class Machine:
         frames = at + 4 * max(1, turns - live)
         size = 8 * depth
 
-        def write(mu, access, address, length, value, data):
+        def write(mu, address, length):
             if not frames <= address < frames + size * live:
                 return
             turn = mu.reg_read(UC_M68K_REG_A3)
@@ -394,8 +411,7 @@ class Machine:
             if not end - size <= address or address + length > end:
                 stray.append((mu.reg_read(UC_M68K_REG_PC), address, slot))
             deepest[0] = max(deepest[0], (end - address + 7) // 8)
-        self.mu.hook_add(UC_HOOK_MEM_WRITE, write, begin=STATE,
-                         end=STATE + 0xFFFF)
+        self.stacks = write
         return deepest, stray
 
     def guard(self, image, header_at):
@@ -417,19 +433,30 @@ class Machine:
         the rings begin at the next boundary of 256, from the block's +24.
         What comes back is the most calls a slot had open, and every write
         outside the slot's stack, a slot of depth 0 included."""
-        deepest, stray = [0], []
+        deepest, stray, laid = [0], [], []
         base = self.base
 
-        def write(mu, access, address, size, value, data):
-            def long(at):
-                return struct.unpack(">I", mu.mem_read(base + at, 4))[0]
-            live = struct.unpack(">H", mu.mem_read(base + 22, 2))[0]
-            depths = mu.mem_read(long(16) + 4 * live, live)
+        def long(at):
+            return struct.unpack(">I", self.mu.mem_read(base + at, 4))[0]
+
+        def layout():
+            live = struct.unpack(">H", self.mu.mem_read(base + 22, 2))[0]
+            depths = self.mu.mem_read(long(16) + 4 * live, live)
             below = [0]
             for d in depths:
                 below.append(below[-1] + 4 * d)
-            rings = base + (long(24) if variant == 6
-                            else 72 + 48 * (live + 1) + below[-1])
+            return below, base + (long(24) if variant == 6
+                                  else 72 + 48 * (live + 1) + below[-1])
+
+        def write(mu, address, size):
+            # The layout comes out of the block's +16 to +27 and of the image,
+            # which init alone writes (abi.md 7, item 6). So it is read again
+            # after a write to those bytes of the block.
+            if not laid:
+                laid.extend(layout())
+            below, rings = laid
+            if address < base + 28 and address + size > base + 16:
+                laid.clear()
             if not rings - below[-1] <= address < rings:
                 return
             slot = (long(56) - (base + 72)) // 48
@@ -438,8 +465,7 @@ class Machine:
                     or address + size > end:
                 stray.append((mu.reg_read(UC_M68K_REG_PC), address, slot))
             deepest[0] = max(deepest[0], (end - address + 3) // 4)
-        self.mu.hook_add(UC_HOOK_MEM_WRITE, write, begin=STATE,
-                         end=STATE + 0xFFFF)
+        self.stacks = write
         return deepest, stray
 
     def count(self, at):
@@ -733,16 +759,16 @@ def package_many(blobs):
     """One image of several tables, and where each table's header is in
     it. The packager prints a line a table past the first, and the offsets
     come off those lines: a caller of DTX_init reads them the same way."""
-    work = tempfile.mkdtemp(prefix="dtx68")
-    names = []
-    for i, blob in enumerate(blobs):
-        src = os.path.join(work, "t%d.dtx" % i)
-        with open(src, "wb") as f:
-            f.write(blob)
-        names.append(src)
-    # Several tables are named, one is standard input (doc/tools.md), and
-    # the image comes back on standard output with the report beside it.
-    image, said = ran(["java", "-cp", CLASSES, "org.dtx.Packager"] + names)
+    with tempfile.TemporaryDirectory(prefix="dtx68") as work:
+        names = []
+        for i, blob in enumerate(blobs):
+            src = os.path.join(work, "t%d.dtx" % i)
+            with open(src, "wb") as f:
+                f.write(blob)
+            names.append(src)
+        # Several tables are named, one is standard input (doc/tools.md), and
+        # the image comes back on standard output with the report beside it.
+        image, said = ran(["java", "-cp", CLASSES, "org.dtx.Packager"] + names)
     at = [None] * len(blobs)
     for line in said.splitlines():
         m = re.search(r"table (\d+) at image\+(\d+)", line)
@@ -817,10 +843,11 @@ def one_image_several_tables():
                 got.append(read(m, row["a1"]))
             assert got == want, ("the table at image+%d read %s, not %s"
                                  % (table, got[:2], want[:2]))
-        yield "DTX%d, W=%d%s%s" % (
-            variant, width, "" if variant < 2 else ", k=%d" % unit,
-            "" if rings is None else ", N=%d and %d" % rings), \
-            len(image), alone
+        print("  %-34s two tables in %d bytes against %d apart, %d saved"
+              % ("DTX%d, W=%d%s%s" % (
+                  variant, width, "" if variant < 2 else ", k=%d" % unit,
+                  "" if rings is None else ", N=%d and %d" % rings),
+                 len(image), alone, alone - len(image)))
 
 
 def rows_through_68k(csv, variant, width, repeat, unit, ring, copies=False,
@@ -1961,181 +1988,151 @@ def performance():
           % cells)
 
 
-def main():
-    if not os.path.isdir(CLASSES):
-        raise SystemExit("run `mvn process-classes` first: no " + CLASSES)
-    bad = 0
+def calls():
+    """Every call of a whole run, in its order: the heading it is under, and
+    the function with its arguments."""
     for variant in (0, 1):
-        print("DTX%d" % variant)
         for name, csv, width, repeat in TABLES:
-            try:
-                check(name, csv, variant, width, repeat)
-            except AssertionError as wrong:
-                bad += 1
-                print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX2")
-    for name, csv, width, repeat, unit, ring in PACKED:
-        try:
-            check(name, csv, 2, width, repeat, unit, ring)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX3")
-    for name, csv, width, repeat, unit, ring in PACKED + MIXED:
-        try:
-            check(name, csv, 3, width, repeat, unit, ring)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX4")
-    for name, csv, width, repeat, unit, ring in PACKED + MIXED + MAAT:
-        try:
-            check(name, csv, 4, width, repeat, unit, ring)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX5")
-    for name, csv, width, repeat, unit, ring in PACKED + MIXED + MAAT:
-        try:
-            check(name, csv, 5, width, repeat, unit, ring)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX5, calls inside calls")
+            yield "DTX%d" % variant, partial(check, name, csv, variant, width,
+                                             repeat)
+    for variant, tables in ((2, PACKED), (3, PACKED + MIXED),
+                            (4, PACKED + MIXED + MAAT),
+                            (5, PACKED + MIXED + MAAT)):
+        for name, csv, width, repeat, unit, ring in tables:
+            yield "DTX%d" % variant, partial(check, name, csv, variant, width,
+                                             repeat, unit, ring)
+    under = "DTX5, calls inside calls"
     for name, csv, width, repeat, unit, ring, cap, depth in NESTED:
-        try:
-            # at a D of 2 the calls inside calls are tail calls, which
-            # go on in the frame of the call around them
-            check(name, csv, 5, width, repeat, unit, ring, cap, depth,
-                  nests=depth is None)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX4 and DTX5 under a cap: the tokens a refill reads, counted")
+        # at a D of 2 the calls inside calls are tail calls, which
+        # go on in the frame of the call around them
+        yield under, partial(check, name, csv, 5, width, repeat, unit, ring,
+                             cap, depth, nests=depth is None)
+    under = "DTX4 and DTX5 under a cap: the tokens a refill reads, counted"
     for name, csv, width, repeat, unit, ring, cap in CAPPED:
-        try:
-            roundtrip(name, csv, width, repeat, unit, ring, cap=cap)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-34s FAILED: %s" % (name, wrong))
-    print("DTX5, calls inside calls: the tokens a refill reads, counted")
+        yield under, partial(roundtrip, name, csv, width, repeat, unit, ring,
+                             cap=cap)
+    under = "DTX5, calls inside calls: the tokens a refill reads, counted"
     for name, csv, width, repeat, unit, ring, cap, depth in NESTED:
-        try:
-            roundtrip(name, csv, width, repeat, unit, ring, cap=cap,
-                      variants=(1, 5), nests=depth is None, depth=depth)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-34s FAILED: %s" % (name, wrong))
-    print("DTX6, at a ring of 256 bytes")
+        yield under, partial(roundtrip, name, csv, width, repeat, unit, ring,
+                             cap=cap, variants=(1, 5), nests=depth is None,
+                             depth=depth)
+    under = "DTX6, at a ring of 256 bytes"
     for name, csv, width, repeat, unit, ring in at256(PACKED + MIXED + MAAT):
-        try:
-            check(name, csv, 6, width, repeat, unit, ring)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX6, calls inside calls")
+        yield under, partial(check, name, csv, 6, width, repeat, unit, ring)
+    under = "DTX6, calls inside calls"
     for name, csv, width, repeat, unit, ring, cap, depth in NESTED6:
-        try:
-            check(name, csv, 6, width, repeat, unit, ring, cap, depth,
-                  nests=depth is None)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX7, at a ring the writer finds and at 64 bytes")
+        yield under, partial(check, name, csv, 6, width, repeat, unit, ring,
+                             cap, depth, nests=depth is None)
+    under = "DTX7, at a ring the writer finds and at 64 bytes"
     for name, csv, width, repeat, unit, ring in at_rows(PACKED + MIXED):
-        try:
-            check(name, csv, 7, width, repeat, unit, ring)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX7, its refills, its groups and its calls")
+        yield under, partial(check, name, csv, 7, width, repeat, unit, ring)
+    under = "DTX7, its refills, its groups and its calls"
     for (name, csv, width, repeat, unit, ring, refill, groups, depth,
          nests) in ROWS7:
-        try:
-            check(name, csv, 7, width, repeat, unit, ring, depth=depth,
-                  nests=nests, refill=refill, groups=groups)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX6 and DTX7 against DTX1 and DTX5, at a ring of 256 bytes")
+        yield under, partial(check, name, csv, 7, width, repeat, unit, ring,
+                             depth=depth, nests=nests, refill=refill,
+                             groups=groups)
+    under = "DTX6 and DTX7 against DTX1 and DTX5, at a ring of 256 bytes"
     for name, csv, width, repeat, unit, ring in at256(ROUND + PACKED[-8:]):
-        try:
-            roundtrip(name, csv, width, repeat, unit, ring,
-                      variants=(1, 5, 6) if unit == 4 else (1, 5, 6, 7))
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-34s FAILED: %s" % (name, wrong))
-    print("DTX3 to DTX6 at a period multiple of 2 and 4")
+        yield under, partial(roundtrip, name, csv, width, repeat, unit, ring,
+                             variants=(1, 5, 6) if unit == 4 else (1, 5, 6, 7))
+    under = "DTX3 to DTX6 at a period multiple of 2 and 4"
     for name, csv, width, repeat, unit, ring in PERIODS:
         for variant in (3, 4, 5, 6):
             if variant == 6:
                 ring = 256
             for multiple in (2, 4):
-                try:
-                    check("%s, Q=%d" % (name, multiple), csv, variant, width,
-                          repeat, unit, ring, multiple=multiple)
-                except AssertionError as wrong:
-                    bad += 1
-                    print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX3 to DTX6 at a period multiple, the tokens a refill reads")
+                yield under, partial(check, "%s, Q=%d" % (name, multiple), csv,
+                                     variant, width, repeat, unit, ring,
+                                     multiple=multiple)
+    under = "DTX3 to DTX6 at a period multiple, the tokens a refill reads"
     for name, csv, width, repeat, unit, ring, cap in CAPPED[:2]:
         for multiple in (2, 4):
-            try:
-                roundtrip("%s, Q=%d" % (name, multiple), csv, width, repeat,
-                          unit, ring, cap=cap, variants=(1, 3, 4, 5),
-                          multiple=multiple)
-            except AssertionError as wrong:
-                bad += 1
-                print("  %-34s FAILED: %s" % (name, wrong))
-    print("the round trip: text, writer, packager, 68000, back to the text")
+            yield under, partial(roundtrip, "%s, Q=%d" % (name, multiple), csv,
+                                 width, repeat, unit, ring, cap=cap,
+                                 variants=(1, 3, 4, 5), multiple=multiple)
+    under = "the round trip: text, writer, packager, 68000, back to the text"
     for name, csv, width, repeat, unit, ring in ROUND + [
             ("constant and live columns", mixed(64, 6, {0, 2, 5}), 1, None,
              1, 960),
             ("every column constant", mixed(64, 3, {0, 1, 2}), 2, None, 1,
              960)]:
-        try:
-            roundtrip(name, csv, width, repeat, unit, ring)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-34s FAILED: %s" % (name, wrong))
-    print("one image, several tables")
-    try:
-        for tag, together, alone in one_image_several_tables():
-            print("  %-34s two tables in %d bytes against %d apart, %d saved"
-                  % (tag, together, alone, alone - together))
-    except AssertionError as wrong:
-        bad += 1
-        print("  FAILED: %s" % wrong)
-    print("copies from the literal stream, at a small ring")
+        yield under, partial(roundtrip, name, csv, width, repeat, unit, ring)
+    yield "one image, several tables", partial(one_image_several_tables)
+    under = "copies from the literal stream, at a small ring"
     for name, width, ring, copies in (("a small ring, plain", 2, 64, False),
                                       ("a small ring, copies", 2, 64, True),
                                       ("a ring the pattern fits, copies", 2, 128, True),
                                       ("copies at a width of 4", 4, 128, True)):
+        yield under, partial(roundtrip, name, REPEATING, width, None, 1, ring,
+                             copies)
+    yield "68000 cycles", partial(cycle_tables)
+    yield "doc/performance.md, read back", partial(performance)
+
+
+def cost(call):
+    """About how long a call runs, in rows the reader steps. A jump steps
+    every row up to its target, so a check of R rows steps R squared; under
+    DTX7, with a jump to every seventh row of a long table, it runs a twelfth
+    as long, and under DTX0 and DTX1 a jump is a few instructions. The
+    constants are the tools a call starts, as measured."""
+    if call.func is check:
+        rows, variant = call.args[1].count("\n"), call.args[2]
+        return 12000 + (0 if variant < 2 else rows * rows if variant < 7
+                        else rows * rows // 12)
+    if call.func is roundtrip:
+        return 9000 * len(call.keywords.get("variants", range(6)))
+    return {one_image_several_tables: 500000, performance: 400000}.get(
+        call.func, 0)
+
+
+def part(k, n):
+    """The calls of part k of n, by their place in calls(): the costliest
+    call first, each to the part whose calls cost the least so far."""
+    costs = [cost(call) for _, call in calls()]
+    parts = [(0, i, []) for i in range(n)]
+    for at in sorted(range(len(costs)), key=lambda at: -costs[at]):
+        least, i, those = min(parts)
+        parts[i] = (least + costs[at], i, those + [at])
+    return sorted(parts[k][2])
+
+
+def main(k=0, n=1):
+    if not os.path.isdir(CLASSES):
+        raise SystemExit("run `mvn process-classes` first: no " + CLASSES)
+    began, every, those = time.time(), list(calls()), part(k, n)
+    if not those:
+        raise SystemExit("part %d/%d is empty: a whole run is %d calls"
+                         % (k, n, len(every)))
+    bad, printed = 0, None
+    for at in those:
+        under, call = every[at]
+        if under != printed:
+            print(under)
+            printed = under
         try:
-            roundtrip(name, REPEATING, width, None, 1, ring, copies)
+            call()
         except AssertionError as wrong:
             bad += 1
-            print("  %-32s FAILED: %s" % (name, wrong))
-    print("68000 cycles")
-    try:
-        cycle_tables()
-    except AssertionError as wrong:
-        bad += 1
-        print("  FAILED: %s" % wrong)
-    print("doc/performance.md, read back")
-    try:
-        performance()
-    except AssertionError as wrong:
-        bad += 1
-        print("  FAILED: %s" % wrong)
+            print("  %-40s FAILED: %s" % (call.args[0] if call.args
+                                          else call.func.__name__, wrong))
+    print("part %d/%d: %d of %d calls in %d seconds" % (
+        k, n, len(those), len(every), time.time() - began))
     if bad:
         raise SystemExit("%d checks failed" % bad)
     print("every check passed")
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["performance"]:
+    said = " ".join(sys.argv[1:])
+    of = re.fullmatch(r"-part (\d+)/(\d+)", said)
+    if said == "performance":
         # the tables doc/performance.md lists, to paste in after a change
         print(performance_tables()[0])
+    elif of and int(of[1]) < int(of[2]):
+        main(int(of[1]), int(of[2]))
+    elif said:
+        raise SystemExit("test_dtx.py [performance | -part k/n], k from 0 to"
+                         " n - 1")
     else:
         main()
