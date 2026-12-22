@@ -10,13 +10,13 @@ below it.
 
 - one zip a platform, over six: Windows, macOS and Linux, each on x64 and
   arm64. A zip contains the three tools as executables, and each executable
-  contains the sixty-seven 68000 images, so a caller who unpacks one has the
+  contains the seventy-nine 68000 images, so a caller who unpacks one has the
   whole of what packaging needs
-- one zip of the sixty-seven images, one file a build inside it, for a
-  caller who needs an image and no tool (BINARIES.md)
-- `MANIFEST.txt`: every file's size and sha256 beside what identifies it -
-  a variant, a width, a unit and copies for an image, what it contains for
-  a zip - and the source commit the release was built from
+- one zip of the seventy-nine images, one file a build inside it, for a caller
+  who needs an image and no tool (BINARIES.md)
+- `MANIFEST.txt`: every file's size and sha256 beside what identifies it - a
+  variant, a width, a unit, copies and a refill for an image, what it contains
+  for a zip - and the source commit the release was built from
 
 The version names every file. It is read out of `pom.xml`, or named as the
 script's one argument. The pom names the release being cut, and moves to

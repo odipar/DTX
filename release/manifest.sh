@@ -7,10 +7,11 @@
 #   COMMIT=e39c110 release/manifest.sh VERSION DIR
 #
 # The images are read out of the zip that packs them and listed one a line
-# with the four figures that identify one: the variant, the width every
-# value of a table is written in, the unit its decoder decodes at, and whether that
-# decoder has the copy code. The zips are listed by what each contains. The
-# source commit is HEAD unless COMMIT names the commit DIR was built from.
+# with the five figures that identify one: the variant, the width every
+# value of a table is written in, the unit its decoder decodes at, whether
+# that decoder has the copy code, and the bytes of a refill of DTX7. The zips
+# are listed by what each contains. The source commit is HEAD unless COMMIT
+# names the commit DIR was built from.
 set -e
 VERSION=$1
 DIR=$2
@@ -46,24 +47,26 @@ MANIFEST="$DIR/MANIFEST.txt"
     echo "doc/abi.md is the calling convention; doc/tools.md the tools"
     echo
     echo "the images, in $IMAGES"
-    echo "name  bytes  sha256  variant  w  k  copies"
+    echo "name  bytes  sha256  variant  w  k  copies  refill"
     for image in "$unpacked"/*.bin; do
         name=$(basename "$image")
-        # The name records the width as -wW and the unit as -kK. DTX0's code
-        # does not move with the width, and DTX0 and DTX1 do not have a
-        # decoder, so those columns read - rather than a figure.
+        # The name records the width as -wW, the unit as -kK and the refill
+        # as -fF. DTX0's code does not move with the width, DTX0 and DTX1 do
+        # not have a decoder, and a build of DTX7 alone is for a refill, so
+        # those columns read - rather than a figure.
         w=$(echo "$name" | sed -n 's/.*-w\([0-9]*\)[-.].*/\1/p')
         k=$(echo "$name" | sed -n 's/.*-k\([0-9]*\)[-.].*/\1/p')
+        f=$(echo "$name" | sed -n 's/.*-f\([0-9]*\)[-.].*/\1/p')
+        variant=$(echo "$name" | sed -n 's/^DTX\([0-9]*\)-.*/\1/p')
         [ -n "$w" ] || w=-
         [ -n "$k" ] || k=-
+        [ -n "$f" ] || f=-
         case "$name" in
-            DTX2-w*-copies-*) variant=2; copies=yes ;;
-            DTX2-w*)          variant=2; copies=no ;;
-            DTX0-*)           variant=0; copies=- ;;
-            DTX1-w*)          variant=1; copies=- ;;
-            *)                variant=-; copies=- ;;
+            DTX[23]-w*-copies-*) copies=yes ;;
+            DTX[23]-w*)          copies=no ;;
+            *)                   copies=- ;;
         esac
-        echo "$name  $(size "$image")  $(sha "$image")  $variant  $w  $k  $copies"
+        echo "$name  $(size "$image")  $(sha "$image")  $variant  $w  $k  $copies  $f"
     done
     echo
     echo "the zips"

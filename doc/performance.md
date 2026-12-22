@@ -159,16 +159,84 @@ of the twenty column table. The code is 16 bytes larger than DTX2's at a
 width and a unit: init works out where the stream records are behind the
 map and the constant values.
 
-## DTX5 and DTX6 on twelve tunes
+## DTX7
 
-The tunes are the twelve of research.md, every 45th by name of the 517
-dumps in `ym_example` of odipar/jm2149. Each is a table of sixteen columns
-at a width of 1, a register a column and a frame a row, without a repeat,
-its frames cut to a multiple of 4 so that every unit divides them. DTX5 is
-at its ring of 96 bytes and at 256, and DTX6 at its one ring of 256.
-`dtx-write` writes each with its defaults, no cap and a `D` of 6, and the
-rig reads it whole, an advance a row, each row against the dump: 135964
-rows in all.
+The three tables of DTX3, each written at the ring the writer finds and at
+the refill of its default. An advance is counted over the 64 rows, on the
+rows with the turn of a slot, and an idle turn on the rows behind the last
+slot that do not end a period.
+
+### Three columns
+
+| call | DTX7 k=1 | DTX7 k=2 |
+|---|---|---|
+| init | 4266 | 4266 |
+| advance | 134-754 | 362-394 |
+| an idle turn | 102 | 102 |
+| jump to row 0 | 4736 | 4708 |
+| jump to row 63 | 24094 | 20196 |
+| code, bytes | 1852 | 1500 |
+| ring, bytes | 64 | 128 |
+| refill, bytes | 16 | 16 |
+
+### Twenty columns
+
+| call | DTX7 k=1 | DTX7 k=2 |
+|---|---|---|
+| init | 26550 | 24210 |
+| advance | 134-2076 | 134-1904 |
+| an idle turn | - | - |
+| jump to row 0 | 28706 | 25518 |
+| jump to row 63 | 89552 | 73742 |
+| code, bytes | 2268 | 1760 |
+| ring, bytes | 64 | 128 |
+| refill, bytes | 32 | 32 |
+
+### Thirty columns, seventeen constant
+
+| call | DTX7 k=1 | DTX7 k=2 |
+|---|---|---|
+| init | 17456 | 13620 |
+| advance | 134-1224 | 256-870 |
+| an idle turn | 102 | 102 |
+| jump to row 0 | 18554 | 14062 |
+| jump to row 63 | 56610 | 42574 |
+| code, bytes | 1852 | 1500 |
+| ring, bytes | 64 | 80 |
+| refill, bytes | 16 | 16 |
+
+An advance is one jump, into the path of the token its slot has in hand, so
+its cycles are those of the path: the least where the refill is inside a
+skip, whose units the ring has already, and the most where it reads several
+tokens. An **idle turn** steps the turn and the pointer.
+
+The twenty columns of two bytes have more slots than a period has rows, 16
+at a refill of 32 bytes. So four rows of each period have two turns, and the
+costliest advances are among them.
+
+**Init under DTX7** is `L` seeds and one refill a slot, and a jump is an
+init and the advances up to the row, as under DTX3. The code is larger than
+DTX3's: a path is written out for each kind of token, and is one size at any
+width.
+
+**A group costs its caller more a value.** A pair behind one index costs its
+caller 56 cycles to read and 26 where the index is 0 (abi.md 2); from two
+slots the values cost 24 to read, and 44 to test where both are 0. So groups
+are for a table with a 0 where a row leaves a column as it is, which a
+caller tests.
+
+## DTX5 to DTX7 on twelve tunes
+
+The tunes are the twelve of research.md, every 45th by name of the 517 dumps
+in `ym_example` of odipar/jm2149. Each is a table of sixteen columns at a
+width of 1, a register a column and a frame a row, without a repeat, its
+frames cut to a multiple of 4 so that every unit divides them. DTX5 is at
+its ring of 96 bytes and at 256, DTX6 at its one ring of 256, and DTX7 at
+the ring the writer finds for each tune, a slot a column and with five
+groups: the two registers of each tone's period, the noise with the mixer,
+and the three of the envelope, `-g0+1,2+3,4+5,6+7,11+12+13`. `dtx-write`
+writes each with its defaults, no cap and a `D` of 6, and the rig reads it
+whole, an advance a row, each row against the dump: 135964 rows in all.
 
 | build | k | files, bytes | state block, bytes | code, bytes | cycles a row, mean | costliest row, mean of the tunes | costliest row |
 |---|---|---|---|---|---|---|---|
@@ -181,6 +249,10 @@ rows in all.
 | DTX6 | 1 | 65780 | 3480-4792 | 2224 | 642 | 1569 | 1712 |
 | DTX6 | 2 | 83964 | 3472-4776 | 1956 | 563 | 1355 | 1736 |
 | DTX6 | 4 | 106628 | 3464-4764 | 1960 | 548 | 1367 | 1642 |
+| DTX7 | 1 | 53688 | 3210-4530 | 1852 | 256 | 1612 | 1884 |
+| DTX7 | 2 | 71980 | 3210-4530 | 1500 | 233 | 1341 | 1576 |
+| DTX7, five groups | 1 | 55446 | 2328-3322 | 1852 | 224 | 1584 | 1884 |
+| DTX7, five groups | 2 | 73034 | 2328-3402 | 1500 | 204 | 1314 | 1582 |
 
 The files are the twelve together, and the mean is over every row of them.
 A tune's costliest row is its advance of the most cycles; the table lists
@@ -200,3 +272,23 @@ At a `k` of 1 DTX6 packs to 4.7 per cent more bytes than DTX5 at a ring of
 256 bytes and 1.4 per cent fewer than at 96. DTX6 reads each of the twelve
 tunes in fewer cycles than DTX5 at either ring at every `k`, on the mean
 and in the costliest row.
+
+At a `k` of 1 and with a slot a column DTX7 reads a row in 60.1 per cent
+fewer cycles than DTX6 on the mean and its costliest rows in 2.8 per cent
+more, from 18.4 per cent fewer bytes of file, with state blocks 6.3 per cent
+smaller. At a `k` of 2 it reads a row in 58.6 per cent fewer cycles than
+DTX6 on the mean and its costliest rows in 1.0 per cent fewer, from 14.3 per
+cent fewer bytes. It reads each of the twelve tunes in fewer cycles on the
+mean and from fewer bytes than DTX6 at the same `k`. An advance is one jump,
+to the path of the token its slot has in hand, and a refill inside one token
+runs without a loop (abi.md 2).
+
+A `k` of 2 in place of 1 reads a row in 8.9 per cent fewer cycles on the
+mean and its costliest rows in 16.8 per cent fewer, from 34.1 per cent more
+bytes of file. The default is 1.
+
+At a `k` of 1 the five groups read a row in 12.5 per cent fewer cycles on
+the mean, from 3.3 per cent more bytes of file, with state blocks 27.9 per
+cent smaller. The cycles are those of the advance. The registers of a dump
+have their values in every row, so reading each of them through the groups
+costs more cycles than the advance saves (DTX7, above).
