@@ -368,9 +368,9 @@ Writing DTX4 to DTX7 needs a MAAT packer, in the same three shapes. The Java
 and C# trees contain one, `src/main/java/org/maat` and `dotnet/maat`,
 `68k/MAAT_wrap.S` and `68k/MAAT_fast.S` are MAAT's decoders, and
 `68k/MAAT_rows.S` its reader of format version 5; the five are copied from
-odipar/MAAT@06b79b4, a commit of its branch `row-address`, the C# tree from
-its `csharp/src/Maat`, and edited nowhere here. The Go tree requires
-`github.com/odipar/maat/go` at the same commit. The three pack the same
+odipar/MAAT@1589777, release go/v0.5.0, the C# tree from its
+`csharp/src/Maat`, and edited nowhere here. The Go tree requires
+`github.com/odipar/maat/go` at the same release. The three pack the same
 bytes, which `ParityTest` checks.
 
 ## The rigs
@@ -381,7 +381,7 @@ skips: the parity check of the three trees reads the first three, and
 `St4Test` reads the copy of the packer here against the real one. No
 push starts it: a caller starts it from the Actions tab or by `gh
 workflow run test.yml`. `RigCallsTest` runs the rig below whole within
-that suite, about four minutes, with `ST4` left out of its environment
+that suite, about an hour, with `ST4` left out of its environment
 so that it packs with the carried packer; it runs by hand as well.
 
 `bin/suite [maven argument ...]` runs that suite on the caller's machine.

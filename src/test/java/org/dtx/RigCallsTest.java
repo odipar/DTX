@@ -33,8 +33,8 @@ import org.junit.jupiter.api.Test;
  * <p>It also runs the rig whole: every variant and width against the
  * 68000 reader, the round trip from the text to the 68000 and back, several
  * tables in one image, copies at a small ring, and the cells of
- * performance.md the rig counts. The whole run was left to a hand as
- * minutes of emulation; it is about four of them.
+ * performance.md the rig counts. The whole run is about an hour of
+ * emulation in one process, close to half of it in the tables of DTX6.
  */
 final class RigCallsTest {
 
