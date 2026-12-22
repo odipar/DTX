@@ -54,4 +54,9 @@ if owed; then
     trap - EXIT INT TERM
 fi
 
-exec java -cp "$classes" "$class" "$@"
+# The JVM prints a warning on standard output, in front of the file a tool
+# writes there. The two -Xlog flags send it to standard error.
+# -XX:-UsePerfData leaves out the file of the JVM's counters: on Linux a JVM
+# that starts at the same moment can lock it, and this one then warns.
+exec java -XX:-UsePerfData -Xlog:disable -Xlog:all=warning:stderr \
+    -cp "$classes" "$class" "$@"

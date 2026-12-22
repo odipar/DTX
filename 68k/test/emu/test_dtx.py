@@ -65,6 +65,14 @@ from unicorn.m68k_const import (
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 CLASSES = os.path.join(ROOT, "target", "classes")
+# The JVM prints a warning on standard output, in front of the file a tool
+# writes there. The two -Xlog flags send it to standard error. One warning
+# comes from the parts of this rig that run at once: on Linux a JVM locks the
+# file of the counters of every other JVM while it starts, and one that has
+# just made its file finds it locked. -XX:-UsePerfData leaves that file out.
+# bin/dtx-run has the same flags.
+JAVA = ["java", "-XX:-UsePerfData", "-Xlog:disable",
+        "-Xlog:all=warning:stderr", "-cp", CLASSES]
 RMAC = os.environ.get("RMAC", "rmac")
 ST4 = os.environ.get("ST4")
 
@@ -207,7 +215,7 @@ def write_table(csv, variant, width=None, repeat=None, unit=1, ring=960,
     `multiple` is the period multiple: P is the smallest period of at least
     it times C (abi.md 4). Under DTX7 `refill` is F and `groups` the columns
     that share a slot, and a refill or a ring of 0 is the writer's."""
-    argv = ["java", "-cp", CLASSES, "org.dtx.Write", "-v%d" % variant]
+    argv = JAVA + ["org.dtx.Write", "-v%d" % variant]
     if width:
         argv.append("-w%d" % width)
     if repeat is not None:
@@ -249,8 +257,8 @@ def package(blob):
     # which decoder the table needs out of the file. The packager is a
     # filter too, so the image and the figures come back on standard
     # output and the rig writes the figures where rmac includes them from.
-    image = run(["java", "-cp", CLASSES, "org.dtx.Packager"], blob)
-    figures = run(["java", "-cp", CLASSES, "org.dtx.Packager", "-s"], blob)
+    image = run(JAVA + ["org.dtx.Packager"], blob)
+    figures = run(JAVA + ["org.dtx.Packager", "-s"], blob)
     with tempfile.TemporaryDirectory(prefix="dtx68") as work:
         with open(os.path.join(work, "DTX_table.i"), "wb") as f:
             f.write(figures)
@@ -768,7 +776,7 @@ def package_many(blobs):
             names.append(src)
         # Several tables are named, one is standard input (doc/tools.md), and
         # the image comes back on standard output with the report beside it.
-        image, said = ran(["java", "-cp", CLASSES, "org.dtx.Packager"] + names)
+        image, said = ran(JAVA + ["org.dtx.Packager"] + names)
     at = [None] * len(blobs)
     for line in said.splitlines():
         m = re.search(r"table (\d+) at image\+(\d+)", line)

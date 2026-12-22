@@ -150,6 +150,45 @@ final class RigCallsTest {
                 () -> RIG + " does not reach the tools it runs:\n" + said);
     }
 
+    /** A table that the rig writes while the JVM of the writer warns. */
+    private static final String WARNED = String.join("\n",
+            "import sys",
+            "sys.path.insert(0, '68k/test/emu')",
+            "import test_dtx as rig",
+            "written, said = rig.ran(rig.JAVA + ['org.dtx.Write', '-v1', '-w2'],",
+            "                        b'1,2,3\\n4,5,6\\n')",
+            "assert 'MaxNewSize' in said, 'the JVM printed no warning: ' + said",
+            "assert written[:3] == b'DTX', written[:60]",
+            "print('the warning is outside the file')");
+
+    /**
+     * A warning of the JVM stays out of the file a tool writes. The JVM
+     * prints one on standard output by default. The flags here make one on
+     * every machine; the one of two JVMs that start at the same moment comes
+     * on Linux alone. The rig and bin/dtx-run start the JVM with the same
+     * flags.
+     */
+    @Test
+    void aWarningOfTheJvmStaysOutOfTheFile() throws Exception {
+        Assumptions.assumeTrue(onThePath("python3", "-c", "import unicorn"),
+                "no unicorn for python3");
+        ProcessBuilder built = new ProcessBuilder("python3", "-c", WARNED)
+                .directory(Rig.root().toFile()).redirectErrorStream(true);
+        built.environment().put("JDK_JAVA_OPTIONS",
+                "-Xmx64m -XX:MaxNewSize=1g");
+        Process ran = built.start();
+        String said = new String(ran.getInputStream().readAllBytes(),
+                StandardCharsets.UTF_8);
+        assertTrue(ran.waitFor() == 0
+                && said.contains("the warning is outside the file"), said);
+        String run = Files.readString(Rig.root().resolve("bin/dtx-run"));
+        for (String flag : List.of("-XX:-UsePerfData", "-Xlog:disable",
+                "-Xlog:all=warning:stderr")) {
+            assertTrue(rig().contains('"' + flag + '"'), RIG + " lacks " + flag);
+            assertTrue(run.contains(" " + flag), "bin/dtx-run lacks " + flag);
+        }
+    }
+
     /** The parts a whole run of the rig is dealt into, a process each. */
     private static final int PARTS = 16;
 
