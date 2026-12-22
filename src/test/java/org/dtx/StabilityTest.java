@@ -110,13 +110,14 @@ class StabilityTest {
     void oneVariantAssemblesToOneCodeAtAnyRowsColumnsOrRepeat() {
         needsRmac();
         for (int variant : new int[] {Dtx.DTX0, Dtx.DTX1, Dtx.DTX2,
-                Dtx.DTX3}) {
+                Dtx.DTX3, Dtx.DTX7}) {
             List<Shape> shapes = Packager.packs(variant)
                     ? packedCorpus(1) : corpus(1);
-            byte[] first = code(variant, shapes.get(0), 1, 960, false);
+            int ring = variant == Dtx.DTX7 ? 64 : 960;
+            byte[] first = code(variant, shapes.get(0), 1, ring, false);
             String name = shapes.get(0).name();
             for (Shape shape : shapes.subList(1, shapes.size())) {
-                assertArrayEquals(first, code(variant, shape, 1, 960, false),
+                assertArrayEquals(first, code(variant, shape, 1, ring, false),
                         "DTX" + variant + ": " + shape.name()
                         + " assembles to code \"" + name + "\" does not");
             }

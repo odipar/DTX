@@ -16,13 +16,14 @@ import org.st4.St4Format;
  * appends the column table and the table's bytes. This writes those files,
  * and it is the one step rmac is needed for.
  *
- * <p>Sixty-seven of them. DTX0 reads a row as one run of bytes, so its
+ * <p>Seventy-nine of them. DTX0 reads a row as one run of bytes, so its
  * code does not move with the width and one file is every DTX0 table's. DTX1
  * moves a value a column, so it has one a width. DTX2 and DTX3 each have one
  * a width and a build of the decoder built into it, a unit of 1, 2 or 4 with
  * the copy code and without. DTX4, DTX5 and DTX6 each have one a width and
  * a unit: MAAT has one build a unit, DTX5's keeps a stack of open calls, and
- * DTX6's is MAAT_fast.S.
+ * DTX6's is MAAT_fast.S. DTX7 has one a width, a unit of 1 or 2 and a refill
+ * of 16 or 32 bytes: MAAT_rows.S.
  *
  * <p>The table each is assembled from fixes only the figures the assembler
  * reads, so it is made here rather than read: the columns do not contain
@@ -35,14 +36,27 @@ public final class Blobs {
     }
 
     /**
-     * One build of the code: a variant, the width its values are in, and
-     * under DTX2 and DTX3 a decoder.
+     * One build of the code: a variant, the width its values are in, under
+     * DTX2 to DTX7 the unit its decoder decodes at, under DTX2 and DTX3
+     * whether that decoder has the copy code, and under DTX7 the bytes of a
+     * refill, 0 under every other variant.
      */
-    public record Build(int variant, int width, int unit, boolean copies) {
+    public record Build(int variant, int width, int unit, boolean copies,
+            int refill) {
+
+        /** A build of DTX0 to DTX6. */
+        public Build(int variant, int width, int unit, boolean copies) {
+            this(variant, width, unit, copies, 0);
+        }
 
         /** The file this build is in. */
         public String name() {
-            return Packager.carriedName(variant, width, unit, copies);
+            return Packager.carriedName(variant, width, unit, copies, refill);
+        }
+
+        /** The code of this build, as the repository has it. */
+        public byte[] carried() {
+            return Packager.carriedCode(variant, width, unit, copies, refill);
         }
     }
 
@@ -69,6 +83,13 @@ public final class Blobs {
                 }
             }
         }
+        for (int width : new int[] {1, 2, 4}) {
+            for (int unit : new int[] {1, 2}) {
+                for (int refill : new int[] {16, 32}) {
+                    out.add(new Build(Dtx.DTX7, width, unit, false, refill));
+                }
+            }
+        }
         return out;
     }
 
@@ -76,9 +97,9 @@ public final class Blobs {
      * A table that fixes the figures one build's assembly reads. Any table
      * of the kind does, since the code does not move with it: this one is
      * 64 rows of two columns, at a ring of 960 where the build is packed,
-     * and 256 under DTX6. Under DTX3 to DTX6 a column whose values are
-     * equal is written as its value, so the seed's two columns count up and
-     * both are packed.
+     * 256 under DTX6 and 64 under DTX7. Under DTX3 to DTX7 a column whose
+     * values are equal is written as its value, so the seed's two columns
+     * count up and both are packed.
      */
     public static byte[] seed(Build build) {
         int rows = 64;
@@ -102,6 +123,8 @@ public final class Blobs {
                     build.unit(), 960);
             case Dtx.DTX5 -> Dtx4.write5(table, build.unit(), 960, 0, 1);
             case Dtx.DTX6 -> Dtx4.write6(table, build.unit(), 1);
+            case Dtx.DTX7 -> Dtx7.write(table, Dtx7.Options.DEFAULT
+                    .at(build.unit(), 64, build.refill()).withDepth(1));
             default -> Dtx4.write(table, build.unit(), 960, 0);
         };
     }

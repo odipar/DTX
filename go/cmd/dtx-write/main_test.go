@@ -224,3 +224,54 @@ func TestThePeriodMultipleReachesADtx3ToDtx5Payload(t *testing.T) {
 		t.Fatalf("-period3: %v", err)
 	}
 }
+
+// -f and -g reach a DTX7 payload as its refill and its groups, and without
+// -m the writer finds the ring.
+func TestTheRefillAndTheGroupsReachADtx7Payload(t *testing.T) {
+	for _, one := range []struct {
+		flags                       []string
+		refill, unit, slots, groups int
+	}{
+		{[]string{"-v7"}, 16, 1, 3, 0},
+		{[]string{"-v7", "-f32", "-k2"}, 32, 2, 3, 0},
+		{[]string{"-v7", "-g1+2"}, 16, 1, 2, 1},
+		{[]string{"-v7", "-g1+2+3", "-m96"}, 16, 1, 1, 1},
+	} {
+		file, _, err := ran(t, numbers(64, 4), one.flags...)
+		if err != nil {
+			t.Fatalf("%v: %v", one.flags, err)
+		}
+		header, err := dtx.ReadHeader(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		payload, err := dtx.ReadPayload7(file, header)
+		if err != nil {
+			t.Fatalf("%v: %v", one.flags, err)
+		}
+		rows := payload.Rows
+		if rows.Refill != one.refill || rows.Unit != one.unit ||
+			payload.Live() != one.slots || payload.Groups() != one.groups {
+			t.Errorf("%v: a refill of %d, k of %d, %d slots and %d groups",
+				one.flags, rows.Refill, rows.Unit, payload.Live(),
+				payload.Groups())
+		}
+		if one.flags[len(one.flags)-1] == "-m96" && rows.Ring != 96 {
+			t.Errorf("%v: a ring of %d", one.flags, rows.Ring)
+		}
+	}
+}
+
+// A flag of another variant beside -v7, and a flag of DTX7 beside another
+// variant, are each a misuse.
+func TestAFlagOfAnotherVariantIsAMisuse(t *testing.T) {
+	for _, flags := range [][]string{
+		{"-v7", "-t3"}, {"-v7", "-period2"}, {"-v6", "-f16"}, {"-v3", "-g0+1"},
+	} {
+		_, _, err := ran(t, numbers(64, 3), flags...)
+		var m misuse
+		if !errors.As(err, &m) {
+			t.Errorf("%v returned %v, not a misuse", flags, err)
+		}
+	}
+}

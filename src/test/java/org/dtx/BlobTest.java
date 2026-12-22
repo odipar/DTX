@@ -34,8 +34,7 @@ class BlobTest {
         Set<String> name = new HashSet<>();
         Set<String> bytes = new HashSet<>();
         for (Blobs.Build build : Blobs.all()) {
-            byte[] code = Packager.carriedCode(build.variant(), build.width(),
-                    build.unit(), build.copies());
+            byte[] code = build.carried();
             assertTrue(name.add(build.name()), "two builds name " + build.name());
             assertTrue(bytes.add(new String(code, java.nio.charset.StandardCharsets.ISO_8859_1)),
                     build.name() + " is the same bytes as another build:"
@@ -51,9 +50,9 @@ class BlobTest {
                     code[Packager.FORMAT_AT + Packager.WIDTH_AT] & 0xFF,
                     build.name() + "'s width");
         }
-        assertEquals(67, name.size(),
+        assertEquals(79, name.size(),
                 "DTX0, three DTX1, eighteen DTX2, eighteen DTX3, nine DTX4,"
-                        + " nine DTX5 and nine DTX6");
+                        + " nine DTX5, nine DTX6 and twelve DTX7");
     }
 
     @Test
@@ -67,8 +66,7 @@ class BlobTest {
                 "no build/68k: run mvn process-classes");
         for (Blobs.Build build : Blobs.all()) {
             assertArrayEquals(Files.readAllBytes(loose.resolve(build.name())),
-                    Packager.carriedCode(build.variant(), build.width(),
-                            build.unit(), build.copies()),
+                    build.carried(),
                     build.name() + " is different bytes in build/68k and on"
                             + " the classpath");
         }
@@ -123,10 +121,9 @@ class BlobTest {
      */
     @Test
     void theImagesMeasureWhatBinariesRecords() throws Exception {
-        int[][] span = new int[7][];
+        int[][] span = new int[8][];
         for (Blobs.Build build : Blobs.all()) {
-            int bytes = Packager.carriedCode(build.variant(), build.width(),
-                    build.unit(), build.copies()).length;
+            int bytes = build.carried().length;
             int[] was = span[build.variant()];
             span[build.variant()] = was == null ? new int[] {bytes, bytes}
                     : new int[] {Math.min(was[0], bytes), Math.max(was[1], bytes)};
@@ -137,8 +134,9 @@ class BlobTest {
                 "no table behind it: (\\d+) bytes for DTX0, (\\d+) for a DTX1"
                 + " image, (\\d+) to (\\d+) for a DTX2 image, (\\d+) to"
                 + " (\\d+) for a DTX3 image, (\\d+) to (\\d+) for a DTX4"
-                + " image, (\\d+) to (\\d+) for a DTX5 image and (\\d+) to"
-                + " (\\d+) for a DTX6 image")
+                + " image, (\\d+) to (\\d+) for a DTX5 image, (\\d+) to"
+                + " (\\d+) for a DTX6 image and (\\d+) to (\\d+) for a DTX7"
+                + " image")
                 .matcher(said);
         assertTrue(m.find(), "doc/BINARIES.md no longer records the images'"
                 + " bytes");
@@ -156,6 +154,8 @@ class BlobTest {
         assertEquals(span[Dtx.DTX5][1], Integer.parseInt(m.group(10)), "DTX5, the most");
         assertEquals(span[Dtx.DTX6][0], Integer.parseInt(m.group(11)), "DTX6, the least");
         assertEquals(span[Dtx.DTX6][1], Integer.parseInt(m.group(12)), "DTX6, the most");
+        assertEquals(span[Dtx.DTX7][0], Integer.parseInt(m.group(13)), "DTX7, the least");
+        assertEquals(span[Dtx.DTX7][1], Integer.parseInt(m.group(14)), "DTX7, the most");
     }
 
     @Test
@@ -164,8 +164,7 @@ class BlobTest {
         // read zero, so code shipped without one does not define a table, not
         // even the one it was assembled from.
         for (Blobs.Build build : Blobs.all()) {
-            byte[] code = Packager.carriedCode(build.variant(), build.width(),
-                    build.unit(), build.copies());
+            byte[] code = build.carried();
             int at = Packager.FORMAT_AT;
             assertEquals(0, Dtx.getLong(code, at + Packager.STATE_BYTES),
                     build.name() + " defines a state block");
@@ -173,7 +172,9 @@ class BlobTest {
                     build.name() + " defines a table");
             assertEquals(0, Dtx.getWord(code, at + Packager.ROWBYTES_AT),
                     build.name() + " defines a row's bytes");
-            assertEquals(0, Dtx.getWord(code, at + Packager.PERIOD_AT),
+            // A DTX7 build is for one refill, so its period is the build's.
+            assertEquals(build.refill() / build.width(),
+                    Dtx.getWord(code, at + Packager.PERIOD_AT),
                     build.name() + " defines a period");
             assertEquals(0, Dtx.getWord(code, at + Packager.RING_AT),
                     build.name() + " defines a ring");

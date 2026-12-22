@@ -15,7 +15,7 @@ by 2, and on a long where it divides by 4.
 | offset | bytes | contains |
 |---|---|---|
 | 0 | 3 | `DTX` |
-| 3 | 1 | the variant: 0 to 6, or a number a later specification assigns |
+| 3 | 1 | the variant: 0 to 7, or a number a later specification assigns |
 | 4 | 4 | `R`, the row count, 1 upward |
 | 8 | 2 | `C`, the column count, 1 to 256 |
 | 10 | 4 | `RR`, the row the table repeats to |
@@ -54,14 +54,15 @@ header, and the pictures below lay out that same table:
 
 `W` is the width from the header, the bytes every value is written in. The
 payload begins on a long. Inside it DTX0 does not pad, DTX1 pads before each
-column to a word, DTX2 pads before each data set to a long, and DTX3 to
-DTX6 before their stream records and each slot's streams to a long: each
-variant's section defines where. A pad byte is zero.
+column to a word, DTX2 pads before each data set to a long, DTX3 to DTX6
+before their stream records and each slot's streams to a long, and DTX7
+before its value tables and its MAAT file to a long: each variant's section
+defines where. A pad byte is zero.
 
 In DTX0 and DTX1 an offset is arithmetic on `R`, `C` and `W` (R3.3, R4.2),
-and DTX1's pad enters that arithmetic as a fixed term. DTX2 to DTX6
-differ: the payload defines at what offset each packed column begins, and a
-value within a packed column is found by unpacking (2.3 to 2.7).
+and DTX1's pad enters that arithmetic as a fixed term. DTX2 to DTX7 differ:
+the payload defines at what offset each packed column begins, and a value
+within a packed column is found by unpacking (2.3 to 2.8).
 
 ### 2.1 DTX0, row by row
 
@@ -469,6 +470,76 @@ At version 4, as at version 3, no call is open where the output reaches
 the rewind point (MAAT, SPEC.md 7), so where bit 1 of the flags is set a
 reader saves the registers of a slot's decoder at `RR` and leaves its
 frames in memory as they are.
+
+### 2.8 DTX7, the live columns in one MAAT file, and groups
+
+DTX3's constant columns and column map (2.4), with the live columns in one
+MAAT file of format version 5 (MAAT, SPEC.md 9). Columns whose values change
+in the same rows may share a slot, as a group.
+
+| offset | bytes | contains |
+|---|---|---|
+| 0 | 4 | where the MAAT file begins, from the payload's first byte |
+| 4 | 2 | `L`, the slots, 1 to `C` |
+| 6 | 2 | `G`, the groups, 0 to `L` |
+| 8 | `C` | the column map, a byte a column, column 0 first: a live column's slot, and $FF for a constant column |
+| 8 + `C` | `W` a constant column | the constant columns' values, in column order, each `W` bytes |
+| .. | 4`G` | a long a group, in the order of the slots: where its value table begins, from the payload's first byte. The first begins on a long |
+| .. | .. | each group's value table, in the same order, each beginning on a long |
+| .. | .. | the MAAT file, beginning on a long, to the end of the payload |
+
+A slot is a column of the MAAT file, and slot `j` is column `j`. The slots
+are numbered in the order of their first columns: the first live column has
+slot 0, and each live column after it has the slot of a live column before it
+or the next number. Where every column is constant, column 0 is a live column
+all the same, so a payload has one slot at least. At an `L` of 256 every
+column is live and the map's last byte is slot 255.
+
+A slot of one column has that column's values. Two to sixteen live columns
+with one slot are a **group**. Its slot has an **index** a row, `W` bytes
+wide: the number of an entry of the group's **value table**, 0 to 255. An
+entry is the values of the group's columns in one row, in column order, and
+zero bytes behind them up to 2, 4, 8 or 16 values. Entry 0 is zero in every
+byte, so an index of 0 marks a row where every column of the group is 0. A
+value table has 1 to 256 entries, and an entry is at most 64 bytes, so a
+signed word reaches every entry from the first.
+
+The MAAT file is complete, and its header defines what the payload of DTX4 to
+DTX6 has in fields:
+
+| MAAT header field | in DTX7 |
+|---|---|
+| the signature | `M`, `A`, the version 5, and `k`, the unit of every slot: 1 or 2 |
+| O, the output of a column | `R` times `W` |
+| R, the loop point | `RR` times `W`, or `$FFFFFFFF` where the table does not repeat |
+| N, the ring | `N`: a multiple of F, from 2F to 256 |
+| F, the refill | the bytes of a refill, 16 or 32 |
+| C, the columns | `L` |
+| D, the depth | the most frames open at once in a slot's stream, 0 to 255 |
+
+`P`, the rows of a refill, is F over `W`: 4 to 32. A reader refills one slot
+a row where `L` is at most `P`, and more than one in some rows where it is
+above. F is 16 or 32 at every `L`, and a reader is built for one of them.
+
+A reader has a ring of `N` bytes a slot, each on a boundary of 256 bytes, and
+slot `j`'s value is 256`j` bytes past slot 0's at every `N`. The stream of a
+slot of a table that repeats goes back to `RR` by MAAT's go to, so the loop
+is of any length and a reader does not save a decoder for it.
+
+`R` times `W` divides by `k`, and where the table repeats `RR` times `W`
+divides by `k` as well, as under DTX3 (R12.6).
+
+```
+   C = 4, column 1 constant, columns 2 and 3 a group: where the MAAT file
+   begins, L, G, the map, the value, where the value table begins, its
+   entries, then the MAAT file
+
+  +------+----+----+--+--+--+--+----+------+----+----+....+===========+
+  | ->MA | 2  | 1  |0 |FF|1 |1 | v1 | ->g0 | e0 | e1 |    | MAAT file |
+  +------+----+----+--+--+--+--+----+------+----+----+....+===========+
+     4     2    2   \   map   /  W     4     2W   2W        2 streams
+                                 \ up to a long /     \ up to a long /
+```
 
 ---
 

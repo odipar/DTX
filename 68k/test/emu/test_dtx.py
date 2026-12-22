@@ -11,24 +11,25 @@ registers that survive a call, and every word or long on its
 alignment.
 
 THE ROUND TRIP. The same text through the writer, the packager and the
-68000 at DTX0 to DTX6, compared with the rows the text defines
+68000 at DTX0 to DTX7, compared with the rows the text defines
 and with one another (R1.3). What a row should be is worked out in this file,
 from the text, by a reader that does not share code with the one under
 test - so neither the writer nor the 68000 is checked against itself.
 Under DTX2 to DTX6 it also counts the decoder's calls, the one thing a
 wrong stopping rule shows up in: the output does not change when a column
-is driven one call past its end code, but the count does. Under DTX4 and
+is driven one call past its end code, but the count does. The refills of a
+DTX7 reader are of one size and are not counted. Under DTX4 and
 DTX5 it counts the tokens every refill reads against the payload's cap.
 
-THE STACKS. Under DTX5 and DTX6 every write into the stacks of open calls
+THE STACKS. Under DTX5 to DTX7 every write into the stacks of open calls
 is read against the stack of the slot being refilled, so a slot that opens
 more calls than its depth, or writes into another slot's stack, fails the
 run.
 
 THE STATE BLOCK. Every write into the state block's region is read against
 the bytes the format block records, so a reader that writes past them fails
-the run. A DTX6 table's state block is on a long and not on a boundary of
-256, so its reader moves the rings on (abi.md 3).
+the run. The state block of a DTX6 and a DTX7 table is on a long and not on
+a boundary of 256, so their readers move the rings on (abi.md 3).
 
     python3 68k/test/emu/test_dtx.py
 
@@ -194,21 +195,27 @@ def run(argv, stdin=None):
 
 
 def write_table(csv, variant, width=None, repeat=None, unit=1, ring=960,
-                copies=False, cap=0, depth=None, multiple=1):
+                copies=False, cap=0, depth=None, multiple=1, refill=0,
+                groups=""):
     """A .dtx file of `csv`, through the Java writer. Under DTX3 to DTX6
     `multiple` is the period multiple: P is the smallest period of at least
-    it times C (abi.md 4)."""
+    it times C (abi.md 4). Under DTX7 `refill` is F and `groups` the columns
+    that share a slot, and a refill or a ring of 0 is the writer's."""
     argv = ["java", "-cp", CLASSES, "org.dtx.Write", "-v%d" % variant]
     if width:
         argv.append("-w%d" % width)
     if repeat is not None:
         argv.append("-r%d" % repeat)
-    if variant in (2, 3, 4, 5, 6):
+    if variant >= 2:
         argv += ["-k%d" % unit, "-m%d" % ring]
     if variant in (4, 5) and cap:
         argv.append("-t%d" % cap)
-    if variant in (5, 6) and depth:
+    if variant in (5, 6, 7) and depth:
         argv.append("-d%d" % depth)
+    if refill:
+        argv.append("-f%d" % refill)
+    if groups:
+        argv.append("-g" + groups)
     if variant in (3, 4, 5, 6) and multiple != 1:
         argv.append("-period%d" % multiple)
     if variant in (2, 3):
@@ -262,9 +269,9 @@ def package(blob):
 
 def base(variant):
     """Where the state block is: on a long under every variant, and under
-    DTX6 4 bytes past a boundary of 256, so the reader moves its rings on
-    to the next one (abi.md 3)."""
-    return STATE + 4 if variant == 6 else STATE
+    DTX6 and DTX7 4 bytes past a boundary of 256, so the reader moves its
+    rings on to the next one (abi.md 3)."""
+    return STATE + 4 if variant in (6, 7) else STATE
 
 
 # --------------------------------------------------------------------------
@@ -353,6 +360,48 @@ class Machine:
                 "a1": mu.reg_read(UC_M68K_REG_A1),
                 "a2": mu.reg_read(UC_M68K_REG_A2)}
 
+    def guard_frames(self, live, turns, depth):
+        """Under DTX7, every write into the frames of the slots, read
+        against the frames of the slot a3 is in, the slot of the turn. The
+        turns begin at +16: 26 bytes a slot, and a long before a slot whose
+        row has another turn behind it, or a long for each idle turn behind
+        the last slot. The frames follow, `depth` of 8 bytes a slot, slot
+        0's first (doc/abi.md 3). It returns the same pair as
+        guard_stacks."""
+        deepest, stray = [0], []
+        at, slots, over = self.base + 16, [], 0
+        for _ in range(live):
+            over += turns - live
+            if over < 0:
+                over += live
+                at += 4
+            slots.append(at)
+            at += 26
+        frames = at + 4 * max(1, turns - live)
+        size = 8 * depth
+
+        def write(mu, access, address, length, value, data):
+            if not frames <= address < frames + size * live:
+                return
+            turn = mu.reg_read(UC_M68K_REG_A3)
+            slot = max(j for j in range(live) if slots[j] <= turn)
+            end = frames + size * (slot + 1)
+            if not end - size <= address or address + length > end:
+                stray.append((mu.reg_read(UC_M68K_REG_PC), address, slot))
+            deepest[0] = max(deepest[0], (end - address + 7) // 8)
+        self.mu.hook_add(UC_HOOK_MEM_WRITE, write, begin=STATE,
+                         end=STATE + 0xFFFF)
+        return deepest, stray
+
+    def guard(self, image, header_at):
+        """The guard of the variant's stacks, for the table whose header is
+        at `header_at`, and under DTX0 to DTX4 a count of 0."""
+        variant = image[header_at + 3]
+        if variant == 7:
+            _, n, f, live, d = rows_file(image, header_at)
+            return self.guard_frames(live, f // image[header_at + 14], d)
+        return self.guard_stacks(variant) if variant in (5, 6) else ([0], [])
+
     def guard_stacks(self, variant):
         """Under DTX5 and DTX6, every write into the stacks of open calls
         read against the stack of the slot whose state the block's +56
@@ -405,32 +454,74 @@ class Machine:
         return out
 
 
+def rows_file(image, header_at):
+    """Where the MAAT file of a DTX7 table is in its image, and N, F, the
+    slots and D out of that file's header (SPEC.md 2.8)."""
+    payload = header_at + 16
+    at = payload + struct.unpack(">I", image[payload:payload + 4])[0]
+    assert image[at:at + 3] == b"MA\x05", "a MAAT file of version 5"
+    return (at,) + struct.unpack(">4H", image[at + 12:at + 20])
+
+
+def depth_of(image, header_at):
+    """D of a DTX5 to DTX7 table: a field of the payload, and under DTX7 of
+    its MAAT file."""
+    if image[header_at + 3] == 7:
+        return rows_file(image, header_at)[4]
+    return struct.unpack(">H", image[header_at + 24:header_at + 26])[0]
+
+
 def caller(image, header_at, stride):
     """How a caller reads a row of the table whose header is at
     `header_at`: under the plain variants and DTX2 a value a column at
-    `stride` from the pointer (doc/abi.md 2); under DTX3 to DTX6 through
+    `stride` from the pointer (doc/abi.md 2); under DTX3 to DTX7 through
     the column map, a live column at its slot's rings from the pointer and a
-    constant column's value out of the payload (SPEC.md 2.4 to 2.7)."""
+    constant column's value out of the payload (SPEC.md 2.4 to 2.8). Under
+    DTX7 the slot of a group has an index, and the value is out of the entry
+    at it in the group's value table."""
     variant = image[header_at + 3]
     columns = struct.unpack(">H", image[header_at + 8:header_at + 10])[0]
     width = image[header_at + 14]
-    if variant not in (3, 4, 5, 6):
+    if variant < 3:
         return lambda m, at: m.row(at, columns, stride, width)
     payload = header_at + 16
     live = struct.unpack(">H", image[payload + 4:payload + 6])[0]
-    mapped = payload + (10 if variant >= 5 else 8)
+    mapped = payload + (10 if variant in (5, 6) else 8)
     slots = image[mapped:mapped + columns]
     value, at = {}, mapped + columns
     for i, b in enumerate(slots):
         if b == 0xFF and live < 256:
             value[i] = bytes(image[at:at + width])
             at += width
+    # A long a group behind the values: where its value table begins. An
+    # entry has the values of the group's columns in column order, up to the
+    # next power of two.
+    entry = {}
+    record = payload + (at - payload + 3) // 4 * 4
+    for j in range(live) if variant == 7 else ():
+        those = [i for i in range(columns) if slots[i] == j and i not in value]
+        if len(those) == 1:
+            continue
+        table = payload + struct.unpack(">I", image[record:record + 4])[0]
+        record += 4
+        size = 2
+        while size < len(those):
+            size *= 2
+        for q, i in enumerate(those):
+            entry[i] = (table + q * width, size * width)
 
     def read(m, pointer):
         out = b""
         for i in range(columns):
-            out += value[i] if i in value else bytes(
-                m.mu.mem_read(pointer + slots[i] * stride, width))
+            if i in value:
+                out += value[i]
+                continue
+            one = bytes(m.mu.mem_read(pointer + slots[i] * stride, width))
+            if i in entry:
+                table, size = entry[i]
+                at = table + int.from_bytes(one, "big") * size
+                one = bytes(image[at:at + width])
+            out += one
         return out
     return read
 
@@ -438,13 +529,14 @@ def caller(image, header_at, stride):
 # --------------------------------------------------------------------------
 
 def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
-          cap=0, depth=None, nests=False, multiple=1):
+          cap=0, depth=None, nests=False, multiple=1, refill=0, groups=""):
     """Every call of one image against the rows of the text. Under DTX5
-    and DTX6 `nests` requires a slot to open two calls at once at least, so
+    to DTX7 `nests` requires a slot to open two calls at once at least, so
     the table reaches the stacks."""
     blob = write_table(csv, variant, width, repeat, unit, ring, cap=cap,
-                       depth=depth, multiple=multiple)
-    if variant in (2, 3, 4, 5, 6):
+                       depth=depth, multiple=multiple, refill=refill,
+                       groups=groups)
+    if variant >= 2:
         # The table is the same under every variant (R1.3), so what a row
         # is, is read out of the plain file, by the reader in this rig.
         plain = write_table(csv, 1, width, repeat)
@@ -461,11 +553,17 @@ def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
     defined_row, p, n = struct.unpack(">HHH", fmt[12:18])
     stride = struct.unpack(">I", fmt[24:28])[0]
     assert defined_row == row_bytes, "the format block's row bytes"
-    want_stride = {0: width, 1: (rows * width + 1) // 2 * 2}.get(kind, n)
+    want_stride = {0: width, 1: (rows * width + 1) // 2 * 2,
+                   7: 256}.get(kind, n)
     assert stride == want_stride, \
         "the format block has a stride of %d, not %d" % (stride, want_stride)
-    if kind in (2, 3, 4, 5, 6):
-        assert p >= multiple * columns, "P is at least Q times C"
+    if kind >= 2:
+        if kind == 7:
+            _, ring, f, live, _ = rows_file(image, header_at)
+            assert p * width == f, "P is the rows of a refill"
+            assert refill in (0, f), "F is the refill the table was written for"
+        else:
+            assert p >= multiple * columns, "P is at least Q times C"
         assert n == ring and fmt[18] == unit, "N and k the payload defines"
         assert fmt[19] == width, "the width the code was built for"
         assert n % (p * width) == 0, "N divides by P times the width"
@@ -479,7 +577,7 @@ def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
     assert image[header_at:header_at + 3] == b"DTX", "the header the block points at"
 
     m = Machine(image, state_bytes, base(kind))
-    deepest, stray = m.guard_stacks(kind) if kind in (5, 6) else ([0], [])
+    deepest, stray = m.guard(image, header_at)
 
     # metadata may be called before init
     got = m.call("metadata")
@@ -490,8 +588,9 @@ def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
         % (got["d3"], stride)
     assert got["a0"] == IMAGE + 16, "metadata returned the format block"
     assert got["a1"] == IMAGE + header_at, "metadata returned the header"
-    if kind in (3, 4, 5, 6):
-        assert got["a2"] == IMAGE + header_at + (26 if kind >= 5 else 24), \
+    if kind >= 3:
+        assert got["a2"] == IMAGE + header_at + (
+            26 if kind in (5, 6) else 24), \
             "metadata returned the column map at %08x" % got["a2"]
 
     m.call("init", a1=IMAGE + header_at)
@@ -510,21 +609,24 @@ def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
         assert values(got) == want[r], \
             "row %d reads %s, not %s" % (r, values(got).hex(), want[r].hex())
 
-    # A table that repeats, under DTX2 and DTX3: every data set loops at RR (R5.11),
+    # A table that repeats, under DTX2 to DTX7: every data set loops at RR (R5.11),
     # so the rows come round from there and nothing is decoded twice. Where
     # the table does not repeat the set loops on its last unit, which is a
     # row only where the unit divides the width, so what is past the
     # last row is not defined and the caller stops (abi.md 7). Under DTX0
     # and DTX1 an advance past the last row reads past the table.
-    if kind in (2, 3, 4, 5, 6) and rr < rows:
+    if kind >= 2 and rr < rows:
         for pass_ in range(2):
             for r in range(rr, rows):
                 got = m.call("advance")
                 assert values(got) == want[r], \
                     "the rows past the last, pass %d row %d" % (pass_, r)
 
-    # a jump to every row, forward and backward
-    for r in list(range(rows)) + list(reversed(range(rows))):
+    # a jump to every row, forward and backward. Under DTX7 a jump runs init
+    # and an advance a row at every unit, the calls every row above came out
+    # of, so a table of more than 100 rows has a jump to every seventh.
+    jumps = range(0, rows, 7 if kind == 7 and rows > 100 else 1)
+    for r in list(jumps) + list(reversed(jumps)):
         got = m.call("jump", d0=r)
         assert values(got) == want[r], "the row after a jump to %d" % r
         # the row after the one jumped to
@@ -534,22 +636,22 @@ def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
                 "the row after a jump and an advance"
 
     # the row an advance leaves remains until the next advance (doc/abi.md 2),
-    # and under DTX2 and DTX3 through the next as well, but for one row: at
+    # and under DTX2 to DTX7 through the next as well, but for one row: at
     # a ring of 2P rows the advance onto a period's first row refills the
     # first ring over the row before it
     m.call("init", a1=IMAGE + header_at)
     before = None
     for r in range(rows):
         got = m.call("advance")
-        tight = kind in (2, 3, 4, 5, 6) and n == 2 * p * width and r % p == 0
+        tight = kind >= 2 and n == 2 * p * width and r % p == 0
         if before is not None and not tight:
             assert read(m, before) == want[r - 1], \
                 "row %d moved under the caller" % (r - 1)
         before = got["a1"]
 
     calls = ""
-    if kind in (5, 6):
-        d = struct.unpack(">H", image[header_at + 24:header_at + 26])[0]
+    if kind in (5, 6, 7):
+        d = depth_of(image, header_at)
         assert not stray, "a write at pc %08x, address %08x, outside the" \
             " stack of slot %d" % stray[0]
         assert deepest[0] <= d, "a slot opened %d calls at once, and D is" \
@@ -557,6 +659,8 @@ def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
         assert not nests or deepest[0] >= 2, \
             "no slot opened two calls at once, so the stacks were not read"
         calls = " D=%d, %d open at most" % (d, deepest[0])
+        if kind == 7:
+            calls = " N=%d L=%d%s" % (n, live, calls)
     print("  %-40s DTX%d  R=%-5d C=%-3d W=%d row=%-3d P=%-4d state=%-6d image=%d%s"
           % (name, kind, rows, columns, width, row_bytes, p, state_bytes,
              len(image), calls))
@@ -604,6 +708,18 @@ def mixed(rows, columns, constant, span=251):
                       for r in range(rows)) + "\n"
 
 
+def together(rows):
+    """Seven columns for DTX7's groups: 0 and 1 change every six rows and
+    have nine different pairs, 2 is constant, 3 to 5 change every four rows
+    and have seven different triples, and 6 steps every 13 rows."""
+    out = []
+    for r in range(rows):
+        p, t = r // 6 * 5 % 9, r // 4 * 3 % 7
+        out.append("%d,%d,4,%d,%d,%d,%d\n" % (
+            p * 27 + 3, p % 4, t * 31, t * t, 255 - t, r // 13 % 16))
+    return "".join(out)
+
+
 # --------------------------------------------------------------------------
 # The round trip: text, through the writer, through the packager, through a
 # 68000, and back to the rows the text defines.
@@ -646,13 +762,19 @@ def one_image_several_tables():
             # Under DTX3 to DTX6 each table defines its ring, so two tables
             # of one image differ in N and the state block is the larger's.
             (3, 1, 1, (960, 120)), (4, 1, 1, (960, 120)),
-            (5, 1, 1, (960, 120))):
-        first = numbers(24, 3, span=97) if variant not in (3, 4, 5) \
+            (5, 1, 1, (960, 120)),
+            # Under DTX7 they differ in L, D and the groups as well.
+            (7, 1, 1, (256, 32)), (7, 2, 2, (64, 240)), (7, 1, 4, (48, 128))):
+        first = numbers(24, 3, span=97) if variant not in (3, 4, 5, 7) \
             else mixed(24, 4, {1}, span=97)
-        second = numbers(40, 3, span=61) if variant not in (3, 4, 5) \
+        second = numbers(40, 3, span=61) if variant not in (3, 4, 5, 7) \
             else mixed(40, 4, {0, 3}, span=61)
+        groups = ("", "")
+        if variant == 7:
+            second, groups = together(40), ("0+2", "0+1,3+4+5")
         blobs = [write_table(csv, variant, width, None, unit,
-                             960 if rings is None else rings[i])
+                             960 if rings is None else rings[i],
+                             groups=groups[i])
                  for i, csv in enumerate((first, second))]
         image, at = package_many(blobs)
         # The code appears once: the image is smaller than two images of the
@@ -670,13 +792,15 @@ def one_image_several_tables():
             # length on a word under DTX1, the ring, which every table of
             # an image shares, under DTX2 (doc/abi.md 1), and the table's
             # ring, out of its payload, under DTX3 to DTX6 (SPEC.md 2.4
-            # to 2.7).
+            # to 2.7). Under DTX7 it is 256 at every table.
             if variant == 0:
                 stride = width
             elif variant == 1:
                 stride = (rows * width + 1) & ~1
             elif variant == 2:
                 stride = struct.unpack(">H", image[16 + 16:16 + 18])[0]
+            elif variant == 7:
+                stride = 256
             else:
                 stride = struct.unpack(">H", image[table + 16:table + 18])[0]
             m = Machine(image, state)
@@ -699,7 +823,7 @@ def rows_through_68k(csv, variant, width, repeat, unit, ring, copies=False,
     """Every row a packaged reader of this variant reads, and its image.
     Under DTX4 and DTX5 it counts the tokens each refill reads, and fails
     where a refill reads more than the payload's cap allows (SPEC.md 2.5),
-    and under DTX5 and DTX6 it guards the stacks as `check` does."""
+    and under DTX5 to DTX7 it guards the stacks as `check` does."""
     blob = write_table(csv, variant, width, repeat, unit, ring, copies, cap,
                        depth, multiple)
     maat = variant in (4, 5)
@@ -710,8 +834,7 @@ def rows_through_68k(csv, variant, width, repeat, unit, ring, copies=False,
     state_bytes = struct.unpack(">I", fmt[4:8])[0]
     stride = struct.unpack(">I", fmt[24:28])[0]
     m = Machine(image, state_bytes, base(variant))
-    deepest, stray = m.guard_stacks(variant) if variant in (5, 6) \
-        else ([0], [])
+    deepest, stray = m.guard(image, header_at)
     # The decoder is counted at its resume's address in the listing. A
     # missing symbol is a fault in the rig, not a count of zero. Under DTX6
     # a refill is DTX_resume, which calls MAAT_fast.S a rung at a time.
@@ -728,7 +851,7 @@ def rows_through_68k(csv, variant, width, repeat, unit, ring, copies=False,
     width = image[header_at + 14]
     m.call("init", a1=IMAGE + header_at)
     p = struct.unpack(">H", fmt[14:16])[0]
-    live = columns if variant not in (3, 4, 5, 6) else struct.unpack(
+    live = columns if variant < 3 else struct.unpack(
         ">H", image[header_at + 20:header_at + 22])[0]
     payload_cap = struct.unpack(">H", image[header_at + 22:header_at + 24])[0] \
         if maat else 0
@@ -757,8 +880,8 @@ def rows_through_68k(csv, variant, width, repeat, unit, ring, copies=False,
             assert not payload_cap or spent <= bound, \
                 "the refill at row %d read %d tokens, over %d" % (
                     r, spent, bound)
-    if variant in (5, 6):
-        d = struct.unpack(">H", image[header_at + 24:header_at + 26])[0]
+    if variant in (5, 6, 7):
+        d = depth_of(image, header_at)
         assert not stray, "a write at pc %08x, address %08x, outside the" \
             " stack of slot %d" % stray[0]
         assert deepest[0] <= d, "a slot opened %d calls at once, and D is" \
@@ -771,7 +894,7 @@ def roundtrip(name, csv, width=None, repeat=None, unit=1, ring=960,
               copies=False, cap=0, variants=(0, 1, 2, 3, 4, 5), nests=False,
               depth=None, multiple=1):
     """The text against every variant, and every variant against the rest.
-    Under DTX5 and DTX6 `nests` requires a slot to open two calls at once at
+    Under DTX5 to DTX7 `nests` requires a slot to open two calls at once at
     least."""
     width, want = csv_rows(csv, width)
     columns = len(csv_values(csv)[0])
@@ -781,14 +904,14 @@ def roundtrip(name, csv, width=None, repeat=None, unit=1, ring=960,
             csv, variant, width, repeat, unit, ring,
             copies and variant in (2, 3), cap if variant in (4, 5) else 0,
             depth, multiple)
-        if variant in (5, 6):
+        if variant in (5, 6, 7):
             assert not nests or deepest >= 2, \
                 "no slot opened two calls at once, so the stacks were not read"
             asked += "  DTX%d %d open at most" % (variant, deepest)
-        if variant >= 3:
+        if 3 <= variant <= 6:
             assert p >= multiple * columns, \
                 "DTX%d: P is %d, under Q times C" % (variant, p)
-        if variant >= 2:
+        if 2 <= variant <= 6:
             # One call a column with a ring at init and one a column a
             # period after it, every period, since every data set loops
             # (R5.11) and no set runs out. Reading R rows costs the seed and
@@ -1065,6 +1188,71 @@ NESTED6 = [
     ("calls inside calls at k of 2", far(), 2, None, 2, 256, 0, None),
     ("calls inside calls at a width of 4", far(), 4, None, 4, 256, 0, None),
     ("calls inside calls, a replayed pass", far(), 1, 100, 1, 256, 0, None),
+]
+
+
+# DTX7 packs at a unit of 1 or 2, through a ring of at most 256 bytes that
+# is a multiple of the refill: the tables above at a unit of 2 in place of 4,
+# and at a ring of 64 bytes in place of a smaller one, or the writer's.
+
+def at_rows(tables):
+    """`tables` at the units and the rings DTX7 has."""
+    return [t[:4] + (min(t[4], 2), 64 if t[5] <= 64 else 0) for t in tables]
+
+
+# Tables of DTX7 alone: a name, the text, the width, RR, k, N, F, the groups,
+# the D the writer packs with, and whether a slot opens two calls at once. N
+# and F of 0 are the writer's. A refill has P rows, 16 at a width of 1 and a
+# refill of 16 bytes, so a table of 16 slots has a turn of a slot in every
+# row, and one of more has two or three turns in some.
+ROWS7 = [
+    ("sixteen slots, a turn a row", numbers(64, 16), 1, None, 1, 0, 16, "",
+     None, False),
+    ("fifteen slots, one idle turn", numbers(64, 15), 1, None, 1, 64, 16, "",
+     None, False),
+    ("seventeen slots, two turns in a row", numbers(64, 17), 1, None, 1, 0,
+     16, "", None, False),
+    ("forty slots at a refill of 16", numbers(64, 40), 1, None, 1, 0, 16, "",
+     None, False),
+    ("forty slots at a refill of 32", numbers(64, 40), 1, 10, 1, 0, 32, "",
+     None, False),
+    ("twenty slots at a width of 4", numbers(64, 20), 4, 16, 2, 0, 0, "",
+     None, False),
+    ("256 slots, the most",
+     "".join(",".join(str((r + i) % 251) for i in range(256)) + "\n"
+             for r in range(32)), 1, None, 1, 32, 16, "", None, False),
+    ("the smallest ring", numbers(100, 3), 1, None, 1, 32, 16, "", None,
+     False),
+    ("the smallest ring, a refill of 32", numbers(100, 3), 1, 37, 1, 64, 32,
+     "", None, False),
+    ("a ring of 240 bytes", numbers(300, 2), 2, 101, 2, 240, 16, "", None,
+     False),
+    ("two groups", together(200), 1, None, 1, 0, 0, "0+1,3+4+5", None, False),
+    ("two groups, repeating", together(200), 1, 77, 1, 48, 0, "0+1,3+4+5",
+     None, False),
+    ("two groups at a width of 2", together(120), 2, None, 2, 0, 0,
+     "0+1,3+4+5", None, False),
+    ("two groups at a width of 4", together(120), 4, 30, 1, 0, 0,
+     "0+1,3+4+5", None, False),
+    ("a group with a constant column", together(120), 1, None, 1, 0, 0,
+     "0+1+2", None, False),
+    ("a group of every column", together(120), 1, 20, 1, 0, 0,
+     "0+1+2+3+4+5+6", None, False),
+    ("a group of sixteen columns", numbers(64, 16), 2, None, 1, 0, 0,
+     "+".join(map(str, range(16))), None, False),
+    # 300 different rows: column 1 does not fit the value table of column 0,
+    # column 2 does not fit either, and column 3 fits that of column 1.
+    ("a group that is three slots",
+     "".join("%d,%d,%d,%d\n" % (r % 251, r // 150, r % 240, r // 60)
+             for r in range(300)), 1, None, 1, 0, 0, "0+1+2+3", None, False),
+    ("calls inside calls", nested(), 1, None, 1, 64, 0, "", None, True),
+    ("calls inside calls, D of 1", nested(), 1, None, 1, 64, 0, "", 1, False),
+    ("calls inside calls at k of 2", nested(), 2, None, 2, 64, 0, "", None,
+     True),
+    ("calls inside calls, a refill of 32", nested(), 1, None, 1, 64, 32, "",
+     None, True),
+    ("calls inside calls, repeating", nested(True), 1, 100, 1, 64, 0, "",
+     None, True),
 ]
 
 
@@ -1541,16 +1729,51 @@ def measured3(unit, columns, width, csv):
     advance = advance[:8]
     jump0 = cycles.call(m, "jump", d0=0)
     jump63 = cycles.call(m, "jump", d0=63)
-
-    def spread(of):
-        if not of:
-            return "-"
-        return str(min(of)) if min(of) == max(of) \
-            else "%d-%d" % (min(of), max(of))
     return {"init": str(init), "advance": spread(advance),
             "an idle turn": spread(idle),
             "jump to row 0": str(jump0), "jump to row 63": str(jump63),
             "code, bytes": str(code - 44)}
+
+
+# DTX7 on the three tables of DTX3, at the ring and the refill the writer
+# finds. An advance is counted over the 64 rows, idle turns left out, since
+# its cycles are those of the tokens its refill reads.
+BUILDS7 = (1, 2)
+
+
+def measured7(unit, columns, width, csv):
+    """The column of a DTX7 call table one image fills, in cycles, and N and
+    F of its MAAT file."""
+    blob = write_table(csv, 7, width, None, unit, 0)
+    image, _ = package(blob)
+    state = struct.unpack(">I", image[20:24])[0]
+    code = struct.unpack(">I", image[36:40])[0]
+    header_at = struct.unpack(">I", image[24:28])[0]
+    _, n, f, live, _ = rows_file(image, header_at)
+    p = f // width
+    m = Machine(image, state)
+    cycles = Cycles(m)
+    init = cycles.call(m, "init", a1=IMAGE + header_at)
+    advance = [cycles.call(m, "advance") for _ in range(64)]
+    idle = [c for r, c in enumerate(advance) if live <= r % p < p - 1]
+    turns = [c for r, c in enumerate(advance) if r % p < live]
+    jump0 = cycles.call(m, "jump", d0=0)
+    jump63 = cycles.call(m, "jump", d0=63)
+    return {"init": str(init), "advance": spread(turns),
+            "an idle turn": spread(idle),
+            "jump to row 0": str(jump0), "jump to row 63": str(jump63),
+            "code, bytes": str(code - 44), "ring, bytes": str(n),
+            "refill, bytes": str(f)}
+
+
+CALLS7 = CALLS3 + ("ring, bytes", "refill, bytes")
+
+
+def spread(of):
+    """The least and the most of `of`, one figure where they are equal."""
+    if not of:
+        return "-"
+    return str(min(of)) if min(of) == max(of) else "%d-%d" % (min(of), max(of))
 
 
 def copy_cost(unit):
@@ -1572,6 +1795,21 @@ def copy_cost(unit):
             total += cycles.call(m, "advance")
         out.append(total)
     return out
+
+
+def pair_cost():
+    """The cycles of abi.md 2's caller for two columns of one byte behind one
+    index: to read both, and where the index is 0; and for two columns with
+    a slot each: to read both, and to test both where both are 0."""
+    def cost(*words, to=2):
+        return cycles_of(words + (0, 0, 0, 0), 0, None, 0x1000,
+                         0x1000 + to)[0]
+    clear, index = cost(0x7000), cost(0x1029, 256, to=4)
+    double = cost(0xD040)
+    entry = cost(0x1232, 0, to=4) + cost(0x1432, 1, to=4)
+    value, past, zero = cost(0x1229, 256, to=4), cost(0x6706), cost(0x6706, to=8)
+    return (clear + index + past + double + entry, clear + index + zero,
+            2 * value, 2 * (value + zero))
 
 
 def performance_tables():
@@ -1621,13 +1859,23 @@ def performance_tables():
         for call in CALLS3:
             out.append("| %s | %s |" % (call, " | ".join(one[call] for one in got)))
         out.append("")
-    return "\n".join(out), calls, reads, costs, calls3
+    calls7 = {}
+    for name, columns, width, csv in EXAMPLES3:
+        got = [measured7(unit, columns, width, csv) for unit in BUILDS7]
+        calls7[name] = got
+        out.append("### %s\n" % name.capitalize())
+        out.append("| call | DTX7 k=1 | DTX7 k=2 |")
+        out.append("|---|---|---|")
+        for call in CALLS7:
+            out.append("| %s | %s |" % (call, " | ".join(one[call] for one in got)))
+        out.append("")
+    return "\n".join(out), calls, reads, costs, calls3, calls7
 
 
 def performance():
     """doc/performance.md against the machine, cell by cell."""
     doc = open(os.path.join(ROOT, "doc", "performance.md")).read()
-    listed, listed3, said_reads, said_costs = [], [], {}, {}
+    listed, listed3, listed7, said_reads, said_costs = [], [], [], {}, {}
     under = None
     for line in doc.splitlines():
         if not line.startswith("|"):
@@ -1642,9 +1890,11 @@ def performance():
             listed.append(cell)
         elif len(cell) == 4 and cell[0] in CALLS3:
             listed3.append(cell)
+        elif len(cell) == 3 and cell[0] in CALLS7:
+            listed7.append(cell)
         elif under is not None and cell[0] in ("1", "2", "4"):
             under[int(cell[0])] = cell[1:]
-    tables, calls, reads, costs, calls3 = performance_tables()
+    _, calls, reads, costs, calls3, calls7 = performance_tables()
     cells = 0
     at = 0
     for name, _ in EXAMPLES:
@@ -1673,23 +1923,33 @@ def performance():
             "doc/performance.md has %s for the copy code at k of %d; the rig" \
             " counts %s" % (said_costs.get(unit), unit, want)
         cells += 3
-    at = 0
-    for name, _, _, _ in EXAMPLES3:
-        rows = listed3[at:at + len(CALLS3)]
-        assert [row[0] for row in rows] == list(CALLS3), \
-            "doc/performance.md's DTX3 %s table does not list the %d rows %s" \
-            % (name, len(CALLS3), ", ".join(CALLS3))
-        for row in rows:
-            for column, one in enumerate(calls3[name]):
-                assert row[1 + column] == one[row[0]], \
-                    "doc/performance.md has %s for %s, DTX3 %s, column %d;" \
-                    " the rig counts %s" % (row[1 + column], row[0], name,
-                                            column + 1, one[row[0]])
-                cells += 1
-        at += len(CALLS3)
-    assert len(listed3) == at, \
-        "doc/performance.md lists %d DTX3 call rows, not %d" % (len(listed3), at)
-    print("  %d cells of doc/performance.md, each the figure the rig counts"
+    for variant, said, names, counted in ((3, listed3, CALLS3, calls3),
+                                          (7, listed7, CALLS7, calls7)):
+        at = 0
+        for name, _, _, _ in EXAMPLES3:
+            rows = said[at:at + len(names)]
+            assert [row[0] for row in rows] == list(names), \
+                "doc/performance.md's DTX%d %s table does not list the %d" \
+                " rows %s" % (variant, name, len(names), ", ".join(names))
+            for row in rows:
+                for column, one in enumerate(counted[name]):
+                    assert row[1 + column] == one[row[0]], \
+                        "doc/performance.md has %s for %s, DTX%d %s, column" \
+                        " %d; the rig counts %s" % (
+                            row[1 + column], row[0], variant, name,
+                            column + 1, one[row[0]])
+                    cells += 1
+            at += len(names)
+        assert len(said) == at, \
+            "doc/performance.md lists %d DTX%d call rows, not %d" % (
+                len(said), variant, at)
+    pair = ("A pair behind one index costs its caller %d cycles to read and"
+            " %d where the index is 0 (abi.md 2); from two slots the values"
+            " cost %d to read, and %d to test where both are 0." % pair_cost())
+    assert pair in " ".join(doc.split()), \
+        "doc/performance.md does not have the sentence: " + pair
+    cells += 4
+    print("  %d figures of doc/performance.md, each the figure the rig counts"
           % cells)
 
 
@@ -1773,11 +2033,27 @@ def main():
         except AssertionError as wrong:
             bad += 1
             print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX6 against DTX1 and DTX5, at a ring of 256 bytes")
+    print("DTX7, at a ring the writer finds and at 64 bytes")
+    for name, csv, width, repeat, unit, ring in at_rows(PACKED + MIXED):
+        try:
+            check(name, csv, 7, width, repeat, unit, ring)
+        except AssertionError as wrong:
+            bad += 1
+            print("  %-40s FAILED: %s" % (name, wrong))
+    print("DTX7, its refills, its groups and its calls")
+    for (name, csv, width, repeat, unit, ring, refill, groups, depth,
+         nests) in ROWS7:
+        try:
+            check(name, csv, 7, width, repeat, unit, ring, depth=depth,
+                  nests=nests, refill=refill, groups=groups)
+        except AssertionError as wrong:
+            bad += 1
+            print("  %-40s FAILED: %s" % (name, wrong))
+    print("DTX6 and DTX7 against DTX1 and DTX5, at a ring of 256 bytes")
     for name, csv, width, repeat, unit, ring in at256(ROUND + PACKED[-8:]):
         try:
             roundtrip(name, csv, width, repeat, unit, ring,
-                      variants=(1, 5, 6))
+                      variants=(1, 5, 6) if unit == 4 else (1, 5, 6, 7))
         except AssertionError as wrong:
             bad += 1
             print("  %-34s FAILED: %s" % (name, wrong))

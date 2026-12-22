@@ -1,13 +1,14 @@
 // Command dtx-blobs builds the 68000 images the packager combines from, one
 // file a build. doc/tools.md defines the tool.
 //
-// Sixty-seven of them. DTX0 reads a row as one run of bytes, so its code
+// Seventy-nine of them. DTX0 reads a row as one run of bytes, so its code
 // does not move with the width and one file is every DTX0 table's. DTX1
 // moves a value a column, so it has one a width. DTX2 and DTX3 each have one
 // a width and a build of the decoder built into it: a unit of 1, 2 or 4,
 // with the copy code and without. DTX4, DTX5 and DTX6 each have one a width
 // and a unit: MAAT has one build a unit, DTX5's keeps a stack of open
-// calls, and DTX6's is MAAT_fast.S.
+// calls, and DTX6's is MAAT_fast.S. DTX7 has one a width, a unit of 1 or 2
+// and a refill of 16 or 32 bytes: MAAT_rows.S.
 // This is the one step an assembler is needed for.
 //
 // The table each is assembled from is made here rather than read: the code
@@ -35,10 +36,11 @@ import (
 // tool. The Java and C# trees print the same text.
 const help = `dtx-blobs DIR [DIR..] [-aRMAC] [-tTEMPLATES]
 
-Builds the sixty-seven images from the 68k/ templates with rmac and writes
+Builds the seventy-nine images from the 68k/ templates with rmac and writes
 them into each DIR: DTX0, DTX1 at each width, DTX2 and DTX3 at each width
-and a unit of 1, 2 and 4, with the copy code and without, and DTX4, DTX5
-and DTX6 at each width and unit.
+and a unit of 1, 2 and 4, with the copy code and without, DTX4, DTX5 and
+DTX6 at each width and unit, and DTX7 at each width, a unit of 1 and 2, and
+a refill of 16 and 32 bytes.
 
   -aRMAC       the assembler (rmac, on the path)
   -tTEMPLATES  the directory the templates are read from (68k, or what
@@ -48,7 +50,7 @@ and DTX6 at each width and unit.
 Examples
 
   dtx-blobs build/68k
-      the sixty-seven images into build/68k, with the rmac on the path
+      the seventy-nine images into build/68k, with the rmac on the path
   dtx-blobs build/68k go/image/data -a/usr/local/bin/rmac
       into two directories, with that rmac
   dtx-blobs -t/src/dtx/68k build/68k
@@ -111,9 +113,9 @@ func (h plain) Pack(column []byte, unit, ring, loop int) ([]byte, error) {
 // seed returns a table that fixes the figures one build's assembly reads.
 // Any table of the kind does, since the code does not move with it: this
 // one is 64 rows of two columns at the build's width, at a ring of 960
-// where the build is packed, and 256 under DTX6. Under DTX3 to DTX6 a
-// column whose values are equal is written as its value, so the seed's two
-// columns count up and both are packed.
+// where the build is packed, 256 under DTX6 and 64 under DTX7. Under DTX3 to
+// DTX7 a column whose values are equal is written as its value, so the
+// seed's two columns count up and both are packed.
 func seed(build image.Build) ([]byte, error) {
 	const rows, columns = 64, 2
 	column := make([][]byte, columns)
@@ -141,6 +143,9 @@ func seed(build image.Build) ([]byte, error) {
 		return dtx.WriteDtx5(table, build.Unit, 960, 0, 1)
 	case dtx.DTX6:
 		return dtx.WriteDtx6(table, build.Unit, 1)
+	case dtx.DTX7:
+		return dtx.WriteDtx7(table, dtx.OptionsDtx7{Unit: build.Unit, Ring: 64,
+			Refill: build.Refill, Depth: 1})
 	default:
 		return dtx.WriteDtx4(table, build.Unit, 960, 0)
 	}

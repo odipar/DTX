@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Assumptions;
@@ -426,6 +427,52 @@ final class PackagerTest {
                 Packager.stateBytes(header, given),
                 "a ring a slot, and the 252 bytes init moves them on at most");
         assertEquals(252, Packager.ALIGNED, "a block on a long");
+    }
+
+    /**
+     * abi.md 3: 16 bytes, 26 a slot, 4 for each turn of a period past the
+     * last slot, or where the slots are P or more for each past P and one, 8
+     * for each of D frames a slot, the 254 bytes init moves the rings on at
+     * most, and rings of N bytes, 256 apart.
+     */
+    @Test
+    void aDtx7StateBlockHasTheTurnsOfAPeriodTheFramesAndTheRings() {
+        for (int[] c : new int[][] {{3, 16, 13}, {16, 16, 1}, {17, 16, 2},
+                {17, 32, 15}, {40, 32, 9}}) {
+            byte[] file = Dtx7.write(Csv.table(Rig.numbers(64, c[0]), 1),
+                    Dtx7.Options.DEFAULT.at(1, 96, c[1]));
+            Dtx.Header header = Dtx.header(file);
+            Packager.Packed given = Packager.given(file, header);
+            int d = Dtx7.payload(file).rows().depth();
+            assertEquals(c[1], Packager.period(header, given),
+                    "P is the rows of a refill");
+            assertEquals(256, Packager.stride(header, given),
+                    "the stride is 256 at a ring of 96");
+            int rings = 16 + 26 * c[0] + 4 * c[2] + 8 * c[0] * d;
+            assertEquals(rings, Packager.ring(header, given),
+                    c[0] + " slots at a refill of " + c[1]);
+            assertEquals(rings + 254 + 256 * (c[0] - 1) + 96,
+                    Packager.stateBytes(header, given),
+                    c[0] + " slots at a refill of " + c[1]);
+        }
+    }
+
+    @Test
+    void aDtx7ImageIsBuiltForOneRefill() {
+        Table table = Csv.table(Rig.numbers(64, 3), 1);
+        byte[] short_ = Dtx7.write(table, Dtx7.Options.DEFAULT.at(1, 64, 16));
+        byte[] long_ = Dtx7.write(table, Dtx7.Options.DEFAULT.at(1, 64, 32));
+        assertEquals(16, Dtx.getWord(Packager.image(short_),
+                Packager.FORMAT_AT + Packager.PERIOD_AT), "P of the image");
+        assertEquals("the code refills 32 rows a slot and the table was packed"
+                + " for 16", assertThrows(IllegalStateException.class,
+                        () -> Packager.combine(Packager.carriedCode(Dtx.DTX7, 1,
+                                1, false, 32), short_)).getMessage());
+        assertEquals("one image shares the period P, and the first table has"
+                + " 16 where another has 32",
+                assertThrows(IllegalStateException.class,
+                        () -> Packager.packaged(List.of(short_, long_)))
+                        .getMessage());
     }
 
     /**
