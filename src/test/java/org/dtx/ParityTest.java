@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
  * The three trees against each other, byte for byte.
  *
  * <p>One input has one output. Java, Go and C# write the same DTX files,
- * rewrite them the same way, build the same sixty-seven images and combine the
+ * rewrite them the same way, build the same seventy-nine images and combine the
  * same packages, so a caller who runs any one of them has the same bytes
  * at every step.
  *
@@ -222,6 +222,18 @@ class ParityTest {
                 List.of("-v6", "-w1", "-r100", "-k4"))) {
             same(argv.toString(), each("write", mixed, argv, "w"));
         }
+        // DTX7 has one MAAT file for the live columns, at a ring length the
+        // writer finds or -m names, and a value table a group.
+        for (List<String> argv : List.of(
+                List.of("-v7", "-w1"),
+                List.of("-v7", "-w2", "-k2", "-m64", "-d3"),
+                List.of("-v7", "-w1", "-r100", "-f32"),
+                List.of("-v7", "-w1", "-g1+3,2+4"),
+                List.of("-v7", "-w4", "-r0", "-m48", "-g0+1+3+4"))) {
+            same(argv.toString(), each("write", mixed, argv, "w"));
+        }
+        same("DTX7, every column constant", each("write", constant,
+                List.of("-v7", "-w2"), "w"));
         // A period multiple is flags bits 2 and 3, and a cap counts the
         // tokens of the period it makes.
         for (List<String> argv : List.of(
@@ -244,7 +256,9 @@ class ParityTest {
                 List.of("-v5", "-w1", "-d2", "-m64"),
                 List.of("-v5", "-w1", "-t3"),
                 List.of("-v5", "-w2", "-k2", "-m120"),
-                List.of("-v5", "-w1", "-r100", "-m120", "-t2"))) {
+                List.of("-v5", "-w1", "-r100", "-m120", "-t2"),
+                List.of("-v7", "-w1", "-m64"),
+                List.of("-v7", "-w2", "-k2", "-r100", "-d2", "-m64"))) {
             same(argv.toString(), each("write", nested, argv, "w"));
         }
         assertEquals(2, Dtx4.payload(Rig.write(work(), nested(), 5, 1, null,
@@ -305,6 +319,8 @@ class ParityTest {
         Files.write(five, Rig.write(work, nested(), 5, 1, null, 1, 96, false));
         Path six = work.resolve("six.dtx");
         Files.write(six, Rig.write(work, nested(), 6, 1, null, 1, 256, false));
+        Path seven = work.resolve("seven.dtx");
+        Files.write(seven, Rig.write(work, nested(), 7, 1, null, 1, 64, false));
         record Case(String name, Path in, List<String> flags, String out) {}
         for (Case one : List.of(
                 new Case("DTX1 to DTX2, k of 1", plain, List.of("-v2", "-k1", "-m960"), "r.dtx"),
@@ -329,7 +345,11 @@ class ParityTest {
                 new Case("DTX5 to DTX6", five, List.of("-v6"), "r.dtx"),
                 new Case("DTX6 to DTX6, D of 1", six, List.of("-d1"), "r.dtx"),
                 new Case("DTX6 to DTX5", six, List.of("-v5"), "r.dtx"),
-                new Case("DTX6 to text", six, List.of("-text"), "r.csv"))) {
+                new Case("DTX6 to text", six, List.of("-text"), "r.csv"),
+                new Case("DTX5 to DTX7, a group", five, List.of("-v7", "-g0+1"), "r.dtx"),
+                new Case("DTX7 to DTX7, D of 1", seven, List.of("-d1"), "r.dtx"),
+                new Case("DTX7 to DTX1", seven, List.of("-v1"), "r.dtx"),
+                new Case("DTX7 to text", seven, List.of("-text"), "r.csv"))) {
             same(one.name(), each("write", one.in(), one.flags(), one.out()));
         }
     }
@@ -392,7 +412,10 @@ class ParityTest {
                 new Case("DTX5, k of 2 at a width of 2", 5, 64, 2, 2, null, 2, 960, false),
                 new Case("DTX6, k of 1", 6, 64, 3, 1, null, 1, 256, false),
                 new Case("DTX6, k of 2 at a width of 2", 6, 64, 2, 2, null, 2, 256, false),
-                new Case("DTX6, k of 4 at a width of 4, repeating", 6, 64, 3, 4, 8, 4, 256, false))) {
+                new Case("DTX6, k of 4 at a width of 4, repeating", 6, 64, 3, 4, 8, 4, 256, false),
+                new Case("DTX7, k of 1", 7, 64, 3, 1, null, 1, 0, false),
+                new Case("DTX7, k of 2 at a width of 2", 7, 64, 2, 2, null, 2, 64, false),
+                new Case("DTX7, twenty columns", 7, 64, 20, 1, 8, 1, 96, false))) {
             Path src = work.resolve("p.dtx");
             Files.write(src, Rig.write(work, Rig.numbers(one.rows(), one.columns()),
                     one.variant(), one.width(), one.repeat(), one.unit(),
@@ -407,6 +430,9 @@ class ParityTest {
         Path six = work.resolve("n6.dtx");
         Files.write(six, Rig.write(work, nested(), 6, 1, null, 1, 256, false));
         same("DTX6, calls inside calls", each("package", six, List.of(), "p"));
+        Path seven = work.resolve("n7.dtx");
+        Files.write(seven, Rig.write(work, nested(), 7, 1, null, 1, 64, false));
+        same("DTX7, calls inside calls", each("package", seven, List.of(), "p"));
         // A period multiple of 2 and 4: the format block records P of Q
         // times C, and the state block follows.
         for (List<String> argv : List.of(List.of("-v3", "-w1", "-m240", "-period2"),
@@ -440,14 +466,15 @@ class ParityTest {
                 new Case("DTX3, three tables", 3, 2, 1, false),
                 new Case("DTX3, three tables with copies", 3, 2, 1, true),
                 new Case("DTX5, three tables", 5, 2, 1, false),
-                new Case("DTX6, three tables", 6, 2, 2, false))) {
+                new Case("DTX6, three tables", 6, 2, 2, false),
+                new Case("DTX7, three tables", 7, 2, 1, false))) {
             List<String> named = new ArrayList<>();
             int[] rows = {24, 40, 9};
             for (int i = 0; i < rows.length; i++) {
                 Path src = work.resolve("p" + i + ".dtx");
                 Files.write(src, Rig.write(work, Rig.numbers(rows[i], 3),
                         one.variant(), one.width(), null, one.unit(),
-                        one.variant() == Dtx.DTX6 ? Dtx4.RING6 : 960,
+                        one.variant() < Dtx.DTX6 ? 960 : 256,
                         one.copies()));
                 named.add(src.toString());
             }

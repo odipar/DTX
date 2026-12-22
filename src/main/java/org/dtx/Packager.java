@@ -76,6 +76,23 @@ public final class Packager {
      */
     static final int ALIGNED = 252;
 
+    /** What a DTX7 reader's state block contains before the turns of a
+     *  period (abi.md 3). */
+    static final int TURNS_AT7 = 16;
+
+    /** What the turn of a slot is in a DTX7 reader's state block. */
+    static final int ENTRY7 = 26;
+
+    /** What a turn that is a path alone is there. */
+    static final int PATH7 = 4;
+
+    /** What one frame of a slot's stack is there. */
+    static final int FRAME7 = 8;
+
+    /** The most bytes a DTX7 reader moves its rings on, to the next boundary
+     *  of 256. */
+    static final int ALIGNED7 = 254;
+
     /** The state block DTX0 and DTX1 need: the head, and one pointer. */
     static final int PLAIN = POINTER + 4;
 
@@ -85,27 +102,29 @@ public final class Packager {
     /**
      * What a packed payload defines: the ring, the unit, whether its
      * columns contain copies from the literal stream, whether its loop is
-     * replayed, the period multiple, 1 under DTX2, the columns with a ring
-     * and a decoder, under DTX5 and DTX6 the most calls open at once and
-     * the slots' depths summed, each 0 under every other variant, and under
-     * DTX2 where each data set begins.
+     * replayed, the period multiple, 1 under DTX2 and DTX7, the columns
+     * with a ring and a decoder, under DTX5 to DTX7 the most calls open at
+     * once and under DTX5 and DTX6 the slots' depths summed, each 0 under
+     * every other variant, under DTX7 the bytes of a refill, 0 under every
+     * other variant, and under DTX2 where each data set begins.
      */
     record Packed(int ring, int unit, boolean copies, boolean replayed,
-            int multiple, int live, int depth, int stacked, int[] at) {}
+            int multiple, int live, int depth, int stacked, int refill,
+            int[] at) {}
 
     /** What a table of a plain variant has: no ring, no unit, no decoder. */
     private static final Packed PLAIN_PAYLOAD =
-            new Packed(0, 0, false, false, 1, 0, 0, 0, new int[0]);
+            new Packed(0, 0, false, false, 1, 0, 0, 0, 0, new int[0]);
 
-    /** Whether {@code variant} packs its columns, DTX2 to DTX6. */
+    /** Whether {@code variant} packs its columns, DTX2 to DTX7. */
     static boolean packs(int variant) {
         return variant == Dtx.DTX2 || slots(variant);
     }
 
     /** Whether {@code variant} reads its live columns by slot, DTX3 to
-     *  DTX6. */
+     *  DTX7. */
     static boolean slots(int variant) {
-        return variant == Dtx.DTX3 || Dtx4.slots(variant);
+        return variant >= Dtx.DTX3 && variant <= Dtx.DTX7;
     }
 
     /** What the payload of a table of any variant defines. */
@@ -117,13 +136,21 @@ public final class Packager {
                 yield new Packed(payload.ring(), payload.unit(), false,
                         payload.replayed(), payload.multiple(), payload.live(),
                         header.variant() != Dtx.DTX4 ? payload.depth() : 0,
-                        payload.stacked(), new int[0]);
+                        payload.stacked(), 0, new int[0]);
+            }
+            case Dtx.DTX7 -> {
+                Dtx7.Payload payload = Dtx7.payload(file, header);
+                yield new Packed(payload.rows().ring(), payload.rows().unit(),
+                        false, false, 1, payload.live(),
+                        payload.rows().depth(), 0, payload.rows().refill(),
+                        new int[0]);
             }
             case Dtx.DTX3 -> {
                 Dtx3.Payload payload = Dtx3.payload(file, header);
                 yield new Packed(payload.ring(), payload.unit(),
                         payload.copies(), payload.replayed(),
-                        payload.multiple(), payload.live(), 0, 0, new int[0]);
+                        payload.multiple(), payload.live(), 0, 0, 0,
+                        new int[0]);
             }
             default -> PLAIN_PAYLOAD;
         };
@@ -165,17 +192,20 @@ public final class Packager {
             }
         }
         return new Packed(ring, unit, copies, replayed, 1, at.length, 0, 0,
-                at);
+                0, at);
     }
 
     /**
      * The period a table of these needs, the smallest of at least the
      * payload's period multiple times {@code C} that meets every rule of
-     * doc/abi.md 4.
+     * doc/abi.md 4, and under DTX7 the rows of a refill.
      *
      * @throws IllegalArgumentException naming the rule no period meets
      */
     static int period(Dtx.Header header, Packed packed) {
+        if (header.variant() == Dtx.DTX7) {
+            return packed.refill() / header.width();
+        }
         return period(header.rows(), header.repeat(), header.columns(),
                 header.width(), packed.ring(), packed.unit(),
                 packed.replayed(), packed.multiple());
@@ -253,17 +283,22 @@ public final class Packager {
     }
 
     /**
-     * The state block a packaged DTX2 to DTX6 reader needs, in bytes. A
+     * The state block a packaged DTX2 to DTX7 reader needs, in bytes. A
      * replayed payload adds a copy of the registers a column with a ring
      * behind the rings, where the reader puts them at the row its loop
      * begins (abi.md 4). DTX2 has a ring for every column; DTX3 to DTX6 for
      * their live columns alone. DTX5 and DTX6 add a stack of {@code D} open
      * calls a live column, before the rings, and DTX6 the {@link #ALIGNED}
-     * bytes its rings move on.
+     * bytes its rings move on. DTX7's rings are 256 bytes apart at every
+     * {@code N}, so the last of them ends the block.
      */
     static int stateBytes(Dtx.Header header, Packed packed) {
         if (!packs(header.variant())) {
             return stateBytes();
+        }
+        if (header.variant() == Dtx.DTX7) {
+            return ring(header, packed) + ALIGNED7
+                    + Dtx7.STRIDE * (packed.live() - 1) + packed.ring();
         }
         return ring(header, packed) + packed.ring() * packed.live()
                 + (packed.replayed() ? SAVED * packed.live() : 0)
@@ -274,15 +309,16 @@ public final class Packager {
      * The stride from one column's value to the next, in the row an advance
      * points at: the width under DTX0, where a row's values are one after
      * another; the length of a column under DTX1, where the columns lie at
-     * one stride; and {@code N} under DTX2, where every column has a ring of
-     * that size; under DTX3 {@code N} as well, the stride from one live
-     * column's ring to the next. {@code DTX_metadata} reports it, out of the
-     * format block.
+     * one stride; {@code N} under DTX2, where every column has a ring of
+     * that size; under DTX3 to DTX6 {@code N} as well, the stride from one
+     * live column's ring to the next; and 256 under DTX7.
+     * {@code DTX_metadata} reports it, out of the format block.
      */
     static int stride(Dtx.Header header, Packed packed) {
         return switch (header.variant()) {
             case Dtx.DTX0 -> header.width();
             case Dtx.DTX1 -> Dtx1.stride(header.rows(), header.width());
+            case Dtx.DTX7 -> Dtx7.STRIDE;
             default -> packed.ring();
         };
     }
@@ -298,9 +334,18 @@ public final class Packager {
      * and the one every idle turn reads, and under DTX5 and DTX6 behind
      * those and a stack a live column of as many open calls as its depth
      * (abi.md 3). A DTX6 reader moves them on to the next boundary of 256,
-     * at most {@link #ALIGNED} bytes.
+     * at most {@link #ALIGNED} bytes. Under DTX7 they are behind the turns of
+     * a period, an entry a slot and a path for each other turn, and
+     * {@code D} frames a slot, and a reader moves them on at most
+     * {@link #ALIGNED7} bytes.
      */
     static int ring(Dtx.Header header, Packed packed) {
+        if (header.variant() == Dtx.DTX7) {
+            int paths = period(header, packed) - packed.live();
+            return TURNS_AT7 + ENTRY7 * packed.live()
+                    + PATH7 * (paths > 0 ? paths : 1 - paths)
+                    + FRAME7 * packed.live() * packed.depth();
+        }
         return decoders() + STATE * (slots(header.variant())
                 ? packed.live() + 1 : period(header, packed))
                 + CALL * packed.stacked();
@@ -329,7 +374,7 @@ public final class Packager {
         int variant = header.variant();
         if (variant != Dtx.DTX0 && variant != Dtx.DTX1 && !packs(variant)) {
             throw new IllegalArgumentException(
-                    "the variant is 0 to 6, not " + variant);
+                    "the variant is 0 to 7, not " + variant);
         }
         int width = header.width();
         int rows = header.rows();
@@ -359,14 +404,18 @@ public final class Packager {
         if (!packs(variant)) {
             // Nothing parks a6 under the plain variants, so the payload
             // init was seeded on is in that long instead, which a jump
-            // reaches (abi.md 3). Under DTX2 to DTX6 the template names it.
+            // reaches (abi.md 3). Under DTX2 to DTX6 the template names it,
+            // and a DTX7 reader finds it out of the header.
             out.append(equ("DTX_PAYLOAD", PARK));
         }
         out
                 .append("\n; What the code reads at assembly time.\n")
                 .append(equ("DTX_WIDTH", width));
-        if (Dtx4.slots(variant)) {
+        if (variant >= Dtx.DTX4) {
             out.append(equ("MAAT_UNIT", packed.unit()));
+            if (variant == Dtx.DTX7) {
+                out.append(equ("MAAT_REFILL", packed.refill()));
+            }
         } else if (packs(variant)) {
             out.append(equ("ST4_UNIT", packed.unit()));
         }
@@ -442,11 +491,18 @@ public final class Packager {
     /**
      * The file the code for one build is in. A build assembles to one
      * code for any table it reads: DTX0 one, DTX1 one a width, DTX2 and DTX3
-     * one a width, a unit and the copy code or not, and DTX4, DTX5 and DTX6
-     * one a width and a unit.
+     * one a width, a unit and the copy code or not, DTX4, DTX5 and DTX6
+     * one a width and a unit, and DTX7 one a width, a unit and a refill.
      */
     public static String carriedName(int variant, int width, int unit,
             boolean copies) {
+        return carriedName(variant, width, unit, copies, 0);
+    }
+
+    /** The same, of a build for a refill of {@code refill} bytes, 0 under
+     *  every variant but DTX7. */
+    public static String carriedName(int variant, int width, int unit,
+            boolean copies, int refill) {
         if (variant == Dtx.DTX0) {
             // DTX0 reads a row as one run of bytes, and the move that run
             // needs comes from the row's bytes: its code does not move with
@@ -455,7 +511,8 @@ public final class Packager {
         }
         return packs(variant)
                 ? "DTX" + variant + "-w" + width + "-k" + unit
-                        + (copies ? "-copies" : "") + ".bin"
+                        + (copies ? "-copies" : "")
+                        + (refill > 0 ? "-f" + refill : "") + ".bin"
                 : "DTX1-w" + width + ".bin";
     }
 
@@ -466,7 +523,14 @@ public final class Packager {
      */
     public static byte[] carriedCode(int variant, int width, int unit,
             boolean copies) {
-        String name = carriedName(variant, width, unit, copies);
+        return carriedCode(variant, width, unit, copies, 0);
+    }
+
+    /** The same, of a build for a refill of {@code refill} bytes, 0 under
+     *  every variant but DTX7. */
+    public static byte[] carriedCode(int variant, int width, int unit,
+            boolean copies, int refill) {
+        String name = carriedName(variant, width, unit, copies, refill);
         try (InputStream in =
                      Packager.class.getResourceAsStream(CARRIED + name)) {
             if (in == null) {
@@ -486,13 +550,15 @@ public final class Packager {
      * it, and what it read is in the format block: zeroing those six
      * makes the file a function of the template alone, and makes code shipped
      * without a combine read a state block of zero bytes rather than some
-     * other table's.
+     * other table's. A DTX7 build is for one refill, so it keeps its period.
      */
     static void blank(byte[] code) {
         Dtx.putLong(code, FORMAT_AT + STATE_BYTES, 0);
         Dtx.putLong(code, FORMAT_AT + TABLE_AT, 0);
         Dtx.putWord(code, FORMAT_AT + ROWBYTES_AT, 0);
-        Dtx.putWord(code, FORMAT_AT + PERIOD_AT, 0);
+        if (code[FORMAT_AT + 3] != Dtx.DTX7) {
+            Dtx.putWord(code, FORMAT_AT + PERIOD_AT, 0);
+        }
         Dtx.putWord(code, FORMAT_AT + RING_AT, 0);
         Dtx.putLong(code, FORMAT_AT + STRIDE_AT, 0);
     }
@@ -565,9 +631,10 @@ public final class Packager {
      *
      * <p>The code is the same bytes any table that follows it, so a
      * combine writes the six fields the first table defines. It checks
-     * the three it cannot write: the variant, the width the code reads
-     * values at, and under DTX2 the unit the decoder built into the code
-     * decodes at. Every table past the first meets the first as well, on
+     * the ones it cannot write: the variant, the width the code reads
+     * values at, under DTX2 to DTX7 the unit the decoder built into the code
+     * decodes at, and under DTX7 the period. Every table past the first
+     * meets the first as well, on
      * the figures an image defines once (doc/abi.md 1): the variant, the
      * width, the unit and, under DTX2, {@code P} and {@code N}.
      *
@@ -634,6 +701,14 @@ public final class Packager {
                     + width + " bytes and the table's are "
                     + header.width());
         }
+        // A DTX7 build has its period in the block, the rows of the refill
+        // it was built for.
+        int built = Dtx.getWord(code, FORMAT_AT + PERIOD_AT);
+        if (variant == Dtx.DTX7 && built != period(header, given)) {
+            throw new IllegalStateException("the code refills " + built
+                    + " rows a slot and the table was packed for "
+                    + period(header, given));
+        }
         int rowBytes = header.rowBytes();
         // Each table's column table is immediately before it, and the
         // pair begins on a long: init reaches the records at the header
@@ -686,10 +761,10 @@ public final class Packager {
     }
 
     /** One image defines the variant, the width, the unit and, under DTX2
-     *  to DTX6, {@code P} once, and under DTX2 {@code N} and the copies
+     *  to DTX7, {@code P} once, and under DTX2 {@code N} and the copies
      *  flag (doc/abi.md 1), so every table past the first meets what the
-     *  first defines. Under DTX3 to DTX6 each table defines its ring, under
-     *  DTX5 and DTX6 its {@code D}, and under DTX3 a table without copies
+     *  first defines. Under DTX3 to DTX7 each table defines its ring, under
+     *  DTX5 to DTX7 its {@code D}, and under DTX3 a table without copies
      *  reads through the copy code.
      *
      *  @throws IllegalStateException naming the figure two tables differ on
@@ -724,11 +799,12 @@ public final class Packager {
     /**
      * The image, combined from the code in this repository.
      *
-     * <p>The file defines which of the sixty-seven it needs: the variant,
-     * the width every value is written in, under DTX2 to DTX6 the unit its
-     * columns are packed at, and under DTX2 and DTX3 whether they contain
-     * copies from the literal stream (R5.10, R8.7). No word from a caller
-     * enters it, so no word can differ from the bytes.
+     * <p>The file defines which of the seventy-nine it needs: the variant,
+     * the width every value is written in, under DTX2 to DTX7 the unit its
+     * columns are packed at, under DTX2 and DTX3 whether they contain copies
+     * from the literal stream (R5.10, R8.7), and under DTX7 the bytes of a
+     * refill. No word from a caller enters it, so no word can differ from
+     * the bytes.
      */
     public static byte[] image(byte[] file) {
         return packaged(List.of(file)).image();
@@ -764,7 +840,7 @@ public final class Packager {
             }
         }
         return combine(carriedCode(header.variant(), header.width(),
-                given.unit(), copies), files, copies);
+                given.unit(), copies, given.refill()), files, copies);
     }
 
     /**

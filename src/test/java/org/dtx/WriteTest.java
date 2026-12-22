@@ -146,6 +146,45 @@ final class WriteTest {
     }
 
     @Test
+    void aDtx7FileIsWrittenWithItsRefillAndItsGroups(@TempDir Path work)
+            throws Exception {
+        Path text = work.resolve("t.csv");
+        Files.writeString(text, Rig.numbers(64, 5));
+        Path out = work.resolve("t.dtx");
+        write(text, out, "-v7", "-k2", "-m96", "-f32", "-g0+1,2+3+4");
+        byte[] file = Files.readAllBytes(out);
+        Dtx7.Payload payload = Dtx7.payload(file);
+        assertEquals(2, payload.rows().unit(), "k");
+        assertEquals(96, payload.rows().ring(), "N");
+        assertEquals(32, payload.rows().refill(), "F");
+        assertEquals("[[0, 1], [2, 3, 4]]",
+                java.util.Arrays.deepToString(payload.slots()), "the groups");
+        assertEquals(Dtx.read(file), Csv.table(Rig.numbers(64, 5), 1),
+                "the table");
+        // A flag of another variant is a wrong call, and the tool exits 2.
+        for (String[] flags : new String[][] {
+                {"-v7", "-t3", "-t3: a cap goes with DTX4 and DTX5, and DTX7"
+                        + " is written without one"},
+                {"-v7", "-period2", "-period2: a period multiple goes with"
+                        + " DTX3 to DTX6, and -f sets the refill of DTX7"},
+                {"-v5", "-f16", "-f16: a refill of 16 or 32 bytes goes with"
+                        + " DTX7"},
+                {"-v5", "-g0+1", "-g: groups go with DTX7"},
+                {"-v7", "-g0+x", "dtx-write does not read -g0+x"}}) {
+            List<String> argv = new ArrayList<>(List.of("java", "-cp",
+                    Rig.root().resolve("target/classes").toString(),
+                    "org.dtx.Write", flags[0], flags[1]));
+            Process ran = new ProcessBuilder(argv).directory(Rig.root().toFile())
+                    .redirectInput(text.toFile()).redirectOutput(out.toFile())
+                    .start();
+            String said = new String(ran.getErrorStream().readAllBytes(),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(2, ran.waitFor(), "dtx-write " + flags[1]);
+            assertEquals(flags[2], said.strip(), "dtx-write " + flags[1]);
+        }
+    }
+
+    @Test
     void thePeriodMultipleReachesADtx3ToDtx5Payload(@TempDir Path work)
             throws IOException {
         // -period opens with -p, the packer's flag, and is read before it:

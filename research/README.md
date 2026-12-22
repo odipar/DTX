@@ -3,8 +3,8 @@
 The bench of [doc/research.md](../doc/research.md): packed bytes and 68000
 cycles of ST4, of MinYMiser and of MAAT on YM2149 register dumps, at rings
 of 32 to 1024 bytes a column. It is not part of a DTX reader or of the
-build. It also measures DTX5 and DTX6 on the same dumps for the last
-section of [doc/performance.md](../doc/performance.md).
+build. It also measures DTX5 to DTX7 on the same dumps for the last section
+of [doc/performance.md](../doc/performance.md).
 
 | file | what it is |
 |---|---|
@@ -25,15 +25,16 @@ section of [doc/performance.md](../doc/performance.md).
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py wide
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py delta
     YM_CORPUS=<directory of .ym dumps> python3 research/bench.py nest
-    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py dtx
+    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py dtx [variant ..]
     python3 research/bench.py tables
     python3 research/bench.py claims
     python3 research/bench.py check
 
 `wide` measures the part of `run` that is the tables of words and of longs,
 `delta` the part that is the columns as deltas, `nest` the part that is
-calls inside the span of a call, and `dtx` the part that is DTX5 and DTX6
-read by the 68000 reader of `68k/`. `run` needs Python 3 with numpy and
+calls inside the span of a call, and `dtx` the part that is DTX5 to DTX7
+read by the 68000 reader of `68k/`, or of those variants alone where the
+call has some. `run` needs Python 3 with numpy and
 unicorn, rmac on the path, and the Java classes of this repository built,
 for the packager. The dumps are not in this repository: the twelve the
 documents measure are every 45th by name of the 517 in `ym_example` of

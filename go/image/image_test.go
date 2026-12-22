@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// A build with the images contains all sixty-seven, and each is the bytes
+// A build with the images contains all seventy-nine, and each is the bytes
 // the Maven build wrote. A tree built without them does not contain one,
 // which is the other whole state: half of them would be a build gone wrong.
 func TestContainsEveryImageOrNone(t *testing.T) {
@@ -19,7 +19,7 @@ func TestContainsEveryImageOrNone(t *testing.T) {
 	}
 	name := map[string]bool{}
 	for _, build := range Builds() {
-		bytes := Read(build.Variant, build.Width, build.Unit, build.Copies)
+		bytes := build.Read()
 		if name[build.Name()] {
 			t.Fatalf("two builds name %s", build.Name())
 		}
@@ -48,26 +48,32 @@ func TestContainsEveryImageOrNone(t *testing.T) {
 			t.Fatalf("%s reads values of %d bytes, not %d",
 				build.Name(), got, want)
 		}
+		// A DTX7 build has the rows of its refill at +14, and every other a
+		// zero the packager writes over.
+		if got := int(bytes[16+15]); got != build.Refill/build.Width {
+			t.Fatalf("%s has a period of %d, not %d", build.Name(), got,
+				build.Refill/build.Width)
+		}
 	}
-	if len(name) != 67 {
+	if len(name) != 79 {
 		t.Fatalf("%d builds, not the DTX0, three DTX1, eighteen DTX2,"+
-			" eighteen DTX3, nine DTX4, nine DTX5 and nine DTX6 there are",
-			len(name))
+			" eighteen DTX3, nine DTX4, nine DTX5, nine DTX6 and twelve DTX7"+
+			" there are", len(name))
 	}
 }
 
-// No two of the sixty-seven are one bytes. A build is a variant, a width and
-// a decoder, and each of the three moves the code: two builds that assembled
-// to the same bytes would be one build named twice.
+// No two of the seventy-nine are one bytes. A build is a variant, a width, a
+// decoder and under DTX7 a refill, and each of them moves the code: two
+// builds that assembled to the same bytes would be one build named twice.
 func TestNoTwoImagesAreTheSameBytes(t *testing.T) {
 	if Embedded() == 0 {
 		t.Skip("this build does not contain images: run mvn process-classes")
 	}
 	builds := Builds()
 	for i, one := range builds {
-		first := Read(one.Variant, one.Width, one.Unit, one.Copies)
+		first := one.Read()
 		for _, other := range builds[i+1:] {
-			second := Read(other.Variant, other.Width, other.Unit, other.Copies)
+			second := other.Read()
 			if string(first) == string(second) {
 				t.Fatalf("%s and %s are the same %d bytes",
 					one.Name(), other.Name(), len(first))
@@ -92,7 +98,7 @@ func TestTheEmbeddedImagesAreWhatTheBuildReleases(t *testing.T) {
 		if err != nil {
 			t.Fatalf("no %s in build/68k: %v", build.Name(), err)
 		}
-		got := Read(build.Variant, build.Width, build.Unit, build.Copies)
+		got := build.Read()
 		if string(got) != string(want) {
 			t.Fatalf("%s is %d bytes carried and %d released",
 				build.Name(), len(got), len(want))

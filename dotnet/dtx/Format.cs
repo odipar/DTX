@@ -34,6 +34,11 @@ public static class Format
     /// MAAT stream of version 4 through a ring of 256 bytes.</summary>
     public const int Dtx6 = 6;
 
+    /// <summary>The variant byte of a table with a constant column as its
+    /// value, and the live columns in one MAAT file of version 5, a group of
+    /// them behind one slot.</summary>
+    public const int Dtx7 = 7;
+
     /// <summary>The three bytes a file opens with.</summary>
     public static readonly byte[] Magic = { (byte)'D', (byte)'T', (byte)'X' };
 

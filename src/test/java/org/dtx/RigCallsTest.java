@@ -33,8 +33,8 @@ import org.junit.jupiter.api.Test;
  * <p>It also runs the rig whole: every variant and width against the
  * 68000 reader, the round trip from the text to the 68000 and back, several
  * tables in one image, copies at a small ring, and the cells of
- * performance.md the rig counts. The whole run was left to a hand as
- * minutes of emulation; it is about four of them.
+ * performance.md the rig counts. The whole run is about an hour of
+ * emulation in one process, close to half of it in the tables of DTX6.
  */
 final class RigCallsTest {
 
@@ -59,6 +59,8 @@ final class RigCallsTest {
             "    assert len(written) > 16, 'DTX%d came back empty' % v",
             "    assert written[3] == v, 'DTX%d has another variant' % v",
             "    assert written[14] == 2, 'DTX%d has another width' % v",
+            "written = rig.write_table(csv, 7, 2, ring=0, refill=16, groups='0+1')",
+            "assert written[3] == 7, 'DTX7 has another variant'",
             "blobs = [rig.write_table(csv, 1, 2) for _ in range(2)]",
             "image, at = rig.package_many(blobs)",
             "assert len(image) > 0, 'the packager wrote an empty image'",

@@ -46,9 +46,9 @@ before what it describes, and what things are called comes before both.
 
 - **R2.1** A **variant** is one way of laying the rows out, and the only
   thing two layouts of one table differ in (R1.3).
-- **R2.2** **DTX0** to **DTX6** are the variants this specification
-  defines, in R3, R4, R5, R8, R9, R10 and R11. A later
-  variant gets the next number, and **DTXN** names one of those.
+- **R2.2** **DTX0** to **DTX7** are the variants this specification defines,
+  in R3, R4, R5, R8, R9, R10, R11 and R12. A later variant gets the next
+  number, and **DTXN** names one of those.
 - **R2.3** A table defines which variant it is, and a reader which variants
   it reads. Where either defines it is SPEC.md's.
 - **R2.4** A variant's number is fixed once assigned, and a later
@@ -133,15 +133,15 @@ otherwise.
 - **R6.4** `RR` names a row of the table, 0 to `R` minus one, or is `R`
   itself where the table does not repeat.
 - **R6.5** Where a table breaks any of these, or R5.6 or R8.9, or its
-  payload's data sets do not declare its `k` and ST4's format version 7, a
-  reader reports it and does not read further. What it reports is
-  SPEC.md's.
+  payload's data sets do not declare its `k` and ST4's format version 7, or
+  its MAAT file does not declare MAAT's format version 5 (R12.1), a reader
+  reports it and does not read further. What it reports is SPEC.md's.
 
 ## R7. Not yet required
 
-What R1 to R6, R8 and R9 do not yet define. Each is open, and none of it
-is fixed by [doc/SPEC.md](SPEC.md), which defines the format R1 to R6, R8
-and R9 require.
+What R1 to R6 and R8 to R12 do not yet define. Each is open, and none of it
+is fixed by [doc/SPEC.md](SPEC.md), which defines the format R1 to R6 and R8
+to R12 require.
 
 - Whether a table defines its length, and whether a reader needs one to
   read it.
@@ -234,3 +234,26 @@ and R9 require.
   of a fixed budget of units (abi.md 7).
 - **R11.3** A reader replays a loop as under DTX5 (R10.3): at version 4 no
   call is open at the rewind point.
+
+## R12. DTX7
+
+- **R12.1** A constant column written once (R8.1, R8.5), and the live columns
+  in one MAAT file of format version 5, whose columns are the slots.
+- **R12.2** Live columns whose values change in the same rows may be a group
+  behind one slot. The slot has an index a row, and the payload a table of
+  the values that occur together, 256 entries at most. A reader decodes one
+  slot in place of two to sixteen columns, and a caller tests one index in
+  place of their values.
+- **R12.3** Entry 0 of a group's table is zero, so an index of 0 marks a row
+  where every column of the group is 0.
+- **R12.4** One unit `k` for a payload, 1 or 2, one ring size `N`, one depth
+  `D` and one refill of 16 or 32 bytes, all in the header of the MAAT file.
+- **R12.5** `N` is from two refills to 256 bytes, and a reader's rings are at
+  a stride of 256 at every `N`. Each table defines its `N`, so a caller reads
+  two tables of different rings at one stride.
+- **R12.6** `R` times the width divides by `k`, and so does `RR` times the
+  width where `RR` is below `R` (R8.9).
+- **R12.7** A loop is of any length and is in the streams: each goes back to
+  `RR` by itself, so a reader does not save a decoder.
+- **R12.8** Fewer cycles a row than any packed variant before it, within the
+  bytes of DTX6 at the same `k`, which DTX7 is for.

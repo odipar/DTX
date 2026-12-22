@@ -3,6 +3,7 @@ package org.dtx;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -43,6 +44,8 @@ public final class Write {
         String copies = "";
         int cap = 0;
         int multiple = 1;
+        int refill = 0;
+        List<int[]> groups = List.of();
         boolean toText = false;
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
@@ -52,7 +55,7 @@ public final class Write {
                 // DTX4 and DTX5: the most tokens a refill of P rows reads
                 cap = number(arg);
             } else if (arg.startsWith("-d")) {
-                // DTX5 and DTX6: the most calls open at once
+                // DTX5 to DTX7: the most calls open at once
                 depth = number(arg);
             } else if (arg.startsWith("-v")) {
                 variant = number(arg);
@@ -75,6 +78,12 @@ public final class Write {
                 multiple = number(arg, 7);
             } else if (arg.startsWith("-p")) {
                 packer = arg.substring(2);
+            } else if (arg.startsWith("-f")) {
+                // DTX7: the bytes of a refill
+                refill = number(arg);
+            } else if (arg.startsWith("-g")) {
+                // DTX7: the columns that share a slot
+                groups = groups(arg);
             } else {
                 notRead(arg);
                 return;
@@ -115,6 +124,7 @@ public final class Write {
             ring = switch (variant) {
                 case Dtx.DTX5 -> 96;
                 case Dtx.DTX6 -> Dtx4.RING6;
+                case Dtx.DTX7 -> 0; // the writer finds one
                 default -> 960;
             };
         }
@@ -131,6 +141,30 @@ public final class Write {
                 System.exit(2);
                 return;
             }
+        }
+        if (variant == Dtx.DTX7 && !toText) {
+            if (cap > 0) {
+                System.err.println("-t" + cap + ": a cap goes with DTX4 and"
+                        + " DTX5, and DTX7 is written without one");
+                System.exit(2);
+                return;
+            }
+            if (multiple != 1) {
+                System.err.println("-period" + multiple + ": a period multiple"
+                        + " goes with DTX3 to DTX6, and -f sets the refill of"
+                        + " DTX7");
+                System.exit(2);
+                return;
+            }
+        } else if (refill != 0) {
+            System.err.println("-f" + refill + ": a refill of 16 or 32 bytes"
+                    + " goes with DTX7");
+            System.exit(2);
+            return;
+        } else if (!groups.isEmpty()) {
+            System.err.println("-g: groups go with DTX7");
+            System.exit(2);
+            return;
         }
         byte[] out;
         if (toText) {
@@ -151,8 +185,10 @@ public final class Write {
                 case Dtx.DTX5 -> Dtx4.write5(table, unit, ring, cap, depth,
                         multiple);
                 case Dtx.DTX6 -> Dtx4.write6(table, unit, depth, multiple);
+                case Dtx.DTX7 -> Dtx7.write(table, new Dtx7.Options(unit,
+                        ring, refill, depth, groups));
                 default -> throw new IllegalArgumentException(
-                        "the variant is 0 to 6, not " + variant);
+                        "the variant is 0 to 7, not " + variant);
             };
         }
         System.out.write(out);
@@ -166,14 +202,46 @@ public final class Write {
                 + " width %d, RR=%d%s%n",
                 toText ? "text" : "DTX" + variant, out.length,
                 table.rows(), table.columns(), table.width(), table.repeat(),
-                (!toText && Packager.packs(variant)
-                        ? ", k=" + unit + ", N=" + ring : "")
-                + (!toText && variant >= Dtx.DTX4 && cap > 0
-                        ? ", cap=" + cap : "")
-                + (!toText && variant >= Dtx.DTX3 && multiple > 1
-                        ? ", Q=" + multiple : "")
-                + (!toText && variant >= Dtx.DTX5
-                        ? ", D=" + Dtx4.payload(out).depth() : ""));
+                toText ? "" : packing(out, variant, unit, ring, cap, multiple));
+    }
+
+    /** The figures a packed variant's report ends with. */
+    private static String packing(byte[] file, int variant, int unit,
+            int ring, int cap, int multiple) {
+        if (variant == Dtx.DTX7) {
+            Dtx7.Payload payload = Dtx7.payload(file);
+            return ", k=" + unit + ", N=" + payload.rows().ring()
+                    + ", F=" + payload.rows().refill() + ", L="
+                    + payload.live() + ", G=" + payload.groups() + ", D="
+                    + payload.rows().depth();
+        }
+        return (Packager.packs(variant) ? ", k=" + unit + ", N=" + ring : "")
+                + (variant >= Dtx.DTX4 && cap > 0 ? ", cap=" + cap : "")
+                + (variant >= Dtx.DTX3 && multiple > 1 ? ", Q=" + multiple
+                        : "")
+                + (variant >= Dtx.DTX5
+                        ? ", D=" + Dtx4.payload(file).depth() : "");
+    }
+
+    /**
+     * The groups {@code -g} lists: the columns of each joined by {@code +},
+     * and the groups by a comma.
+     */
+    private static List<int[]> groups(String arg) {
+        List<int[]> out = new ArrayList<>();
+        for (String group : arg.substring(2).split(",", -1)) {
+            String[] one = group.split("\\+", -1);
+            int[] columns = new int[one.length];
+            for (int i = 0; i < one.length; i++) {
+                try {
+                    columns[i] = Integer.parseInt(one[i]);
+                } catch (NumberFormatException notANumber) {
+                    notRead(arg);
+                }
+            }
+            out.add(columns);
+        }
+        return out;
     }
 
     /** Whether {@code file} opens with {@code DTX}. */

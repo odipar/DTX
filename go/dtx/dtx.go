@@ -20,6 +20,8 @@ const (
 	// version 3
 	DTX6 = 6 // DTX5's layout, every live column a MAAT stream of version
 	// 4 through a ring of 256 bytes
+	DTX7 = 7 // a constant column as its value, and the live columns in
+	// one MAAT file of version 5, a group of them behind one slot
 )
 
 // Magic is the three bytes a file opens with.

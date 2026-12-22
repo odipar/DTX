@@ -102,7 +102,8 @@ public static class Tools
             return 0;
         }
         int variant = -1, repeat = -1, unit = 1, ring = -1, cap = 0;
-        int depth = Dtx4.Depth, multiple = 1;
+        int depth = Dtx4.Depth, multiple = 1, refill = 0;
+        var groups = new List<int[]>();
         string width = "", packer = "", copies = "";
         bool toText = false;
         foreach (string arg in args)
@@ -110,7 +111,7 @@ public static class Tools
             if (arg == "-text") toText = true;
             // DTX4 and DTX5: the most tokens a refill of P rows reads
             else if (arg.StartsWith("-t", StringComparison.Ordinal)) cap = Number(arg);
-            // DTX5 and DTX6: the most calls open at once
+            // DTX5 to DTX7: the most calls open at once
             else if (arg.StartsWith("-d", StringComparison.Ordinal)) depth = Number(arg);
             else if (arg.StartsWith("-v", StringComparison.Ordinal)) variant = Number(arg);
             else if (arg.StartsWith("-w", StringComparison.Ordinal)) width = arg;
@@ -125,6 +126,9 @@ public static class Tools
             // Read before -p, which it opens with.
             else if (arg.StartsWith("-period", StringComparison.Ordinal)) multiple = Number(arg, 7);
             else if (arg.StartsWith("-p", StringComparison.Ordinal)) packer = arg[2..];
+            // DTX7: the bytes of a refill, and the columns that share a slot
+            else if (arg.StartsWith("-f", StringComparison.Ordinal)) refill = Number(arg);
+            else if (arg.StartsWith("-g", StringComparison.Ordinal)) groups = Groups(arg);
             else
             {
                 Console.Error.WriteLine($"dtx-write does not read {arg}");
@@ -176,6 +180,7 @@ public static class Tools
             {
                 Format.Dtx5 => 96,
                 Format.Dtx6 => Dtx4.Ring6,
+                Format.Dtx7 => 0, // the writer finds one
                 _ => 960,
             };
         }
@@ -194,6 +199,33 @@ public static class Tools
                 return 2;
             }
         }
+        if (variant == Format.Dtx7 && !toText)
+        {
+            if (cap > 0)
+            {
+                Console.Error.WriteLine($"-t{cap}: a cap goes with DTX4 and"
+                        + " DTX5, and DTX7 is written without one");
+                return 2;
+            }
+            if (multiple != 1)
+            {
+                Console.Error.WriteLine($"-period{multiple}: a period multiple"
+                        + " goes with DTX3 to DTX6, and -f sets the refill of"
+                        + " DTX7");
+                return 2;
+            }
+        }
+        else if (refill != 0)
+        {
+            Console.Error.WriteLine($"-f{refill}: a refill of 16 or 32 bytes goes"
+                    + " with DTX7");
+            return 2;
+        }
+        else if (groups.Count != 0)
+        {
+            Console.Error.WriteLine("-g: groups go with DTX7");
+            return 2;
+        }
         byte[] out_ = toText ? Encoding.UTF8.GetBytes(Csv.Text(table)) : variant switch
         {
             Format.Dtx0 => Variants.WriteDtx0(table),
@@ -209,20 +241,50 @@ public static class Tools
             Format.Dtx4 => Dtx4.Write(table, unit, ring, cap, multiple),
             Format.Dtx5 => Dtx4.Write5(table, unit, ring, cap, depth, multiple),
             Format.Dtx6 => Dtx4.Write6(table, unit, depth, multiple),
+            Format.Dtx7 => Dtx7.Write(table, new Dtx7.Options(unit, ring, refill,
+                    depth, groups)),
             _ => throw new ArgumentException(
-                    $"the variant is 0 to 6, not {variant}"),
+                    $"the variant is 0 to 7, not {variant}"),
         };
         Write(out_);
-        string packing = (!toText && Pack.Packs(variant)
-                ? $", k={unit}, N={ring}" : "")
-                + (!toText && variant >= Format.Dtx4 && cap > 0 ? $", cap={cap}" : "")
-                + (!toText && variant >= Format.Dtx3 && multiple > 1 ? $", Q={multiple}" : "")
-                + (!toText && variant >= Format.Dtx5
-                        ? $", D={Dtx4.ReadPayload(out_).Depth}" : "");
+        string packing = toText ? ""
+                : Packing(out_, variant, unit, ring, cap, multiple);
         Console.Error.WriteLine($"{(toText ? "text" : $"DTX{variant}")}"
                 + $" {out_.Length} bytes, {table.Rows} rows, {table.Columns}"
                 + $" columns, width {table.Width}, RR={table.Repeat}{packing}");
         return 0;
+    }
+
+    /// <summary>The figures a packed variant's report ends with.</summary>
+    private static string Packing(byte[] file, int variant, int unit, int ring,
+            int cap, int multiple)
+    {
+        if (variant == Format.Dtx7)
+        {
+            Dtx7.Payload payload = Dtx7.ReadPayload(file);
+            return $", k={unit}, N={payload.Rows.Ring}, F={payload.Rows.Refill},"
+                    + $" L={payload.Live}, G={payload.Groups},"
+                    + $" D={payload.Rows.Depth}";
+        }
+        return (Pack.Packs(variant) ? $", k={unit}, N={ring}" : "")
+                + (variant >= Format.Dtx4 && cap > 0 ? $", cap={cap}" : "")
+                + (variant >= Format.Dtx3 && multiple > 1 ? $", Q={multiple}" : "")
+                + (variant >= Format.Dtx5
+                        ? $", D={Dtx4.ReadPayload(file).Depth}" : "");
+    }
+
+    /// <summary>The groups -g lists: the columns of each joined by +, and the
+    /// groups by a comma.</summary>
+    private static List<int[]> Groups(string arg)
+    {
+        var out_ = new List<int[]>();
+        foreach (string group in arg[2..].Split(','))
+        {
+            out_.Add(group.Split('+').Select(one =>
+                    int.TryParse(one, out int column) ? column
+                            : throw new NotRead(arg)).ToArray());
+        }
+        return out_;
     }
 
     /// <summary>Everything on standard input.</summary>
@@ -361,7 +423,7 @@ public static class Tools
             Pack.AnyStateBytes(file, header);
 
     /// <summary>
-    /// The sixty-seven 68000 images the packager combines from, one file a
+    /// The seventy-nine 68000 images the packager combines from, one file a
     /// build.
     ///
     /// <para>The table each is assembled from is made here rather than read:
@@ -403,7 +465,7 @@ public static class Tools
             byte[] code = Pack.Code(Seed(build), rmac, templates);
             Pack.Blank(code);
             string name = Images.Name(build.Variant, build.Width, build.Unit,
-                    build.Copies);
+                    build.Copies, build.Refill);
             foreach (string at in into)
             {
                 File.WriteAllBytes(Path.Combine(at, name), code);
@@ -417,9 +479,9 @@ public static class Tools
     /// A table that fixes the figures one build's assembly reads. Any
     /// table of the kind does, since the code does not move with it: this
     /// one is 64 rows of two columns, at the build's width, and at a ring of
-    /// 960 where it is packed, and 256 under DTX6. Under DTX3 to DTX6 a
-    /// column whose values are equal is written as its value, so the seed's
-    /// two columns count up and both are packed.
+    /// 960 where it is packed, 256 under DTX6 and 64 under DTX7. Under DTX3
+    /// to DTX7 a column whose values are equal is written as its value, so
+    /// the seed's two columns count up and both are packed.
     /// </summary>
     private static byte[] Seed(Images.Build build)
     {
@@ -447,6 +509,8 @@ public static class Tools
                     build.Unit, 960),
             Format.Dtx5 => Dtx4.Write5(table, build.Unit, 960, 0, 1),
             Format.Dtx6 => Dtx4.Write6(table, build.Unit, 1),
+            Format.Dtx7 => Dtx7.Write(table, new Dtx7.Options(build.Unit, 64,
+                    build.Refill, 1)),
             _ => Dtx4.Write(table, build.Unit, 960, 0),
         };
     }

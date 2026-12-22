@@ -57,28 +57,48 @@ public static class Pack
     /// next boundary of 256 in a state block on a long (abi.md 3).</summary>
     public const int Aligned = 252;
 
+    /// <summary>What a DTX7 reader's state block contains before the turns
+    /// of a period (abi.md 3).</summary>
+    public const int TurnsAt7 = 16;
+
+    /// <summary>What the turn of a slot is in a DTX7 reader's state
+    /// block.</summary>
+    public const int Entry7 = 26;
+
+    /// <summary>What a turn that is a path alone is there.</summary>
+    public const int Path7 = 4;
+
+    /// <summary>What one frame of a slot's stack is there.</summary>
+    public const int Frame7 = 8;
+
+    /// <summary>The most bytes a DTX7 reader moves its rings on, to the next
+    /// boundary of 256.</summary>
+    public const int Aligned7 = 254;
+
     /// <summary>The state block DTX0 and DTX1 need: the head, and one pointer.</summary>
     public const int Plain = Pointer + 4;
 
     /// <summary>
     /// What a packed payload defines: the ring, the unit, whether its
     /// columns contain copies from the literal stream, whether its loop is
-    /// replayed, the period multiple, 1 under DTX2, the columns with a ring
-    /// and a decoder, under DTX5 and DTX6 the most frames open at once and
-    /// the slots' depths summed, each 0 under every other variant, and under
-    /// DTX2 where each data set begins.
+    /// replayed, the period multiple, 1 under DTX2 and DTX7, the columns
+    /// with a ring and a decoder, under DTX5 to DTX7 the most frames open at
+    /// once and under DTX5 and DTX6 the slots' depths summed, each 0 under
+    /// every other variant, under DTX7 the bytes of a refill, 0 under every
+    /// other variant, and under DTX2 where each data set begins.
     /// </summary>
     public readonly record struct Packed(int Ring, int Unit, bool Copies,
-            bool Replayed, int Multiple, int Live, int Depth, int Stacked, int[] At);
+            bool Replayed, int Multiple, int Live, int Depth, int Stacked,
+            int Refill, int[] At);
 
-    /// <summary>Whether variant packs its columns, DTX2 to DTX6.</summary>
+    /// <summary>Whether variant packs its columns, DTX2 to DTX7.</summary>
     public static bool Packs(int variant) =>
             variant == Format.Dtx2 || Slots(variant);
 
     /// <summary>Whether variant reads its live columns by slot, DTX3 to
-    /// DTX6.</summary>
+    /// DTX7.</summary>
     public static bool Slots(int variant) =>
-            variant == Format.Dtx3 || Dtx4.Slots(variant);
+            variant is >= Format.Dtx3 and <= Format.Dtx7;
 
     /// <summary>What the payload of a table of any variant defines.</summary>
     public static Packed Given(byte[] file, Header header)
@@ -91,7 +111,7 @@ public static class Pack
         {
             Dtx3.Payload payload = Dtx3.ReadPayload(file, header);
             return new Packed(payload.Ring, payload.Unit, payload.Copies,
-                    payload.Replayed, payload.Multiple, payload.Live, 0, 0,
+                    payload.Replayed, payload.Multiple, payload.Live, 0, 0, 0,
                     Array.Empty<int>());
         }
         if (Dtx4.Slots(header.Variant))
@@ -100,9 +120,16 @@ public static class Pack
             return new Packed(payload.Ring, payload.Unit, false, payload.Replayed,
                     payload.Multiple, payload.Live,
                     header.Variant != Format.Dtx4 ? payload.Depth : 0,
-                    payload.Stacked, Array.Empty<int>());
+                    payload.Stacked, 0, Array.Empty<int>());
         }
-        return new Packed(0, 0, false, false, 1, 0, 0, 0, Array.Empty<int>());
+        if (header.Variant == Format.Dtx7)
+        {
+            Dtx7.Payload payload = Dtx7.ReadPayload(file, header);
+            return new Packed(payload.Rows.Ring, payload.Rows.Unit, false, false,
+                    1, payload.Live, payload.Rows.Depth, 0, payload.Rows.Refill,
+                    Array.Empty<int>());
+        }
+        return new Packed(0, 0, false, false, 1, 0, 0, 0, 0, Array.Empty<int>());
     }
 
     /// <summary>
@@ -142,7 +169,7 @@ public static class Pack
         }
         return new Packed(Format.GetWord(file, payload), unit,
                 (file[payload + 3] & Format.CopiesFlag) != 0, replayed, 1,
-                at.Length, 0, 0, at);
+                at.Length, 0, 0, 0, at);
     }
 
     /// <summary>Where the decoder states are in the state block, doc/abi.md 3.</summary>
@@ -153,10 +180,20 @@ public static class Pack
     /// live column and the one every idle turn reads, and under DTX5 and
     /// DTX6 behind those and a stack a live column of as many open calls as
     /// its depth (abi.md 3). A DTX6 reader moves them on to the next
-    /// boundary of 256, at most Aligned bytes.</summary>
+    /// boundary of 256, at most Aligned bytes. Under DTX7 they are behind
+    /// the turns of a period, an entry a slot and a path for each other
+    /// turn, and D frames a slot, and a reader moves them on at most Aligned7
+    /// bytes.</summary>
     public static int Ring(Header header, Packed given)
     {
         int period = Period(header, given);
+        if (header.Variant == Format.Dtx7)
+        {
+            int paths = period - given.Live;
+            return TurnsAt7 + Entry7 * given.Live
+                    + Path7 * (paths > 0 ? paths : 1 - paths)
+                    + Frame7 * given.Live * given.Depth;
+        }
         return Decoders() + State * (Slots(header.Variant)
                 ? given.Live + 1 : period)
                 + Call * given.Stacked;
@@ -171,16 +208,20 @@ public static class Pack
     public static int StateBytes(Header header) => Plain;
 
     /// <summary>
-    /// The state block a packaged DTX2 to DTX6 reader needs, in bytes. A
+    /// The state block a packaged DTX2 to DTX7 reader needs, in bytes. A
     /// replayed payload adds a copy of the registers a column with a ring
     /// behind the rings, where the reader puts them at the row its loop
     /// begins (abi.md 4). DTX2 has a ring for every column; DTX3 to DTX6 for
     /// their live columns alone. DTX5 and DTX6 add a stack of D open calls a
     /// live column, before the rings, and DTX6 the Aligned bytes its rings
-    /// move on.
+    /// move on. DTX7's rings are 256 bytes apart at every N, so the last of
+    /// them ends the block.
     /// </summary>
     public static int PackedStateBytes(Header header, Packed given) =>
-            Ring(header, given) + given.Ring * given.Live
+            header.Variant == Format.Dtx7
+            ? Ring(header, given) + Aligned7 + Dtx7.Stride * (given.Live - 1)
+                    + given.Ring
+            : Ring(header, given) + given.Ring * given.Live
                     + (given.Replayed ? Saved * given.Live : 0)
                     + (header.Variant == Format.Dtx6 ? Aligned : 0);
 
@@ -194,25 +235,28 @@ public static class Pack
     /// The stride from one column's value to the next, in the row an advance
     /// points at: the width under DTX0, where a row's values are one after
     /// another; the length of a column under DTX1, where the columns lie at
-    /// one stride; and N under DTX2, where every column has a ring of that
-    /// size, and under DTX3, the stride from one live column's ring to the
-    /// next. DTX_metadata reports it, out of the format block.
+    /// one stride; N under DTX2, where every column has a ring of that
+    /// size, and under DTX3 to DTX6, the stride from one live column's ring
+    /// to the next; and 256 under DTX7. DTX_metadata reports it, out of the
+    /// format block.
     /// </summary>
     public static int Stride(Header header, Packed given) => header.Variant switch
     {
         Format.Dtx0 => header.Width,
         Format.Dtx1 => Variants.Stride(header.Rows, header.Width),
+        Format.Dtx7 => Dtx7.Stride,
         _ => given.Ring,
     };
 
     /// <summary>
     /// The period a table of these needs, the smallest of at least the
     /// payload's period multiple times C that meets every rule of
-    /// doc/abi.md 4.
+    /// doc/abi.md 4, and under DTX7 the rows of a refill.
     /// </summary>
     /// <exception cref="ArgumentException">naming the rule none meets</exception>
     public static int Period(Header header, Packed given) =>
-            Period(header.Rows, header.Repeat, header.Columns, header.Width,
+            header.Variant == Format.Dtx7 ? given.Refill / header.Width
+            : Period(header.Rows, header.Repeat, header.Columns, header.Width,
                     given.Ring, given.Unit, given.Replayed, given.Multiple);
 
     /// <summary>
@@ -315,8 +359,9 @@ public static class Pack
     ///
     /// <para>The code is the same bytes any table that follows it, so a
     /// combine writes the six fields the table defines. It checks the
-    /// three it cannot write: the variant, the width, and under DTX2 the
-    /// unit the decoder built into the code decodes at.</para>
+    /// ones it cannot write: the variant, the width, under DTX2 to DTX7 the
+    /// unit the decoder built into the code decodes at, and under DTX7 the
+    /// period.</para>
     /// </summary>
     public static byte[] Combine(byte[] code, byte[] file, Header header) =>
             Combine(code, new List<byte[]> { file }, header, out _);
@@ -394,6 +439,15 @@ public static class Pack
                     + $" {code[FormatAt + WidthAt]} bytes and the table's are"
                     + $" {header.Width}");
         }
+        // A DTX7 build has its period in the block, the rows of the refill
+        // it was built for.
+        int built = Format.GetWord(code, FormatAt + PeriodAt);
+        if (header.Variant == Format.Dtx7 && built != Period(header, given))
+        {
+            throw new InvalidOperationException($"the code refills {built} rows"
+                    + " a slot and the table was packed for"
+                    + $" {Period(header, given)}");
+        }
         // Each table's column table is immediately before it, and the
         // pair begins on a long: init reaches the records at the header
         // less 16C. The code ends on a long and a column table is a
@@ -442,9 +496,9 @@ public static class Pack
 
     /// <summary>
     /// One image defines the variant, the width, the unit and, under DTX2
-    /// to DTX6, P once, and under DTX2 N and the copies flag (doc/abi.md
+    /// to DTX7, P once, and under DTX2 N and the copies flag (doc/abi.md
     /// 1), so every table past the first meets what the first defines.
-    /// Under DTX3 to DTX6 each table defines its ring, under DTX5 and DTX6
+    /// Under DTX3 to DTX7 each table defines its ring, under DTX5 to DTX7
     /// its D, and under DTX3 a table without copies reads through the copy
     /// code.
     /// </summary>
@@ -483,11 +537,12 @@ public static class Pack
     /// <summary>
     /// The image for this table, from the code this build contains.
     ///
-    /// <para>Which of the sixty-seven it needs is the file's to define: the
-    /// variant, the width every value is written in, under DTX2 to DTX6 the
-    /// unit its columns are packed at, and under DTX2 and DTX3 whether they
-    /// contain copies from the literal stream (R5.10, R8.7). No word from a caller enters
-    /// it, so no word can differ from the bytes.</para>
+    /// <para>Which of the seventy-nine it needs is the file's to define: the
+    /// variant, the width every value is written in, under DTX2 to DTX7 the
+    /// unit its columns are packed at, under DTX2 and DTX3 whether they
+    /// contain copies from the literal stream (R5.10, R8.7), and under DTX7
+    /// the bytes of a refill. No word from a caller enters it, so no word can
+    /// differ from the bytes.</para>
     /// </summary>
     public static byte[] Image(byte[] file) =>
             Image(new List<byte[]> { file }, out _);
@@ -522,7 +577,7 @@ public static class Pack
             }
         }
         return Combine(Images.Code(header.Variant, header.Width, given.Unit,
-                copies), files, header, copies, out headers);
+                copies, given.Refill), files, header, copies, out headers);
     }
 
     /// <summary>One NAME equ VALUE line.</summary>
@@ -541,9 +596,9 @@ public static class Pack
         if (variant != Format.Dtx0 && variant != Format.Dtx1 && !Packs(variant))
         {
             throw new ArgumentException(
-                    $"the variant is 0 to 6, not {variant}");
+                    $"the variant is 0 to 7, not {variant}");
         }
-        Packed given = new(0, 0, false, false, 1, 0, 0, 0, Array.Empty<int>());
+        Packed given = new(0, 0, false, false, 1, 0, 0, 0, 0, Array.Empty<int>());
         int period = 1;
         int state = StateBytes(header);
         if (Packs(variant))
@@ -568,14 +623,19 @@ public static class Pack
         {
             // Nothing parks a6 under the plain variants, so the payload
             // init was seeded on is in that long instead, which a jump
-            // reaches (abi.md 3). Under DTX2 to DTX6 the template names it.
+            // reaches (abi.md 3). Under DTX2 to DTX6 the template names it,
+            // and a DTX7 reader finds it out of the header.
             out_.Append(Equ("DTX_PAYLOAD", Park));
         }
         out_.Append("\n; What the code reads at assembly time.\n")
                 .Append(Equ("DTX_WIDTH", header.Width));
-        if (Dtx4.Slots(variant))
+        if (variant >= Format.Dtx4)
         {
             out_.Append(Equ("MAAT_UNIT", given.Unit));
+            if (variant == Format.Dtx7)
+            {
+                out_.Append(Equ("MAAT_REFILL", given.Refill));
+            }
         }
         else if (Packs(variant))
         {
@@ -667,14 +727,18 @@ public static class Pack
     /// build it, and what it read is in the format block: zeroing those
     /// six makes the file a function of the template alone, and makes code
     /// shipped without a combine read a state block of zero bytes rather
-    /// than some other table's.</para>
+    /// than some other table's. A DTX7 build is for one refill, so it keeps
+    /// its period.</para>
     /// </summary>
     public static void Blank(byte[] code)
     {
         Format.PutLong(code, FormatAt + StateAt, 0);
         Format.PutLong(code, FormatAt + TableAt, 0);
         Format.PutWord(code, FormatAt + RowBytesAt, 0);
-        Format.PutWord(code, FormatAt + PeriodAt, 0);
+        if (code[FormatAt + 3] != Format.Dtx7)
+        {
+            Format.PutWord(code, FormatAt + PeriodAt, 0);
+        }
         Format.PutWord(code, FormatAt + RingAt, 0);
         Format.PutLong(code, FormatAt + StrideAt, 0);
     }

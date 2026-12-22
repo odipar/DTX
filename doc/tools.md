@@ -4,10 +4,10 @@ Each tool is written three times, once in each tree, and the three write
 the same bytes. `ParityTest` runs all of them over a corpus and compares
 the files.
 
-`dtx-write` and `dtx-package` read standard input and write standard
-output; their reports and their faults go to standard error, and
-`dtx-blobs` writes its sixty-seven images into the directories it is named.
-So a conversion composes in a pipe:
+`dtx-write` and `dtx-package` read standard input and write standard output;
+their reports and their faults go to standard error, and `dtx-blobs` writes
+its seventy-nine images into the directories it is named. So a conversion
+composes in a pipe:
 
 ```
 bin/dtx-write -v2 -k1 < in.csv | bin/dtx-package > out.bin
@@ -22,7 +22,7 @@ describes it.
 |---|---|---|---|
 | a table, from text or a DTX file, into a DTX file or text | `bin/dtx-write` | `dtx-write` | `dtx dtx-write` |
 | a DTX file into a 68000 image | `bin/dtx-package` | `dtx-package` | `dtx dtx-package` |
-| the sixty-seven images the packager combines from | `bin/dtx-blobs` | `dtx-blobs` | `dtx dtx-blobs` |
+| the seventy-nine images the packager combines from | `bin/dtx-blobs` | `dtx-blobs` | `dtx dtx-blobs` |
 | find the classpath and run one of the above | `bin/dtx-run` | none needed | none needed |
 
 In Java each is a script under `bin/` that builds where a source is newer
@@ -46,6 +46,7 @@ text.
 bin/dtx-write -v2 -k1 -m960 < in.csv > out.dtx
 bin/dtx-write -v3 -m240 -copies < in.csv > out.dtx
 bin/dtx-write -v4 -m240 -t3 < in.csv > out.dtx
+bin/dtx-write -v7 -g0+1,2+3 < in.csv > out.dtx
 bin/dtx-write -k2 -copies < in.dtx > out.dtx
 bin/dtx-write -text < in.dtx > out.csv
 ```
@@ -54,33 +55,57 @@ The input is read as a DTX file where it opens with `DTX`, and as text
 otherwise; the output is text under `-text` and a DTX file otherwise. The
 table is the same under every variant (R1.3), so what comes out of a DTX
 file has the rows, the width, `R` and `RR` of what went in. A DTX2 or DTX3
-file is unpacked with the copy of ST4 in this repository, and a DTX4 to
-DTX6 file with the copy of MAAT.
+file is unpacked with the copy of ST4 in this repository, and a DTX4 to DTX7
+file with the copy of MAAT.
 
 | flag | what it sets |
 |---|---|
-| `-vV` | the variant to write: 0 to 6. The default is the variant read, or 0 for text |
+| `-vV` | the variant to write: 0 to 7. The default is the variant read, or 0 for text |
 | `-wW` | the bytes every value of the table is written in: 1, 2 or 4, for text. The default is the width the text's first comment declares, or else the narrowest width that fits every value of the table. A DTX file declares its width |
 | `-rRR` | the row the table repeats to, 0 to `R`. The default is the row the DTX file or the text's first comment declares, or else `R`, where the table does not repeat |
-| `-kK` | the unit a DTX2 column or a DTX3 to DTX6 live column is packed at, and `R` times the width divides by it (R5.6, R8.9, R9.7). The default is 1 |
-| `-mN` | the ring a DTX2 column unpacks through, in bytes, 1 to 65535 (R5.4); under DTX3 a live column's, a multiple of `k` up to 32512 (R8.6); under DTX4 and DTX5 a multiple of `k` up to 32768 (R9.3); under DTX6 256, the one ring it reads (R11.2). The default is 960, 96 under DTX5 and 256 under DTX6 |
-| `-tT` | under DTX4 and DTX5, the cap: the most tokens a refill of `P` rows of the first pass reads, 0 to 65535 (R9.5). The writer works out `P` as the packager does (abi.md 4). The default is 0, no cap, and a DTX6 file is written without one (R11.2) |
-| `-dD` | under DTX5 and DTX6, the most calls open at once as the packer nests them in a live column's stream, 1 to 255 (R10.1). The payload records the most frames a column's stream opens at once. The default is 6 |
+| `-kK` | the unit a DTX2 column or a DTX3 to DTX7 live column is packed at, and `R` times the width divides by it (R5.6, R8.9, R9.7, R12.6): 1, 2 or 4, and 1 or 2 under DTX7 (R12.4). The default is 1 |
+| `-mN` | the ring a DTX2 column unpacks through, in bytes, 1 to 65535 (R5.4); under DTX3 a live column's, a multiple of `k` up to 32512 (R8.6); under DTX4 and DTX5 a multiple of `k` up to 32768 (R9.3); under DTX6 256, the one ring it reads (R11.2); under DTX7 a multiple of the refill, from two refills to 256 (R12.5), or 0 for the ring the writer finds. The default is 960, 96 under DTX5, 256 under DTX6 and 0 under DTX7 |
+| `-tT` | under DTX4 and DTX5, the cap: the most tokens a refill of `P` rows of the first pass reads, 0 to 65535 (R9.5). The writer works out `P` as the packager does (abi.md 4). The default is 0, no cap, and a DTX6 or DTX7 file is written without one (R11.2) |
+| `-dD` | under DTX5 to DTX7, the most calls open at once as the packer nests them in a live column's stream, 1 to 255 (R10.1). The payload records the most frames a column's stream opens at once. The default is 6 |
 | `-periodQ` | under DTX3 to DTX6, the period multiple `Q`: 1, 2 or 4. The payload records it, and `P` is the smallest period of at least `Q` times `C` that meets the rules of abi.md 4, so a slot is refilled `Q` times less often through a ring of 2`P` rows at least. The default is 1 |
+| `-fF` | under DTX7, the bytes of a refill: 16 or 32 (R12.4). The default is 16 where `L` times the width is at most 16, and 32 above |
+| `-gGROUPS` | under DTX7, the groups of columns behind one slot (R12.2): the columns of a group joined by `+`, and the groups by a comma, as `-g0+1,2+3+4`. The default is a slot a live column |
 | `-pPACKER` | an ST4 executable to pack with, instead of the copy in this repository. Nothing needs one: name it to pack with a build newer than the copy |
 | `-copies[S]` | a match beyond the ring copies from the column's literal stream, and `-copiesS` searches `S` seconds for a better parse. It reaches the packer as `-c`. Under DTX2 every column is packed with it; under DTX3 each live column is packed with it and without, and the smaller kept. YMX spells it the same way |
 
-`-k` and `-m` reach a DTX2 to DTX6 file alone, `-p` and `-copies` a DTX2
-or DTX3 file, `-period` a DTX3 to DTX6 file, `-t` a DTX4 or DTX5 file, and
-`-d` a DTX5 or DTX6 file: the other variants leave every column as it is.
-Every ST4 column is packed with `-l65535` as well (abi.md 5). Under DTX3 to
-DTX6 the writer finds the constant columns itself, a column whose values
-are equal, and writes each as its value (SPEC.md 2.4 to 2.7). A DTX4 live
-column is packed by MAAT with copies of the stream and calls of earlier
-tokens, which its one decoder a unit reads, a DTX5 live column the same
-with calls inside a call, and a DTX6 live column the same in MAAT's jump
-form, at format version 4. A ring other than 256 or a cap under `-v6` is
-a wrong call, and the writer exits 2.
+`-k` and `-m` reach a DTX2 to DTX7 file alone, `-p` and `-copies` a DTX2 or
+DTX3 file, `-period` a DTX3 to DTX6 file, `-t` a DTX4 or DTX5 file, `-d` a
+DTX5 to DTX7 file, and `-f` and `-g` a DTX7 file: the other variants leave
+every column as it is. Every ST4 column is packed with `-l65535` as well
+(abi.md 5). Under DTX3 to DTX7 the writer finds the constant columns itself,
+a column whose values are equal, and writes each as its value (SPEC.md 2.4
+to 2.8). A DTX4 live column is packed by MAAT with copies of the stream and
+calls of earlier tokens, which its one decoder a unit reads, a DTX5 live
+column the same with calls inside a call, and a DTX6 live column the same in
+MAAT's jump form, at format version 4. The DTX7 live columns are packed as
+one table, at format version 5. A ring other than 256 or a cap under `-v6`
+is a wrong call, and the writer exits 2. So are a cap or a period multiple
+under `-v7`, and `-f` or `-g` under another variant.
+
+### The slots and the ring of a DTX7 table
+
+A group is for columns whose values change in the same rows, as the bytes of
+one number or the settings of one sound do: one index is packed in place of
+two to sixteen columns, for the bytes of the value table. A constant column
+of a group is left out of it. A value table has 256 entries at most, the
+entry of zeros one of them, so where the rows of a group have more different
+values its columns become several slots: in column order, each joins the
+first slot whose entries still fit, or begins another. The writer orders the
+entries behind the entry of zeros by the first row each is in.
+
+Without `-m` the writer packs at each multiple of the refill from 64 to 256
+bytes and keeps the ring of the least price: 160 cycles a byte of file, plus
+the cycles the reader counts for the refills. With `-m` it packs once, which
+writes in a fraction of the time.
+
+Without `-f` a period has a turn for every slot up to 16 bytes a row at a
+refill of 16 bytes and up to 32 at a refill of 32. A table of more slots is
+written as well, and some of its rows have more than one turn (abi.md 4).
 
 ### The text
 
@@ -157,7 +182,7 @@ Reading a table, in `dtx-write`, `dtx-package` and `dtx-blobs` alike:
 | condition | reported as |
 |---|---|
 | a file of B bytes with no header in it | `a DTX file of B bytes does not contain a header` |
-| a file whose header names a variant V outside 0 to 6 | `variant V is not 0 to 6` |
+| a file whose header names a variant V outside 0 to 7 | `variant V is not 0 to 7` |
 | a header whose `R` is 0 or negative | `R is 1 upward, not N` |
 | a header whose `C` is outside 1 to 256 | `C is 1 to 256, not N` |
 | a header whose `RR` is outside 0 to `R` | `RR is 0 to R, not N` |
@@ -165,22 +190,37 @@ Reading a table, in `dtx-write`, `dtx-package` and `dtx-blobs` alike:
 | a file of B bytes short of the payload the header names | `a DTX file of B bytes is short of N` |
 | a DTX3 to DTX6 payload whose flags bits 2 and 3 read 3 | `the period's multiple is 1, 2 or 4: flags bits 2 and 3 read 3` |
 | a DTX6 payload whose `N` is other than 256 or whose cap is other than 0 | `a DTX6 payload has N of 256 and a cap of 0, not N of N and a cap of T` |
+| a DTX7 payload whose `L` is outside 1 to `C` | `L is 1 to C of C, not L` |
+| a DTX7 payload whose map does not number the slots in the order of their first columns | `column i maps to slot S, and the slots are numbered in the order of their first columns: N is the next` |
+| a DTX7 payload whose map has other slots than `L` | `the map has N slots, and L is L` |
+| a DTX7 payload whose map has other groups than `G` | `the map has N groups, and G is G` |
+| a DTX7 payload whose MAAT file is off a long or outside the payload | `the MAAT file is at N: it begins on a long, from N to the end of the payload` |
+| a DTX7 payload whose value table is off a long or outside its place | `slot S's value table is at N: it begins on a long, from N, and ends before the MAAT file at N` |
+| a DTX7 payload whose entry 0 has a byte other than 0 | `entry 0 of slot S's value table is not zero` |
+| a DTX7 payload whose MAAT file is of another table | `the MAAT file has N columns of N bytes and a loop point of N, and the table N slots of N bytes and N` |
+| a DTX7 payload with an index past its value table | `row N of slot S has index N, and its value table has N entries` |
 | text with no row in it | `the text does not contain a row` |
 | a cell X that is not a number | `"X", which is not a number` |
 | a value V outside the range of 1, 2 and 4 bytes | `V, which is outside the range of 1, 2 and 4 bytes` |
 
-Writing a DTX2 to DTX6 table, in `dtx-write` and `dtx-package`:
+Writing a DTX2 to DTX7 table, in `dtx-write` and `dtx-package`:
 
 | condition | reported as |
 |---|---|
 | `-kK` with K other than 1, 2 or 4 | `k is 1, 2 or 4, not K` |
+| `-kK` with K other than 1 or 2 under DTX7 | `k is 1 or 2 under DTX7, not K` |
 | `RR` times the width no unit at that `k` | `the table repeats at row N, which is byte A of a column and not a unit of one at k of K: RR times the width divides by k (R5.11)` |
 | a replayed loop of L rows under the period P a refill needs | `a replayed loop of L rows is under the period of P: a refill meets one mark at most` |
 | a DTX4 or DTX5 cap T outside 0 to 65535 | `the cap is 0 to 65535, not T` |
-| a DTX5 or DTX6 `D` outside 1 to 255 | `D is 1 to 255, not D` |
+| a DTX5 to DTX7 `D` outside 1 to 255 | `D is 1 to 255, not D` |
 | a DTX4 or DTX5 cap at a ring no period meets | `no period from C of C up meets N of N and k of K: N divides by P times the width, is at least twice that, and the budget is a whole number of units` |
 | `-periodQ` with Q other than 1, 2 or 4 | `the period's multiple is 1, 2 or 4, not Q` |
 | a DTX3 to DTX6 period multiple Q above 1 at a ring no period of at least Q times C meets | `no period from Q times C, Q times C, up meets N of N and k of K: N divides by P times the width, is at least twice that, and the budget is a whole number of units` |
+| `-fF` with F other than 16 or 32 | `a refill is 16 or 32 bytes, not F` |
+| a DTX7 ring N that is not a multiple of the refill F from 2F to 256 | `N is a multiple of F from N to 256, not N` |
+| a group of one column, or of more than 16 | `a group has 2 to 16 columns, not N` |
+| a group with a column I the table does not have | `a group has column I, and the table's are 0 to N` |
+| a column I twice in the groups | `column I is in two groups, or in one twice` |
 
 Either tool:
 
@@ -203,7 +243,7 @@ bin/dtx-package a.dtx b.dtx > both.bin
 It combines rather than assembles: it reads the image for the build the
 table needs, writes the six fields the table defines into the format block,
 and appends the table's bytes. It combines without an assembler, so a
-release runs where it is unpacked. The Go tool contains the sixty-seven
+release runs where it is unpacked. The Go tool contains the seventy-nine
 images and so needs neither this repository nor a runtime beside it; it
 combines only, and reads neither flag below.
 
@@ -214,28 +254,29 @@ combines only, and reads neither flag below.
 
 Under DTX0 and DTX1 the table's bytes follow the code with nothing between
 them, every column being one width and one length. Under DTX2 one stream
-record a column is there, four longs each (abi.md 1). Under DTX3 to DTX6
-the payload has its stream records, one a slot, and the table's bytes
-follow the code as under the plain variants. The tool prints
-the image's bytes and the state block's, which the format block also
-defines for a caller reading the file.
+record a column is there, four longs each (abi.md 1). Under DTX3 to DTX6 the
+payload has its stream records, one a slot, and under DTX7 the MAAT file has
+them, so the table's bytes follow the code as under the plain variants. The
+tool prints the image's bytes and the state block's, which the format block
+also defines for a caller reading the file.
 
 A DTX2 image needs more of the caller: its state block contains a decoder
-state a turn and a ring a column, so it runs to `NC` bytes and more. A
-DTX3 or DTX4 image's has a decoder state and a ring a live column and the
-idle state, so `NL` bytes and more, a DTX5 image's a stack a live column
-besides, 4 bytes for each call of its depth, and a DTX6 image's the same at
-`N` of 256 and 252 bytes more, which init moves the rings on by to a
-boundary of 256. The packager forms the
-period from the table and fails the package where none meets every rule
-abi.md 4 defines, naming the rule and the figures that break it.
+state a turn and a ring a column, so it runs to `NC` bytes and more. A DTX3
+or DTX4 image's has a decoder state and a ring a live column and the idle
+state, so `NL` bytes and more, a DTX5 image's a stack a live column besides,
+4 bytes for each call of its depth, and a DTX6 image's the same at `N` of
+256 and 252 bytes more, which init moves the rings on by to a boundary of
+256. A DTX7 image's has 26 bytes a slot, 8 for each frame and a ring a slot
+at a stride of 256 (abi.md 3). The packager forms the period from the table
+and fails the package where none meets every rule abi.md 4 defines, naming
+the rule and the figures that break it.
 
 ## Build the images
 
-The sixty-seven the packager combines from. `R`, `C` and `RR` reach the
+The seventy-nine the packager combines from. `R`, `C` and `RR` reach the
 code at run time, so one build reads any shape; the width does move it,
-under DTX2 to DTX6 the unit with it, and under DTX2 and DTX3 the copy
-code:
+under DTX2 to DTX7 the unit with it, under DTX2 and DTX3 the copy code, and
+under DTX7 the refill:
 
 | variant | builds | why |
 |---|---:|---|
@@ -246,6 +287,7 @@ code:
 | DTX4 | 9 | one a width and a unit of 1, 2 or 4: MAAT has one build a unit |
 | DTX5 | 9 | one a width and a unit of 1, 2 or 4, as DTX4, with a stack of open calls a slot |
 | DTX6 | 9 | one a width and a unit of 1, 2 or 4, as DTX5, with MAAT's decoder of the jump form |
+| DTX7 | 12 | one a width, a unit of 1 or 2 and a refill of 16 or 32 bytes: MAAT's reader of a table |
 
 The build makes them, so nothing here is run by hand. `mvn package` writes
 each three times:
@@ -257,10 +299,9 @@ each three times:
 | `go/image/data` | `go:embed`, which reads only inside its module |
 
 They are plain files and nothing about them is Java's, so a port in another
-language builds from the same sixty-seven. A Go executable built after the
-Maven build contains all of them; one built from a tree whose build had not
-run resolves an image through `DTX_68K` instead, and `go/image/data` is
-committed empty so the package compiles either way.
+language builds from the same seventy-nine. The images of `go/image/data`
+are committed, so a Go executable contains all of them; one built from a
+tree without them resolves an image through `DTX_68K` instead.
 
 This is the one step rmac is needed for. `-Drmac=PATH` names one off the
 path, and a build without either fails at that step and reports which.
@@ -269,7 +310,7 @@ path, and a build without either fails at that step and reports which.
 bin/dtx-blobs DIR [DIR..]
 ```
 
-writes the same sixty-seven into directories you name.
+writes the same seventy-nine into directories you name.
 
 | flag | what it sets |
 |---|---|
@@ -278,17 +319,20 @@ writes the same sixty-seven into directories you name.
 
 The table each build is assembled from is made rather than read: at the
 build's width the code is the same for any table, and the six fields a
-package fills are zeroed, so an image does not define a table until a
-package writes one. A DTX2 or DTX3 image contains the decoder carried at
-[68k/ST4_wrap.S](../68k/ST4_wrap.S), a DTX4 or DTX5 image the one carried
-at [68k/MAAT_wrap.S](../68k/MAAT_wrap.S), built at the unit the payload
-defines and, under DTX5, with a stack of open calls, and a DTX6 image the
-one carried at [68k/MAAT_fast.S](../68k/MAAT_fast.S), built at the unit
-with a stack of open calls and a ring on a boundary of 256.
+package fills are zeroed, but for `P` under DTX7, the rows of the refill the
+build is for, so an image does not define a table until a package writes
+one. A DTX2 or DTX3 image contains the decoder carried at
+[68k/ST4_wrap.S](../68k/ST4_wrap.S), a DTX4 or DTX5 image the one carried at
+[68k/MAAT_wrap.S](../68k/MAAT_wrap.S), built at the unit the payload defines
+and, under DTX5, with a stack of open calls, a DTX6 image the one carried at
+[68k/MAAT_fast.S](../68k/MAAT_fast.S), built at the unit with a stack of
+open calls and a ring on a boundary of 256, and a DTX7 image the reader
+carried at [68k/MAAT_rows.S](../68k/MAAT_rows.S), built at the unit, the
+width and the refill.
 
 ## Release
 
-The three Go commands for six platforms, each containing the sixty-seven
+The three Go commands for six platforms, each containing the seventy-nine
 images, and the images themselves:
 
 ```
@@ -300,15 +344,15 @@ TARGETS="linux-x64" release/publish.sh
 `68k/` with rmac, so the only tool this needs beside Go is that assembler,
 and `go build` cross-compiles to any target from any host.
 
-It writes `dist/release`: one zip a platform, one zip of the sixty-seven
+It writes `dist/release`: one zip a platform, one zip of the seventy-nine
 images, and `MANIFEST.txt` from `release/manifest.sh`, which lists every
 file's size and sha256 beside what identifies it, so one release's file is
 distinguished from another's without opening it. It builds `dtx-blobs`
 first, from a tree with no image, that being the one command that makes them
-rather than containing them; it fails where fewer than sixty-seven come out;
-and it ends by writing and packaging a table with the host's executables
-from outside this repository, so an executable with no image fails there
-rather than in a release.
+rather than containing them; it fails where fewer than seventy-nine come
+out; and it ends by writing and packaging a table with the host's
+executables from outside this repository, so an executable with no image
+fails there rather than in a release.
 
 Writing DTX2 or DTX3 needs an ST4 packer. The Java and C# trees contain one,
 `src/main/java/org/st4` and `dotnet/nt4`, and `68k/ST4_wrap.S` is ST4's
@@ -320,11 +364,12 @@ process and a `Beside` that runs an ST4 executable. The three pack the
 same bytes, which `ParityTest` checks, so a release does not need a packer
 beside it either.
 
-Writing DTX4 to DTX6 needs a MAAT packer, in the same three shapes. The
-Java and C# trees contain one, `src/main/java/org/maat` and `dotnet/maat`,
-and `68k/MAAT_wrap.S` and `68k/MAAT_fast.S` are MAAT's decoders; the four
-are copied from odipar/MAAT@66ffe48, release go/v0.4.0, the C# tree from
-its `csharp/src/Maat`, and edited nowhere here. The Go tree requires
+Writing DTX4 to DTX7 needs a MAAT packer, in the same three shapes. The Java
+and C# trees contain one, `src/main/java/org/maat` and `dotnet/maat`,
+`68k/MAAT_wrap.S` and `68k/MAAT_fast.S` are MAAT's decoders, and
+`68k/MAAT_rows.S` its reader of format version 5; the five are copied from
+odipar/MAAT@1589777, release go/v0.5.0, the C# tree from its
+`csharp/src/Maat`, and edited nowhere here. The Go tree requires
 `github.com/odipar/maat/go` at the same release. The three pack the same
 bytes, which `ParityTest` checks.
 
@@ -336,7 +381,7 @@ skips: the parity check of the three trees reads the first three, and
 `St4Test` reads the copy of the packer here against the real one. No
 push starts it: a caller starts it from the Actions tab or by `gh
 workflow run test.yml`. `RigCallsTest` runs the rig below whole within
-that suite, about four minutes, with `ST4` left out of its environment
+that suite, about an hour, with `ST4` left out of its environment
 so that it packs with the carried packer; it runs by hand as well.
 
 `bin/suite [maven argument ...]` runs that suite on the caller's machine.
@@ -365,12 +410,12 @@ address being a fault here as it is on a 68000 and not in the emulator's
 model.
 
 **The round trip.** The same text through Write, through Package and through
-the 68000 at DTX0 to DTX4, compared with the rows the text defines and
-with one another (R1.3). What a row should be is worked out in the rig from
-the text, by a reader sharing no code with the one under test. Under DTX2
-to DTX4 it counts the decoder's calls against what ST4_wrap's assumption 5
-allows, and under DTX4 the tokens each refill reads against the payload's
-cap.
+the 68000 at DTX0 to DTX4, and DTX7's tables at DTX1 and DTX7, compared with
+the rows the text defines and with one another (R1.3). What a row should be
+is worked out in the rig from the text, by a reader sharing no code with the
+one under test. Under DTX2 to DTX4 it counts the decoder's calls against
+what ST4_wrap's assumption 5 allows, and under DTX4 the tokens each refill
+reads against the payload's cap.
 
 **The figures.** performance.md records what each call costs in 68000
 cycles and what a build's code runs to in bytes, and the rig measures both
@@ -380,13 +425,13 @@ again and checks every cell against what it read.
 
 **The three trees.** Every tool run in each over a corpus and the files
 compared byte for byte: text written at each variant, width and unit, a
-plain file rewritten, the sixty-seven images built, and a table packaged
-across the variants, the widths and the units. It needs Go, the .NET SDK
-and rmac, and is skipped without one of them. The C# tree is tested from
-here alone, so this is its check; its corpus is one table of decimal values
-under a comment, so no hexadecimal value, negative value, names line or
-shape comment is read back in any tree, and no run with `-s`, `-a` or `-p`
-is compared.
+plain file rewritten, the seventy-nine images built, and a table packaged
+across the variants, the widths and the units. It needs Go, the .NET SDK and
+rmac, and is skipped without one of them. The C# tree is tested from here
+alone, so this is its check; its corpus is one table of decimal values under
+a comment, so no hexadecimal value, negative value, names line or shape
+comment is read back in any tree, and no run with `-s`, `-a` or `-p` is
+compared.
 
 **The code a build assembles to.** A corpus a variant at a time, every
 image's code compared with the first one's byte for byte, so `R`, `C` and

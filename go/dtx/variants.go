@@ -111,7 +111,7 @@ func ReadDtx1(file []byte) (*Table, error) {
 }
 
 // Read returns the table in a file, under any variant. A DTX2 or DTX3 file is
-// unpacked with ST4, and a DTX4 to DTX6 file with MAAT.
+// unpacked with ST4, and a DTX4 to DTX7 file with MAAT.
 func Read(file []byte) (*Table, error) {
 	header, err := ReadHeader(file)
 	if err != nil {
@@ -128,8 +128,10 @@ func Read(file []byte) (*Table, error) {
 		return ReadDtx3(file)
 	case DTX4, DTX5, DTX6:
 		return ReadDtx4(file)
+	case DTX7:
+		return ReadDtx7(file)
 	default:
-		return nil, fmt.Errorf("variant %d is not 0 to 6", header.Variant)
+		return nil, fmt.Errorf("variant %d is not 0 to 7", header.Variant)
 	}
 }
 
@@ -249,19 +251,21 @@ func Dtx2From(file []byte, packer Packer, unit, ring int) ([]byte, error) {
 
 // Packed is a packed payload's figures: the ring, the unit, whether its
 // columns contain copies from the literal stream, whether a reader replays
-// each set's pass, the period multiple, 1 under DTX2, the columns with a
-// ring and a decoder, under DTX5 and DTX6 the most frames open at once and the
-// frames of every slot's stack together, and under DTX2 where each column's
-// data set begins in the payload.
+// each set's pass, the period multiple, 1 under DTX2 and DTX7, the columns
+// with a ring and a decoder, under DTX5 to DTX7 the most frames open at once,
+// under DTX5 and DTX6 the frames of every slot's stack together, under DTX7
+// the bytes of a refill, and under DTX2 where each column's data set begins
+// in the payload.
 type Packed struct {
 	Ring     int // N
 	Unit     int // k
 	Copies   bool
 	Replayed bool
-	Multiple int // Q: 1, 2 or 4, and 1 under DTX2
-	Live     int // every column under DTX2, L under DTX3 to DTX6
-	Depth    int // D under DTX5 and DTX6, 0 under every other variant
+	Multiple int // Q: 1, 2 or 4, and 1 under DTX2 and DTX7
+	Live     int // every column under DTX2, L under DTX3 to DTX7
+	Depth    int // D under DTX5 to DTX7, 0 under every other variant
 	Stacked  int // the slots' depths summed under DTX5 and DTX6, 0 otherwise
+	Refill   int // F under DTX7, 0 under every other variant
 	At       []int
 }
 

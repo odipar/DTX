@@ -5,7 +5,7 @@
 // doc/tools.md defines the tool.
 //
 //	dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-//	          [-periodQ] [-copies[S]] [-text]
+//	          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-text]
 package main
 
 import (
@@ -26,25 +26,27 @@ import (
 // parentheses, examples, and the section of doc/tools.md that describes the
 // tool. The Java and C# trees print the same text.
 const help = `dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-          [-periodQ] [-copies[S]] [-text]
+          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-text]
 
 Writes the table on standard input to standard output. The input is a DTX
 file of any variant, or comma separated text; the output is a DTX file of
 variant V, or comma separated text under -text.
 
-  -vV          the variant to write, 0 to 6 (the one read, or 0 for
+  -vV          the variant to write, 0 to 7 (the one read, or 0 for
                text)
   -wW          text: the bytes of every value, 1, 2 or 4 (what the
                text's first comment declares, or else the narrowest
                that fits every value)
   -rRR         the repeat: the row an advance past the last steps to, R for
                none (what the file or the text's first comment declares, or R)
-  -kK          DTX2 to DTX6: the unit, 1, 2 or 4 (1)
-  -mN          DTX2 to DTX6: the ring, in bytes (960, 96 under DTX5,
-               and 256 under DTX6, the one ring it reads)
+  -kK          DTX2 to DTX7: the unit, 1, 2 or 4, and 1 or 2 under
+               DTX7 (1)
+  -mN          DTX2 to DTX7: the ring, in bytes (960, 96 under DTX5,
+               256 under DTX6, the one ring it reads, and the one of
+               the least price under DTX7, at most 256)
   -tT          DTX4 and DTX5: the cap, the most tokens a refill of P
                rows reads (0, no cap)
-  -dD          DTX5 and DTX6: the most calls open at once, 1 to 255 (6)
+  -dD          DTX5 to DTX7: the most calls open at once, 1 to 255 (6)
   -periodQ     DTX3 to DTX6: the period multiple, 1, 2 or 4: P is the
                smallest period of at least Q times C (1)
   -pPACKER     DTX2 and DTX3: an ST4 executable to pack with (the copy
@@ -52,6 +54,10 @@ variant V, or comma separated text under -text.
   -copies[S]   copies from the literal stream, with S seconds of search
                for a better parse: DTX2 packs every column with them,
                DTX3 each live column where they pack it smaller
+  -fF          DTX7: the bytes of a refill, 16 or 32 (16 where L times
+               W is at most 16, and 32 above)
+  -gGROUPS     DTX7: the groups, the columns of each joined by + and
+               the groups by a comma, as 0+1,4+5+6 (none)
   -text        writes the table as comma separated text
   -help        this text
 
@@ -94,6 +100,9 @@ Examples
   dtx-write -v6 -k2 < t.csv > t.dtx
       text into a DTX6 file: DTX5's layout with each live column
       in MAAT's jump form, through a ring of 256 bytes
+  dtx-write -v7 -g0+1,2+3 < t.csv > t.dtx
+      text into a DTX7 file: the live columns in one MAAT file,
+      columns 0 and 1 behind one slot, and columns 2 and 3
 
 doc/tools.md, Write.
 `
@@ -127,7 +136,8 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	}
 	variant, repeat, unit, ring := -1, -1, 1, -1
 	width, packer, copies := "", "", ""
-	cap, depth, multiple := 0, dtx.DepthDtx5, 1
+	cap, depth, multiple, refill := 0, dtx.DepthDtx5, 1, 0
+	var groups [][]int
 	toText := false
 	for _, arg := range args {
 		var err error
@@ -138,7 +148,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			// DTX4 and DTX5: the most tokens a refill of P rows reads
 			cap, err = strconv.Atoi(arg[2:])
 		case strings.HasPrefix(arg, "-d"):
-			// DTX5 and DTX6: the most calls open at once
+			// DTX5 to DTX7: the most calls open at once
 			depth, err = strconv.Atoi(arg[2:])
 		case strings.HasPrefix(arg, "-v"):
 			variant, err = strconv.Atoi(arg[2:])
@@ -161,6 +171,12 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			multiple, err = strconv.Atoi(arg[7:])
 		case strings.HasPrefix(arg, "-p"):
 			packer = arg[2:]
+		case strings.HasPrefix(arg, "-f"):
+			// DTX7: the bytes of a refill
+			refill, err = strconv.Atoi(arg[2:])
+		case strings.HasPrefix(arg, "-g"):
+			// DTX7: the columns that share a slot
+			groups, err = readGroups(arg[2:])
 		default:
 			return misuse("dtx-write does not read " + arg)
 		}
@@ -222,12 +238,13 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		}
 	}
 	if ring < 0 {
-		ring = 960
-		if variant == dtx.DTX5 {
+		switch ring = 960; variant {
+		case dtx.DTX5:
 			ring = 96
-		}
-		if variant == dtx.DTX6 {
+		case dtx.DTX6:
 			ring = dtx.RingDtx6
+		case dtx.DTX7:
+			ring = 0 // the writer finds one
 		}
 	}
 	if variant == dtx.DTX6 && !toText {
@@ -239,6 +256,21 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			return misuse(fmt.Sprintf("-t%d: a cap goes with DTX4 and DTX5,"+
 				" and DTX6 is written without one", cap))
 		}
+	}
+	if variant == dtx.DTX7 && !toText {
+		if cap > 0 {
+			return misuse(fmt.Sprintf("-t%d: a cap goes with DTX4 and DTX5,"+
+				" and DTX7 is written without one", cap))
+		}
+		if multiple != 1 {
+			return misuse(fmt.Sprintf("-period%d: a period multiple goes with"+
+				" DTX3 to DTX6, and -f sets the refill of DTX7", multiple))
+		}
+	} else if refill != 0 {
+		return misuse(fmt.Sprintf("-f%d: a refill of 16 or 32 bytes goes with"+
+			" DTX7", refill))
+	} else if groups != nil {
+		return misuse("-g: groups go with DTX7")
 	}
 	var written []byte
 	if toText {
@@ -280,8 +312,11 @@ func run(args []string, in io.Reader, out io.Writer) error {
 				multiple)
 		case dtx.DTX6:
 			written, err = dtx.WriteDtx6Period(table, unit, depth, multiple)
+		case dtx.DTX7:
+			written, err = dtx.WriteDtx7(table, dtx.OptionsDtx7{Unit: unit,
+				Ring: ring, Refill: refill, Depth: depth, Groups: groups})
 		default:
-			return fmt.Errorf("the variant is 0 to 6, not %d", variant)
+			return fmt.Errorf("the variant is 0 to 7, not %d", variant)
 		}
 		if err != nil {
 			return err
@@ -295,6 +330,19 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		kind = fmt.Sprintf("DTX%d", variant)
 		if variant >= dtx.DTX2 && variant <= dtx.DTX6 {
 			packing = fmt.Sprintf(", k=%d, N=%d", unit, ring)
+		}
+		if variant == dtx.DTX7 {
+			header, err := dtx.ReadHeader(written)
+			if err != nil {
+				return err
+			}
+			payload, err := dtx.ReadPayload7(written, header)
+			if err != nil {
+				return err
+			}
+			packing = fmt.Sprintf(", k=%d, N=%d, F=%d, L=%d, G=%d, D=%d", unit,
+				payload.Rows.Ring, payload.Rows.Refill, payload.Live(),
+				payload.Groups(), payload.Rows.Depth)
 		}
 		if variant >= dtx.DTX4 && cap > 0 {
 			packing += fmt.Sprintf(", cap=%d", cap)
@@ -318,6 +366,24 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		" RR=%d%s\n", kind, len(written), table.Rows(),
 		table.Columns(), table.Width(), table.Repeat(), packing)
 	return nil
+}
+
+// readGroups returns the groups -g lists: the columns of each joined by +,
+// and the groups by a comma.
+func readGroups(given string) ([][]int, error) {
+	var out [][]int
+	for _, group := range strings.Split(given, ",") {
+		var columns []int
+		for _, one := range strings.Split(group, "+") {
+			column, err := strconv.Atoi(one)
+			if err != nil {
+				return nil, err
+			}
+			columns = append(columns, column)
+		}
+		out = append(out, columns)
+	}
+	return out, nil
 }
 
 // repeating returns t repeating at repeat, the rest as it is.

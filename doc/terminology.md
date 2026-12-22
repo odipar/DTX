@@ -44,7 +44,9 @@ difference: DTX0 lays the rows out row by row, DTX1 column by column, DTX2
 column by column with each column packed, DTX3 column by column with a
 constant column as its value and each other column packed, DTX4 as DTX3
 with each live column packed by MAAT, DTX5 as DTX4 with calls inside a
-call, and DTX6 as DTX5 in MAAT's jump form through rings of 256 bytes.
+call, DTX6 as DTX5 in MAAT's jump form through rings of 256 bytes, and DTX7
+as DTX3 with the live columns in one MAAT file and groups of them behind
+one slot.
 
 The variants are for two things. DTX0 and DTX1 are for reading and writing
 plainly: the bytes are the rows, so a reader finds a value by arithmetic
@@ -95,6 +97,14 @@ DTX6 is DTX5 with every live column a stream of MAAT format version 4, the
 jump form, through a ring of 256 bytes on a boundary of 256 and without a
 cap. A reader decodes a refill in calls of a fixed budget of units, each a
 jump into a run of moves (requirements.md, R11).
+
+DTX7 is DTX3 with the live columns in one MAAT file of format version 5,
+through rings of 32 to 256 bytes at a stride of 256. Live columns whose
+values change in the same rows may be a **group** behind one slot. The slot
+has an **index** a row, the number of an **entry** of the group's **value
+table**, which has each combination of values once. A reader then refills
+one ring in place of two to sixteen, and a caller tests one index in place
+of their values (requirements.md, R12).
 
 ---
 

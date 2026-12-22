@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
 /**
- * doc/research.md, and the section of doc/performance.md on DTX5 and DTX6
+ * doc/research.md, and the section of doc/performance.md on DTX5 to DTX7
  * on twelve tunes, against the results of the bench they report.
  *
  * <p>{@code research/bench.py check} prints every table of the two documents
