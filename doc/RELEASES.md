@@ -58,6 +58,10 @@ smaller state block.
 - **The stride** at +24 of the format block is 128 in such an image. A
   caller that reads the values out of the rings adds it for each column.
   `DTX_metadata` reports it.
+- **`StateBytesIn`** is new in Go and C#, and returns the size of the state
+  block for the reader of an image. The constants `State7`, `Frame7`,
+  `Address7` and `Aligned7`, the parts of that size in 0.19.3, are removed
+  from the two trees.
 - **The archives** have 91 images. MANIFEST.txt has a column `pairs`, with
   `yes` for the twelve new ones.
 - **MAAT** is release go/v0.5.4 in the three trees, with the build of
