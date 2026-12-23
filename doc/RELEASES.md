@@ -32,6 +32,25 @@ build.
 
 ## Published
 
+### 0.19.1, 2026-12-23
+
+<https://github.com/odipar/DTX/releases/tag/v0.19.1>, built from the commit
+tagged `v0.19.1`.
+
+What a caller reads: the files and the images of 0.19.0, to the byte.
+`dtx-write -v7` writes a file in less time and memory.
+
+- **`dtx-write -v7`** at a `k` of 1 packs a table of 12,800 rows and 24 live
+  columns in 2.1 seconds and 195 MB of memory on ten processors, where
+  0.19.0 needs 26.5 seconds and 1,720 MB. The longest table measured,
+  98,304 rows and 29 live columns, needs about 20 seconds.
+- **The writers plan several columns at the same time**: one a processor in
+  Go and Java, four in C#. On one processor the Go and Java writers plan
+  one column after another, to the same bytes.
+- **MAAT** is release go/v0.5.1 in the three trees: the Go module, and the
+  copies of the Java and C# packers. Its three 68000 decoders, and so the
+  seventy-nine images, are the bytes of 0.19.0.
+
 ### 0.19.0, 2026-12-22
 
 <https://github.com/odipar/DTX/releases/tag/v0.19.0>, built from the commit
