@@ -8,9 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
@@ -430,31 +433,156 @@ final class PackagerTest {
     }
 
     /**
-     * abi.md 3: 16 bytes, 26 a slot, 4 for each turn of a period past the
-     * last slot, or where the slots are P or more for each past P and one, 8
-     * for each of D frames a slot, the 254 bytes init moves the rings on at
-     * most, and rings of N bytes, 256 apart.
+     * abi.md 3: 16 bytes, the rings, 256 apart, and the bytes outside of
+     * them. What {@link Packager#stateBytes7} returns for the figures of a
+     * file is the state block of its image.
      */
     @Test
-    void aDtx7StateBlockHasTheTurnsOfAPeriodTheFramesAndTheRings() {
-        for (int[] c : new int[][] {{3, 16, 13}, {16, 16, 1}, {17, 16, 2},
-                {17, 32, 15}, {40, 32, 9}}) {
+    void aDtx7StateBlockIsThatOfTheFiguresOfItsFile() {
+        for (int[] c : new int[][] {{3, 96, 16}, {16, 96, 16}, {17, 96, 16},
+                {17, 96, 32}, {40, 96, 32}, {40, 256, 32}}) {
             byte[] file = Dtx7.write(Csv.table(Rig.numbers(64, c[0]), 1),
-                    Dtx7.Options.DEFAULT.at(1, 96, c[1]));
+                    Dtx7.Options.DEFAULT.at(1, c[1], c[2]));
             Dtx.Header header = Dtx.header(file);
             Packager.Packed given = Packager.given(file, header);
             int d = Dtx7.payload(file).rows().depth();
-            assertEquals(c[1], Packager.period(header, given),
+            String shape = c[0] + " slots at a ring of " + c[1]
+                    + " and a refill of " + c[2];
+            assertEquals(c[2], Packager.period(header, given),
                     "P is the rows of a refill");
             assertEquals(256, Packager.stride(header, given),
-                    "the stride is 256 at a ring of 96");
-            int rings = 16 + 26 * c[0] + 4 * c[2] + 8 * c[0] * d;
-            assertEquals(rings, Packager.ring(header, given),
-                    c[0] + " slots at a refill of " + c[1]);
-            assertEquals(rings + 254 + 256 * (c[0] - 1) + 96,
-                    Packager.stateBytes(header, given),
-                    c[0] + " slots at a refill of " + c[1]);
+                    "the stride is 256 at every ring");
+            assertEquals(16, Packager.ring(header, given), shape);
+            assertEquals(Packager.stateBytes7(c[0], c[1], d, c[2]),
+                    Dtx.getLong(Packager.image(file),
+                            Packager.FORMAT_AT + Packager.STATE_BYTES), shape);
         }
+    }
+
+    /**
+     * The state block at a few shapes, worked out by hand: 16 bytes, 256 for
+     * each slot but the last, a ring, and 254 bytes or the parts outside of
+     * the rings and the bytes left free before the first.
+     */
+    @Test
+    void aDtx7StateBlockIsTheRingsAndTheBytesOutsideOfThem() {
+        record Shape(String name, int live, int ring, int depth, int period,
+                int bytes) {}
+        for (Shape c : List.of(
+                new Shape("one slot, 31 idle turns", 1, 64, 0, 32,
+                        16 + 64 + 254),
+                new Shape("a decoder state of 54 bytes between two rings",
+                        26, 192, 3, 32, 16 + 256 * 25 + 192 + 254),
+                new Shape("one of 70 bytes, which does not fit there", 26,
+                        192, 5, 32,
+                        16 + 256 * 25 + 192 + 28 + 26 * 70 + 68),
+                new Shape("rings of 256 bytes, no byte between them", 16,
+                        256, 2, 16,
+                        16 + 256 * 15 + 256 + 8 + 16 * 46 + 44),
+                new Shape("more slots than rows a refill, eight with a path"
+                        + " more", 40, 224, 0, 32,
+                        16 + 256 * 39 + 224 + 8 + 40 * 30 + 8 * 4 + 32),
+                new Shape("one frame a slot more, and a ring of 192", 40, 192,
+                        1, 32, 16 + 256 * 39 + 192 + 254),
+                new Shape("62 bytes that fit between two rings, and 66 that"
+                        + " do not", 40, 192, 4, 32,
+                        16 + 256 * 39 + 192 + 8 + 40 * 62 + 8 * 4 + 64),
+                new Shape("a deep stack", 2, 32, 28, 16,
+                        16 + 256 + 32 + 60 + 2 * 254 + 252))) {
+            assertEquals(c.bytes(), Packager.stateBytes7(c.live(), c.ring(),
+                    c.depth(), c.period()), c.name());
+        }
+    }
+
+    /**
+     * Where each part of a DTX7 reader's state block begins and ends, from
+     * the block's first byte, where slot 0's ring is at {@code first} (abi.md
+     * 3): the first 16 bytes, the rings, a decoder state a slot, each at the
+     * first place it fits behind the one before, and the turns without a
+     * slot, before the first ring where they fit and otherwise last.
+     */
+    private static int[][] parts7(int live, int ring, int depth, int period,
+            int first) {
+        int turns = live < period ? 4 * (period - live + 1) : 8;
+        int[][] out = new int[2 * live + 2][];
+        out[0] = new int[] {0, 16};
+        for (int slot = 0; slot < live; slot++) {
+            int at = first + 256 * slot;
+            out[1 + slot] = new int[] {at, at + ring};
+        }
+        int behind = first + 256 * (live - 1) + ring;
+        boolean before = 16 + turns <= first;
+        int at = before ? 16 + turns : 16;
+        int end = first;
+        int next = 1; // the ring behind the free bytes from at to end
+        for (int slot = 0; slot < live; slot++) {
+            // 4 more where the turn of the next slot is on the same row
+            int state = 30 + 8 * depth
+                    + ((slot + 1) * period / live == slot * period / live
+                            ? 4 : 0);
+            for (; at + state > end; next++) {
+                at = next < live ? first + 256 * (next - 1) + ring : behind;
+                end = next < live ? first + 256 * next : Integer.MAX_VALUE;
+            }
+            out[1 + live + slot] = new int[] {at, at + state};
+            at += state;
+        }
+        int last = before ? 16 : Math.max(at, behind);
+        out[1 + 2 * live] = new int[] {last, last + turns};
+        return out;
+    }
+
+    /**
+     * The state block has room for every part at every even address, for a
+     * table of any shape. Its size is that of the address with the most
+     * bytes, or up to 56 bytes more at a {@code D} of 8 or below. No two
+     * parts share a byte, which is read at six of the addresses.
+     */
+    @Test
+    void aDtx7StateBlockHasRoomForItsPartsAtEveryAddress() {
+        int[] slots = IntStream.concat(IntStream.rangeClosed(1, 40),
+                IntStream.of(64, 100, 256)).toArray();
+        for (int refill : new int[] {16, 32}) {
+            for (int width : new int[] {1, 2, 4}) {
+                for (int ring = 2 * refill; ring <= 256; ring += refill) {
+                    for (int depth : new int[] {0, 1, 2, 3, 4, 5, 6, 7, 8,
+                            255}) {
+                        for (int live : slots) {
+                            int spare = spare7(live, ring, depth,
+                                    refill / width);
+                            assertTrue(spare >= 0 && (depth > 8 || spare <= 56),
+                                    "L " + live + ", N " + ring + ", D "
+                                    + depth + ", P " + refill / width
+                                    + ": the state block has " + spare
+                                    + " bytes more than its parts need");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** The bytes a DTX7 reader's state block has beyond the ones its parts
+     *  need, over every distance from its first byte to its first ring. */
+    private static int spare7(int live, int ring, int depth, int period) {
+        int most = 0;
+        for (int first = 16; first < 16 + 256; first += 2) {
+            int[][] parts = parts7(live, ring, depth, period, first);
+            for (int[] part : parts) {
+                most = Math.max(most, part[1]);
+            }
+            if (first % 50 != 16) {
+                continue;
+            }
+            Arrays.sort(parts, Comparator.comparingInt(part -> part[0]));
+            for (int i = 1; i < parts.length; i++) {
+                assertTrue(parts[i][0] >= parts[i - 1][1], "L " + live + ", N "
+                        + ring + ", D " + depth + ", P " + period + ": a part"
+                        + " begins at " + parts[i][0] + ", and the one before"
+                        + " it ends at " + parts[i - 1][1]);
+            }
+        }
+        return Packager.stateBytes7(live, ring, depth, period) - most;
     }
 
     @Test

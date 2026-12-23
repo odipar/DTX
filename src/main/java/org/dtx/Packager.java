@@ -76,18 +76,18 @@ public final class Packager {
      */
     static final int ALIGNED = 252;
 
-    /** What a DTX7 reader's state block contains before the turns of a
-     *  period (abi.md 3). */
-    static final int TURNS_AT7 = 16;
+    /** What a DTX7 reader's state block contains before its first ring or
+     *  decoder state (abi.md 3). */
+    static final int HEAD7 = 16;
 
-    /** What the turn of a slot is in a DTX7 reader's state block. */
-    static final int ENTRY7 = 26;
-
-    /** What a turn that is a path alone is there. */
-    static final int PATH7 = 4;
+    /** What a slot's decoder state is there, without its frames. */
+    static final int STATE7 = 30;
 
     /** What one frame of a slot's stack is there. */
     static final int FRAME7 = 8;
+
+    /** What an address of a path or of a turn is there. */
+    static final int ADDRESS7 = 4;
 
     /** The most bytes a DTX7 reader moves its rings on, to the next boundary
      *  of 256. */
@@ -289,20 +289,48 @@ public final class Packager {
      * begins (abi.md 4). DTX2 has a ring for every column; DTX3 to DTX6 for
      * their live columns alone. DTX5 and DTX6 add a stack of {@code D} open
      * calls a live column, before the rings, and DTX6 the {@link #ALIGNED}
-     * bytes its rings move on. DTX7's rings are 256 bytes apart at every
-     * {@code N}, so the last of them ends the block.
+     * bytes its rings move on. DTX7's is {@link #stateBytes7}.
      */
     static int stateBytes(Dtx.Header header, Packed packed) {
         if (!packs(header.variant())) {
             return stateBytes();
         }
         if (header.variant() == Dtx.DTX7) {
-            return ring(header, packed) + ALIGNED7
-                    + Dtx7.STRIDE * (packed.live() - 1) + packed.ring();
+            return stateBytes7(packed.live(), packed.ring(), packed.depth(),
+                    period(header, packed));
         }
         return ring(header, packed) + packed.ring() * packed.live()
                 + (packed.replayed() ? SAVED * packed.live() : 0)
                 + (header.variant() == Dtx.DTX6 ? ALIGNED : 0);
+    }
+
+    /**
+     * The state block a DTX7 reader of {@code live} slots needs, in bytes,
+     * with a ring of {@code ring} bytes and {@code depth} frames a slot, and
+     * {@code period} rows a refill (abi.md 3). The reader places its parts
+     * by the address of the block, and there is room for them at every even
+     * address.
+     *
+     * <p>The rings are on boundaries of 256, and the other parts are before
+     * the first ring, between two rings and behind the last. Where every
+     * decoder state fits between two rings, one at most is behind the last
+     * ring; where one does not, all of them may be.
+     */
+    public static int stateBytes7(int live, int ring, int depth, int period) {
+        // a path for each idle turn, or for the step into the next period,
+        // and the address of slot 0's turn behind them
+        int turns = ADDRESS7 * (Math.max(period - live, 1) + 1);
+        int decoder = STATE7 + FRAME7 * depth;
+        // the slots with another turn behind theirs in the row, each with
+        // the address of a path more
+        int paths = ADDRESS7 * Math.max(live - period, 0);
+        int largest = decoder + Math.min(paths, ADDRESS7);
+        int outside = largest > Dtx7.STRIDE - ring ? live * decoder + paths
+                : largest;
+        // Of the bytes before the first ring, up to 2 less than a decoder
+        // state remain free, too few for one more.
+        return HEAD7 + Dtx7.STRIDE * (live - 1) + ring
+                + Math.max(ALIGNED7, turns + outside + largest - 2);
     }
 
     /**
@@ -334,17 +362,13 @@ public final class Packager {
      * and the one every idle turn reads, and under DTX5 and DTX6 behind
      * those and a stack a live column of as many open calls as its depth
      * (abi.md 3). A DTX6 reader moves them on to the next boundary of 256,
-     * at most {@link #ALIGNED} bytes. Under DTX7 they are behind the turns of
-     * a period, an entry a slot and a path for each other turn, and
-     * {@code D} frames a slot, and a reader moves them on at most
-     * {@link #ALIGNED7} bytes.
+     * at most {@link #ALIGNED} bytes. Under DTX7 they are behind the first
+     * {@link #HEAD7} bytes, a reader moves them on at most {@link #ALIGNED7}
+     * bytes, and the decoder states are in the bytes that are not a ring's.
      */
     static int ring(Dtx.Header header, Packed packed) {
         if (header.variant() == Dtx.DTX7) {
-            int paths = period(header, packed) - packed.live();
-            return TURNS_AT7 + ENTRY7 * packed.live()
-                    + PATH7 * (paths > 0 ? paths : 1 - paths)
-                    + FRAME7 * packed.live() * packed.depth();
+            return HEAD7;
         }
         return decoders() + STATE * (slots(header.variant())
                 ? packed.live() + 1 : period(header, packed))
