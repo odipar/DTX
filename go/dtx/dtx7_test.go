@@ -1,6 +1,7 @@
 package dtx
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -337,7 +338,9 @@ func TestTheMaatFileOfADtx7PayloadIsMaats(t *testing.T) {
 }
 
 // A packer of the options packs the slots of the table once, its file is that
-// of the payload, and its error is that of the writer.
+// of the payload, and its error is that of the writer. With maat.PackRows as
+// the packer the file is the default one, where the table loops, loops in a
+// few rows and ends.
 func TestThePackerOfADtx7TableIsThatOfItsOptions(t *testing.T) {
 	column, o := columns7(600, 1), DefaultDtx7()
 	o.Groups = pairs7
@@ -353,6 +356,19 @@ func TestThePackerOfADtx7TableIsThatOfItsOptions(t *testing.T) {
 		t.Errorf("%d calls, and the file is that of the default packer: %t", calls,
 			string(got) == string(want))
 	}
+	for _, repeat := range []int{0, 300, 590, 598, 600} {
+		for _, unit := range []int{1, 2} {
+			for _, refill := range []int{16, 32} {
+				o := OptionsDtx7{Unit: unit, Refill: refill, Depth: 6, Groups: pairs7}
+				want, _, _ := write7(t, 600, repeat, 1, column, o)
+				o.Pack = maat.PackRows
+				if got, _, _ := write7(t, 600, repeat, 1, column, o); string(got) != string(want) {
+					t.Errorf("repeat %d, k %d and a refill of %d: another file", repeat, unit,
+						refill)
+				}
+			}
+		}
+	}
 	table, err := NewTable(600, 0, 1, column)
 	if err != nil {
 		t.Fatal(err)
@@ -361,5 +377,139 @@ func TestThePackerOfADtx7TableIsThatOfItsOptions(t *testing.T) {
 	o.Pack = func([][]byte, maat.RowOptions) (maat.RowResult, error) { return maat.RowResult{}, stopped }
 	if _, err := WriteDtx7(table, o); err != stopped {
 		t.Errorf("the writer reports %v", err)
+	}
+}
+
+// WriteDtx7 reads the file of another packer back: a file that is empty, cut
+// off, of another table or at other options is an error.
+func TestAPackersFileIsReadBack(t *testing.T) {
+	column := columns7(600, 1)
+	type options = maat.RowOptions
+	// packs is a packer of slots and options that are changed before, or of a
+	// file that is changed after.
+	packs := func(before func(slots [][]byte, o *options) [][]byte,
+		after func(file []byte) []byte) func([][]byte, options) (maat.RowResult, error) {
+		return func(slots [][]byte, o options) (maat.RowResult, error) {
+			slots = append([][]byte(nil), slots...)
+			if before != nil {
+				slots = before(slots, &o)
+			}
+			packed, err := maat.PackRows(slots, o)
+			if err == nil && after != nil {
+				packed.File = after(packed.File)
+			}
+			return packed, err
+		}
+	}
+	at := func(change func(o *options)) func([][]byte, options) (maat.RowResult, error) {
+		return packs(func(slots [][]byte, o *options) [][]byte {
+			change(o)
+			return slots
+		}, nil)
+	}
+	cut := packs(nil, func(file []byte) []byte { return file[:len(file)-1] })
+	for _, c := range []struct {
+		name   string
+		repeat int
+		pack   func([][]byte, options) (maat.RowResult, error)
+		want   string
+	}{
+		{"an empty result", 0,
+			func([][]byte, options) (maat.RowResult, error) { return maat.RowResult{}, nil },
+			"the file of Pack does not read: too short to be a MAAT file"},
+		{"the bytes of another format", 0,
+			packs(nil, func(file []byte) []byte { return make([]byte, len(file)) }),
+			"the file of Pack does not read: not a MAAT file"},
+		{"a loop that is cut off", 0, cut, "the file of Pack does not decode: column 3: "},
+		{"a short loop that is cut off", 590, cut,
+			"the file of Pack does not decode: column 3: "},
+		{"an end that is cut off", 600, cut, "the file of Pack ends without the end token"},
+		{"another value in the last row", 600,
+			packs(func(slots [][]byte, o *options) [][]byte {
+				slots[2] = append([]byte(nil), slots[2]...)
+				slots[2][599]++
+				return slots
+			}, nil), "column 2 of the file of Pack is not slot 2 of the table"},
+		{"the slots in another order", 0,
+			packs(func(slots [][]byte, o *options) [][]byte {
+				slots[1], slots[2] = slots[2], slots[1]
+				return slots
+			}, nil), "column 1 of the file of Pack is not slot 1 of the table"},
+		{"a slot less", 0,
+			packs(func(slots [][]byte, o *options) [][]byte { return slots[1:] }, nil),
+			"the file of Pack has 3 columns of 600 bytes and a loop point of 0, and" +
+				" the table 4 slots of 600 bytes and 0"},
+		{"fewer rows", 0,
+			packs(func(slots [][]byte, o *options) [][]byte {
+				for j := range slots {
+					slots[j] = slots[j][:300]
+				}
+				return slots
+			}, nil), "the file of Pack has 4 columns of 300 bytes and"},
+		{"a table without the loop", 0, at(func(o *options) { o.Loop = -1 }),
+			"the file of Pack has 4 columns of 600 bytes and a loop point of -1, and"},
+		{"another k", 0, at(func(o *options) { o.Unit = 2 }), "the file of Pack has k of 2,"},
+		{"another refill", 0, at(func(o *options) { o.Refill, o.Ring = 32, 128 }),
+			"the file of Pack has k of 1, a refill of 32, N of 128"},
+		{"another ring", 0, at(func(o *options) { o.Ring = 64 }),
+			"the file of Pack has k of 1, a refill of 16, N of 64"},
+		{"more calls open at once", 0,
+			packs(nil, func(file []byte) []byte { file[19] = 3; return file }),
+			"the file of Pack has k of 1, a refill of 16, N of 128 and D of 3, and the" +
+				" options k of 1, a refill of 16, N of 128 and D of 2"},
+	} {
+		table, err := NewTable(600, c.repeat, 1, column)
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := OptionsDtx7{Unit: 1, Ring: 128, Refill: 16, Depth: 2, Groups: pairs7}
+		if _, err := WriteDtx7(table, o); err != nil {
+			t.Fatal(err)
+		}
+		o.Pack = c.pack
+		if _, err := WriteDtx7(table, o); err == nil || !strings.HasPrefix(err.Error(), c.want) {
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+}
+
+// The last token of this table is a skip, whose second byte is 0. Without its
+// last byte the file still ends in six bytes of 0, and it is an error.
+func TestACutInTheEndTokenIsAnError(t *testing.T) {
+	column := make([]byte, 160)
+	for r := range column {
+		column[r] = byte(r % 128 * 37)
+	}
+	table, err := NewTable(160, 160, 1, [][]byte{column})
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := OptionsDtx7{Unit: 1, Ring: 128, Refill: 16, Depth: 1}
+	cut := 0
+	o.Pack = func(slots [][]byte, r maat.RowOptions) (maat.RowResult, error) {
+		packed, err := maat.PackRows(slots, r)
+		if err == nil && string(packed.File[len(packed.File)-7:]) != string(make([]byte, 7)) {
+			t.Fatal("the last token ends in another byte than 0")
+		}
+		packed.File = packed.File[:len(packed.File)-cut]
+		return packed, err
+	}
+	if _, err := WriteDtx7(table, o); err != nil {
+		t.Fatal(err)
+	}
+	for cut = 1; cut <= 6; cut++ {
+		if _, err := WriteDtx7(table, o); err == nil {
+			t.Errorf("a file without its last %d bytes is not an error", cut)
+		}
+	}
+}
+
+// The options have a JSON form, without the packer.
+func TestTheOptionsOfDtx7AreJson(t *testing.T) {
+	o := DefaultDtx7()
+	o.Groups, o.Pack = pairs7, maat.PackRows
+	const want = `{"Unit":1,"Ring":0,"Refill":0,"Depth":6,"Groups":[[0,1],[3,4,5]]}`
+	if text, err := json.Marshal(o); err != nil || string(text) != want {
+		t.Errorf("%s, %v", text, err)
 	}
 }

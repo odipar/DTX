@@ -48,7 +48,9 @@ can divide the packing of a DTX7 table over several programs.
   is the Go writer, and so the executables of a release.
 - **`OptionsDtx7.Pack`** in the Go module packs the slots of a DTX7 table in
   place of `maat.PackRows`. With `maat.RowPacking` such a packer divides
-  its work into jobs, for the workers of a web page.
+  its work into jobs, for the workers of a web page. The writer decodes the
+  file of that packer, and it is an error where the file is not one of the
+  slots at the options of the packer.
 - **MAAT** is release go/v0.5.2 in the Go module. The copies of its Java and
   C# packers are those of go/v0.5.1, and the same files in go/v0.5.2. So
   are its three 68000 decoders, and the seventy-nine images are the bytes
