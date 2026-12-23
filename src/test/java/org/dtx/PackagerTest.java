@@ -560,6 +560,64 @@ final class PackagerTest {
     }
 
     /**
+     * abi.md 3 records the state block of one table with two rings a page
+     * and with one, that of one slot, and the depths at which every table
+     * of two slots or more needs at most the bytes of one ring a page.
+     */
+    @Test
+    void theAbiRecordsTheStateBlocksOfTwoRingsAPage() throws IOException {
+        String said = Files.readString(Rig.root().resolve("doc/abi.md"))
+                .replaceAll("\\s+", " ");
+        int[] of = figures(said, "(\\d+) slots at a width of 1, a `D` of (\\d+),"
+                + " a refill of (\\d+) bytes and a ring of (\\d+) bytes need"
+                + " (\\d+) bytes, and (\\d+) with one ring a page");
+        assertEquals(of[4], RowFile.stateBytes(of[0], of[1], of[2], of[3],
+                128), "two rings a page");
+        assertEquals(of[5], RowFile.stateBytes(of[0], of[1], of[2], of[3],
+                256), "one ring a page");
+        int[] one = figures(said, "One slot at a `D` of 0 and a ring of (\\d+)"
+                + " bytes needs (\\d+) bytes, and (\\d+) with one ring a page");
+        int[] deep = figures(said, "From two slots on, a table with a `D` of"
+                + " at most (\\d+) needs at most the bytes of one ring a page"
+                + " at the same `N`, and some with a `D` of (\\d+) to (\\d+)"
+                + " need more");
+        int least = 256;
+        int most = -1;
+        for (int refill : new int[] {16, 32}) {
+            for (int width : new int[] {1, 2, 4}) {
+                int period = refill / width;
+                assertEquals(one[1], RowFile.stateBytes(1, 0, period, one[0],
+                        128), "one slot, two rings a page");
+                assertEquals(one[2], RowFile.stateBytes(1, 0, period, one[0],
+                        256), "one slot, one ring a page");
+                for (int ring = 2 * refill; ring <= 128; ring += refill) {
+                    for (int live = 2; live <= 256; live++) {
+                        for (int depth = 0; depth <= 255; depth++) {
+                            if (RowFile.stateBytes(live, depth, period, ring,
+                                    128) > RowFile.stateBytes(live, depth,
+                                            period, ring, 256)) {
+                                least = Math.min(least, depth);
+                                most = Math.max(most, depth);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals(deep[0] + 1, deep[1], "the depths abi.md 3 records");
+        assertEquals(deep[1], least, "the least depth that needs more");
+        assertEquals(deep[2], most, "the deepest that needs more");
+    }
+
+    /** The figures of the sentence of a document that `pattern` finds. */
+    private static int[] figures(String document, String pattern) {
+        Matcher m = Pattern.compile(pattern).matcher(document);
+        assertTrue(m.find(), "doc/abi.md 3 no longer has: " + pattern);
+        return IntStream.rangeClosed(1, m.groupCount())
+                .map(i -> Integer.parseInt(m.group(i))).toArray();
+    }
+
+    /**
      * Where each part of a DTX7 reader's state block begins and ends, from
      * the block's first byte, where slot 0's ring is at {@code first} (abi.md
      * 3): the first 16 bytes, the rings, a decoder state a slot, each at the

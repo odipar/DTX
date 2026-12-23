@@ -249,8 +249,10 @@ to R12 require.
 - **R12.4** One unit `k` for a payload, 1 or 2, one ring size `N`, one depth
   `D` and one refill of 16 or 32 bytes, all in the header of the MAAT file.
 - **R12.5** `N` is from two refills to 256 bytes, and a reader's rings are at
-  a stride of 256 at every `N`. Each table defines its `N`, so a caller reads
-  two tables of different rings at one stride.
+  one stride at every `N`: 256 bytes, or 128 in a reader of rings of at most
+  128 bytes. Each table defines its `N`, so a caller reads two tables of
+  different rings at the stride of their reader. The payload is the same for
+  both.
 - **R12.6** `R` times the width divides by `k`, and so does `RR` times the
   width where `RR` is below `R` (R8.9).
 - **R12.7** A loop is of any length and is in the streams: each goes back to

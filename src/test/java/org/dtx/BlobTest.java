@@ -121,6 +121,24 @@ class BlobTest {
     }
 
     /**
+     * The documents and the script of a release have the number of the
+     * images: ninety-one, or 91 in the script's count.
+     */
+    @Test
+    void theDocumentsHaveTheNumberOfTheImages() throws Exception {
+        assertEquals(91, Blobs.all().size(), "the images");
+        for (String name : new String[] {"README.md", "doc/BINARIES.md",
+                "doc/abi.md", "doc/tools.md", "release/publish.sh"}) {
+            String said = Files.readString(Rig.root().resolve(name));
+            assertTrue(said.toLowerCase().contains("ninety-one"),
+                    name + " no longer has the number of the images");
+        }
+        assertTrue(Files.readString(Rig.root().resolve("release/publish.sh"))
+                .contains("if [ \"$count\" != 91 ]"),
+                "release/publish.sh counts another number of images");
+    }
+
+    /**
      * doc/BINARIES.md records what each build's file runs to: one figure for
      * DTX0, and the least and the most for each other variant. Read back
      * against the carried files, so the sentence fails here when a build

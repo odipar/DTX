@@ -15,7 +15,8 @@ caller has one contract and one state block under each of the four. `R`, `C`
 and `RR` reach the code at run time out of the table's header, so one build
 assembles to one code at any shape. The width does move it, under DTX2 to
 DTX7 `k` with it, under DTX2 and DTX3 the copy code, and under DTX7 the
-bytes of a refill, so there is one build a width and a decoder (section 5).
+bytes of a refill and the stride, so there is one build a width and a
+decoder (section 5).
 
 Under DTX0 and DTX1, and under DTX2 and DTX3 with copies, init writes into
 the code, so the image is in RAM rather than ROM and a 68030 caller flushes
@@ -90,15 +91,17 @@ no call tests the variant, the packager having emitted the bodies for it.
 | +18 | 1 | `k`, which every table shares. Zero under DTX0 and DTX1 |
 | +19 | 1 | the width this image reads. Zero under DTX0, whose code is the same at every width |
 | +20 | 4 | the first table's column table, from the image's first byte: where the code ends, and the first table's header under the plain variants and DTX3 to DTX7 |
-| +24 | 4 | the first table's stride from one column's value to the next |
+| +24 | 4 | the first table's stride from one column's value to the next, and under DTX7 the image's: 256 with one ring a page, 128 with two |
 
 The four fields naming *the first table's* are there for a caller that has
 only the image; a caller of another table reads that table's figures out of
 its header and out of what the packager printed. `P`, `k` and the width are
 the image's, one figure for every table in it, and under DTX2 `N` as well.
 Under DTX3 to DTX6 a caller of another table reads its `N` out of its
-payload. Under DTX7 the stride is 256 at every `N`, so a caller does not
-need `N`.
+payload. Under DTX7 the stride is the image's as well, one figure at every
+`N`, so a caller does not need `N`. It reads the stride here or out of
+`DTX_metadata`: an image has one ring a page or two (section 3), and the
+stride is 256 or 128.
 
 `R`, `C` and `RR` are in the table's header at the offsets SPEC.md 1
 defines, which the field at +8 reaches. The variant at +3
@@ -176,10 +179,11 @@ the idle state, behind the last slot's, and with an `L` of 0 it seeds that
 state alone.
 
 **Under DTX7** the payload's first long is where its MAAT file begins, and
-init seeds the block on that file. It puts the rings on boundaries of 256
-and the turns around them (section 3), each slot at the first token of its
-stream, and the pointer a row below row 0 of slot 0's ring, and decodes `P`
-rows of every slot into its ring.
+init seeds the block on that file. It puts slot 0's ring on a boundary of
+256, each other one a stride behind the one before it, and the turns around
+them (section 3), each slot at the first token of its stream, and the pointer
+a row below row 0 of slot 0's ring, and decodes `P` rows of every slot into
+its ring.
 
 Init writes the block and the instructions of the image: under DTX0 the
 sites section 5 lists, and under DTX2 and DTX3 with copies ST4's init writes
@@ -282,11 +286,14 @@ that row is one move at `i` strides:
         bpl.s   .row
 
 The stride is the width under DTX0, a column's length under DTX1 (`R` times
-the width rounded up to a word), `N` under DTX2 to DTX4 and 256 under DTX7.
-None of the four moves with the column. A `d16(An)` displacement reaches the
-columns within 32767 bytes, and a caller adds the stride to reach one past
-that. A caller that needs the row laid out as DTX0 lays it (SPEC.md 2.1)
-makes those `C` moves itself.
+the width rounded up to a word), `N` under DTX2 to DTX4, and under DTX7 256,
+or 128 in an image of two rings a page. None of the four moves with the
+column. `DTX_STRIDE` above is the figure of the one image this caller is built
+for. A caller of any image reads the stride with `DTX_metadata`, and a DTX7
+caller that assumes 256 reads other values out of an image of two rings a
+page. A `d16(An)` displacement reaches the columns within 32767 bytes, and a
+caller adds the stride to reach one past that. A caller that needs the row
+laid out as DTX0 lays it (SPEC.md 2.1) makes those `C` moves itself.
 
 **Under DTX3 and DTX4 a column is its slot or its value.** `a1` comes back
 at slot 0's value, and the column map, a byte a column at +8 of the
@@ -454,7 +461,7 @@ the idle state and the stacks.
 | +12 | 2 | `N` |
 | +14 | 1 | where in every ring the refills of this period write |
 | +15 | 1 | `N` less F |
-| .. | `N` a slot | the rings, at a stride of 256, slot 0's on the first boundary of 256 from +16 on |
+| .. | `N` a slot | the rings, at a stride of 256 or 128, slot 0's on the first boundary of 256 from +16 on |
 | .. | `B` a slot | the decoder states, each the turn of its slot |
 | .. | `I` | the turns without a slot |
 
@@ -463,11 +470,23 @@ its row, `L` minus `P` of the slots where `L` is above `P`. `I` is 4 times
 `P` minus `L` plus 1 where `L` is below `P`, and 8 otherwise.
 
 Init places the last two by the address of the block, in the bytes that are
-not a ring's. The turns without a slot are at +16 where they end before the
-first ring, and behind all the rest where they do not. The decoder states
-are in the order of the slots, each behind the one before it in the first
-space with room for it: the bytes before the first ring, the 256 minus `N`
-behind each ring but the last, and those behind the last.
+not a ring's. A **page** is 256 bytes from a boundary of 256, and the build
+defines how many rings are in one.
+
+**One ring a page**, a stride of 256. The turns without a slot are at +16
+where they end before the first ring, and behind all the rest where they do
+not. The decoder states are in the order of the slots, each behind the one
+before it in the first space with room for it: the bytes before the first
+ring, the 256 minus `N` behind each ring but the last, and those behind the
+last.
+
+**Two rings a page**, a stride of 128, for an `N` of at most 128. Every second
+ring is in the second half of a page. A slot has the 128 bytes from the first
+byte of its ring on. Its decoder state without the frames, 30 or 34 bytes, is
+behind the ring where both fit in the 128, and the frames are behind that
+where all three do. The turns without a slot, and then slot by slot the parts
+that do not fit there, are before the first ring up to the first part without
+room, and behind the 128 bytes of the last slot from that part on.
 
 | at in the decoder state | bytes | contains |
 |---|---|---|
@@ -483,7 +502,8 @@ behind each ring but the last, and those behind the last.
 | +30 | 8`D` | the frames, 8 bytes each, a stack from the end of the state down |
 
 The 4 bytes more of a slot with another turn behind it are before these
-fields: the address of a path that runs both turns.
+fields: the address of a path that runs both turns. With two rings a page the
+frames may be in another place than the other fields, as above.
 
 The turns without a slot are the address of a path for each idle turn, or
 of the path into the next period where every row has the turn of a slot,
@@ -498,7 +518,7 @@ plus 4`S`, for the stacks, `S` the slots' depths summed: 72 plus 48 times
 DTX6 that of DTX5 plus 252, the most bytes init moves the rings on, with `N`
 of 256: 72 plus 48 times `L` plus 1, plus 4`S`, plus 252, plus 256`L`, and
 32`L` more where a pass is replayed. DTX7's has room for its parts at every
-even address:
+even address. With one ring a page it is
 
     16 + 256(L - 1) + N + max(254, I + X + B - 2)
 
@@ -510,6 +530,19 @@ every decoder state is before the end of the last ring. Where one is behind
 it, they are the turns without a slot, that state, or up to all of them
 where one does not fit between two rings, and up to `B` minus 2 bytes free
 before the first ring, too few for one more.
+
+With two rings a page it is
+
+    16 + 128L + max(254, O + m - 2)
+
+`O` is the bytes of the parts outside of the 128 bytes of a slot, and `m`
+those of the largest one. Up to `m` minus 2 bytes before the first ring are
+free, too few for the part that is next. 25 slots at a width of 1, a `D` of 3,
+a refill of 32 bytes and a ring of 96 bytes need 3878 bytes, and 6510 with one
+ring a page. From two slots on, a table with a `D` of at most 11 needs at most
+the bytes of one ring a page at the same `N`, and some with a `D` of 12 to 24
+need more. One slot at a `D` of 0 and a ring of 64 bytes needs 398 bytes, and
+334 with one ring a page.
 
 ---
 
@@ -573,12 +606,12 @@ calls of that budget.
 **Under DTX7** the five rules do not apply. `P` is F over the width, the
 rows of a refill, and the build defines it. `N` divides by F and is at least
 2F (SPEC.md 2.8), so the rows of a period remain in the rings while the
-turns of that period write the next. Where `L` is below `P` turn `j` of a
-period, slot `j`'s, is on row `j` plus 1, with `P` minus `L` idle turns
-behind the last slot's: the last of them is on row 0 of the next period.
-Where `L` is `P` or more, turn `j` is on row `j` times `P` over `L`, rounded
-down, so the turns are spread over the rows and a row has at most one turn
-more than another.
+turns of that period write the next, and it is at most the stride of the
+build. Where `L` is below `P` turn `j` of a period, slot `j`'s, is on row `j`
+plus 1, with `P` minus `L` idle turns behind the last slot's: the last of them
+is on row 0 of the next period. Where `L` is `P` or more, turn `j` is on row
+`j` times `P` over `L`, rounded down, so the turns are spread over the rows
+and a row has at most one turn more than another.
 
 **The repeat.** A data set of a table that repeats loops at `RR` (R5.11), so
 the advance out of row `R` minus one is the advance into row `RR`. A loop
@@ -606,13 +639,17 @@ reads zero for each, so code shipped without a combine does not define a
 table. It defines the variant at +3, `k` at +18, the width at +19 and the
 column table's place at +20, which a combine checks against the table rather
 than writing. A kept file of DTX7 defines `P` as well, the rows of the refill
-it was built for, and a combine checks it.
+it was built for, and a combine checks it. One of two rings a page also
+defines its stride, 128, and zero there is the 256 of one ring a page: a
+combine checks that `N` is at most the stride, and computes the state block's
+bytes from it (section 3).
 
 It folds the state block's offsets into the bodies, the width into DTX1's to
 DTX4's and DTX7's, `k` into DTX2's to DTX4's and DTX7's, the copy code into
-DTX2's and DTX3's, and the bytes of a refill into DTX7's. One figure a loop
-counts with is written into the instructions that read it instead: the row's
-bytes, which a DTX0 advance steps by and a DTX0 jump multiplies by twice.
+DTX2's and DTX3's, and the bytes of a refill and the stride into DTX7's. One
+figure a loop counts with is written into the instructions that read it
+instead: the row's bytes, which a DTX0 advance steps by and a DTX0 jump
+multiplies by twice.
 Init forms it from the header in `a1`, so it is the table this block was
 seeded on. A site is `lea`d PC relative into an address register and written
 through it, a 68000 reaching PC relative for a source and never for a
@@ -644,11 +681,11 @@ MAAT's format version 4, a reach of 256 over `k`, without a cap (SPEC.md
 2.7).
 
 Under DTX7 the code is MAAT's reader of format version 5, built at
-`MAAT_UNIT` equal to `k`, `MAAT_REFILL` equal to F and `MAAT_WIDTH` equal to
-the width, behind the two instructions of `DTX_init` that find the MAAT
-file. `N`, `L` and `D` reach it at run time out of that file's header. A
-writer packs the slots with MAAT's packer of that version, which counts the
-cycles of that reader (tools.md, Write).
+`MAAT_UNIT` equal to `k`, `MAAT_REFILL` equal to F, `MAAT_WIDTH` equal to the
+width and `MAAT_STRIDE` equal to 256 or 128, behind the two instructions of
+`DTX_init` that find the MAAT file. `N`, `L` and `D` reach it at run time out
+of that file's header. A writer packs the slots with MAAT's packer of that
+version, which counts the cycles of that reader (tools.md, Write).
 
 A column may be packed with `-c` as well, so that a match beyond the ring
 copies from the column's literal stream. That packs a small ring far
@@ -673,14 +710,17 @@ where any of them sets it.
 being one run of bytes. DTX1 assembles to one a width, three in all. DTX2
 and DTX3 each assemble to one a width a decoder, `k` of 1, 2 or 4 with the
 copy code and without: eighteen each. DTX4, DTX5 and DTX6 each assemble to
-one a width a `k`, nine each. DTX7 assembles to one a width, a `k` of 1 or 2
-and a refill of 16 or 32 bytes, twelve. Seventy-nine in all. `StabilityTest`
-builds the thirty-six of DTX2 and DTX3 and checks that no two are the same
-bytes.
+one a width a `k`, nine each. DTX7 assembles to one a width, a `k` of 1 or 2,
+a refill of 16 or 32 bytes, and one ring a page or two, twenty-four.
+Ninety-one in all. `StabilityTest` builds the thirty-six of DTX2 and DTX3 and
+checks that no two are the same bytes.
 
 Which a table needs is its width, in the header at +14, under DTX2 to DTX7
 `k`, under DTX2 and DTX3 the copies flag, and under DTX7 the bytes of a
-refill, the three in the payload (SPEC.md 2.3 to 2.8).
+refill, the three in the payload (SPEC.md 2.3 to 2.8). The payload does not
+define the rings a page: a caller of the packager selects two (tools.md,
+Package), and the packager uses that build where every table of the image has
+an `N` of at most 128, and the build of one ring a page otherwise.
 
 At package time the packager checks what no call checks: the header against
 R6, so an `R` at or above 2147483648 fails R6.1 and no row number reads as
@@ -693,9 +733,9 @@ that every stream lies inside the payload, in order, on a long; under DTX7
 the same of the map, that every value table lies inside the payload, in
 order, on a long, with zeros in entry 0, and that the header of the MAAT
 file has the table's length, its loop point and `L` columns; and that the
-image it combines with reads the table's variant, width and unit and puts
-the column table where its code ends. It fails the package rather than
-emitting an image that reads wrong.
+image it combines with reads the table's variant, width and unit, and under
+DTX7 its refill and its `N`, and puts the column table where its code ends. It
+fails the package rather than emitting an image that reads wrong.
 
 ---
 
@@ -728,7 +768,7 @@ caller's, one move a column.
    that calls into the image uses a separate block.
 3. A jump's row in `d0.l` is 0 to `R` minus one.
 4. A caller reads the row `a1` points at before its next advance, and reads
-   `C` values at the stride and no more.
+   `C` values at the stride of the image and no more.
 5. The table's bytes are the ones the packager checked. No call checks any
    of it, as ST4 and MAAT do not check it: a wrong value reads or writes
    arbitrary memory.
@@ -750,7 +790,7 @@ caller's, one move a column.
     ring on a boundary of 256, which init sets up, and a budget of 1 to
     `MAAT_RUNG` units a call of the decoder, which `DTX_resume` splits a
     refill into. DTX7: the MAAT file meets MAAT, SPEC.md 9, for the bytes of
-    a refill the build has.
+    a refill the build has, and its `N` is at most the stride of the build.
 11. DTX3, DTX4 and DTX7: a caller reads a live column at its slot's
     displacement and a constant column out of the payload, as the column map
     defines, and under DTX7 a column of a group out of the group's value
@@ -779,6 +819,7 @@ Each choice above, and what it costs:
 | one `N` a table, under DTX3 and DTX4 | each table of an image unpacks through the ring that packs it smallest | a caller of another table reads its stride out of its payload |
 | MAAT for the live columns, under DTX4 | a token is whole bytes, read with one control byte, and a cap bounds the tokens of a refill | a stream of whole bytes, which packs some tables larger than ST4's bits |
 | one routine for the turns, the rings and the decoder, under DTX7 | a refill inside one token is one jump into a path without a loop | a build is for one refill, and DTX4's to DTX6's files need another reader |
-| a stride of 256 at every `N`, under DTX7 | one addition to the low byte of an address finds the source of a match, and two tables of different rings are read at one stride | the bytes between two rings are free where a decoder state does not fit |
-| decoder states between the rings, under DTX7 | the 256 minus `N` bytes behind a ring are in use where one fits | 4 bytes a slot for the address of the next turn, and an init that places the parts by the address of the block |
+| one stride at every `N`, under DTX7 | one addition to the low byte of an address finds the source of a match, and two tables of different rings are read at one stride | the bytes between two rings are free where a decoder state does not fit |
+| two rings a page, under DTX7 | a smaller state block for most tables of two slots or more (section 3) | an `N` of at most 128, and more cycles for a refill out of a match (performance.md) |
+| decoder states between the rings, under DTX7 | the bytes between a ring and the next are in use where one fits | 4 bytes a slot for the address of the next turn, and an init that places the parts by the address of the block |
 | a group behind one slot, under DTX7 | one ring, one refill and one test in place of 2 to 16 | a table of the values in the payload, and a caller's read of an entry where the index is not 0 |
