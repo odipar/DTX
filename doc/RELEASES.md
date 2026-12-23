@@ -32,6 +32,28 @@ build.
 
 ## Published
 
+### 0.19.2, 2026-12-23
+
+<https://github.com/odipar/DTX/releases/tag/v0.19.2>, built from the commit
+tagged `v0.19.2`.
+
+What a caller reads: the files and the images of 0.19.1, to the byte.
+`dtx-write -v7` needs a third of the memory for a file, and a Go program
+can divide the packing of a DTX7 table over several programs.
+
+- **`dtx-write -v7`** at a `k` of 1 packs a table of 12,800 rows and 24 live
+  columns in 64 MB of memory, where 0.19.1 needs 197 MB, and one of 9,903
+  rows and 26 live columns in 55 MB in place of 144. It is as fast as
+  0.19.1: 1.7 and 1.8 seconds for the first table on ten processors. This
+  is the Go writer, and so the executables of a release.
+- **`OptionsDtx7.Pack`** in the Go module packs the slots of a DTX7 table in
+  place of `maat.PackRows`. With `maat.RowPacking` such a packer divides
+  its work into jobs, for the workers of a web page.
+- **MAAT** is release go/v0.5.2 in the Go module. The copies of its Java and
+  C# packers are those of go/v0.5.1, and the same files in go/v0.5.2. So
+  are its three 68000 decoders, and the seventy-nine images are the bytes
+  of 0.19.1.
+
 ### 0.19.1, 2026-12-23
 
 <https://github.com/odipar/DTX/releases/tag/v0.19.1>, built from the commit
