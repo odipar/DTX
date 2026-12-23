@@ -157,14 +157,15 @@ final class RigCallsTest {
             "import test_dtx as rig",
             "written, said = rig.ran(rig.JAVA + ['org.dtx.Write', '-v1', '-w2'],",
             "                        b'1,2,3\\n4,5,6\\n')",
-            "assert 'MaxNewSize' in said, 'the JVM printed no warning: ' + said",
+            "assert '[warning]' in said, 'the JVM printed no warning: ' + said",
             "assert written[:3] == b'DTX', written[:60]",
             "print('the warning is outside the file')");
 
     /**
      * A warning of the JVM stays out of the file a tool writes. The JVM
      * prints one on standard output by default. The flags here make one on
-     * every machine; the one of two JVMs that start at the same moment comes
+     * every machine, since the serial collector compares these two sizes in
+     * each version; the one of two JVMs that start at the same moment comes
      * on Linux alone. The rig and bin/dtx-run start the JVM with the same
      * flags.
      */
@@ -175,7 +176,7 @@ final class RigCallsTest {
         ProcessBuilder built = new ProcessBuilder("python3", "-c", WARNED)
                 .directory(Rig.root().toFile()).redirectErrorStream(true);
         built.environment().put("JDK_JAVA_OPTIONS",
-                "-Xmx64m -XX:MaxNewSize=1g");
+                "-XX:+UseSerialGC -Xmx64m -XX:MaxNewSize=1g");
         Process ran = built.start();
         String said = new String(ran.getInputStream().readAllBytes(),
                 StandardCharsets.UTF_8);
