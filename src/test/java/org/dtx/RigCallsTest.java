@@ -61,6 +61,8 @@ final class RigCallsTest {
             "    assert written[14] == 2, 'DTX%d has another width' % v",
             "written = rig.write_table(csv, 7, 2, ring=0, refill=16, groups='0+1')",
             "assert written[3] == 7, 'DTX7 has another variant'",
+            "written = rig.write_table(csv, 7, 2, ring=0, pairs=True)",
+            "assert rig.stride_in(rig.paired(written)) == 128, 'one ring a page'",
             "blobs = [rig.write_table(csv, 1, 2) for _ in range(2)]",
             "image, at = rig.package_many(blobs)",
             "assert len(image) > 0, 'the packager wrote an empty image'",

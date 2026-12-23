@@ -33,6 +33,10 @@ a boundary of 256, so their readers move the rings on (abi.md 3). A DTX7
 reader places the parts of its block by the block's address: every write is
 read against the parts, and some tables are read at 64 addresses.
 
+TWO RINGS A PAGE. A table of DTX7 with a ring of at most 128 bytes, or with
+the ring the writer finds, is packed again with -pairs and read in the image
+of two rings a page, with every check above.
+
     python3 68k/test/emu/test_dtx.py
 
 Needs `mvn process-classes` with rmac on the path or at $RMAC, `pip
@@ -199,10 +203,11 @@ def run(argv, stdin=None):
 
 def write_table(csv, variant, width=None, repeat=None, unit=1, ring=960,
                 copies=False, cap=0, depth=None, multiple=1, refill=0,
-                groups=""):
+                groups="", pairs=False):
     """A .dtx file of `csv`, through the Java writer. Under DTX3 to DTX6
     `multiple` is the period multiple: P is the smallest period of at least
-    it times C (abi.md 4). Under DTX7 `refill` is F and `groups` the columns
+    it times C (abi.md 4). Under DTX7 `pairs` packs for two rings a page,
+    `refill` is F, the bytes of a refill, and `groups` are the columns
     that share a slot, and a refill or a ring of 0 is the writer's."""
     argv = ["java", "-cp", CLASSES, "org.dtx.Write", "-v%d" % variant]
     if width:
@@ -219,6 +224,8 @@ def write_table(csv, variant, width=None, repeat=None, unit=1, ring=960,
         argv.append("-f%d" % refill)
     if groups:
         argv.append("-g" + groups)
+    if pairs:
+        argv.append("-pairs")
     if variant in (3, 4, 5, 6) and multiple != 1:
         argv.append("-period%d" % multiple)
     if variant in (2, 3):
@@ -270,6 +277,24 @@ def package(blob):
     return image, at
 
 
+def paired(*blobs):
+    """The image of two rings a page the packager makes of these tables,
+    without the labels of its code: the rig does not count the refills of a
+    DTX7 reader."""
+    with tempfile.TemporaryDirectory(prefix="dtx68") as work:
+        names = [os.path.join(work, "t%d.dtx" % i) for i in range(len(blobs))]
+        for name, blob in zip(names, blobs):
+            with open(name, "wb") as f:
+                f.write(blob)
+        return run(["java", "-cp", CLASSES, "org.dtx.Packager", "-pairs"]
+                   + names)
+
+
+def stride_in(image):
+    """The stride in the format block of an image (doc/abi.md 1)."""
+    return struct.unpack(">I", image[40:44])[0]
+
+
 def base(variant):
     """Where the state block is: on a long under every variant, and under
     DTX6 and DTX7 4 bytes past a boundary of 256, so the reader moves its
@@ -277,10 +302,14 @@ def base(variant):
     return STATE + 4 if variant in (6, 7) else STATE
 
 
-def parts7(live, ring, depth, period, at):
+def parts7(live, ring, depth, period, at, stride):
     """Where each part of a DTX7 reader's state block at the address `at`
     begins and ends (doc/abi.md 3): the fields, the turns without a slot,
-    the ring of each slot, and the decoder state of each."""
+    the ring of each slot, the decoder state of each up to its frames, and
+    the part each slot's frames end, which is the same one with one ring a
+    page."""
+    if stride == 128:
+        return pairs7(live, ring, depth, period, at)
     first = (at + 16 + 255) // 256 * 256
     rings = [(first + 256 * j, first + 256 * j + ring) for j in range(live)]
     # the first free byte of each space and where it ends: before the first
@@ -305,7 +334,38 @@ def parts7(live, ring, depth, period, at):
         while not room(spaces[0], size):
             del spaces[0]
         states.append(place(spaces[0], size))
-    return (at, at + 16), turns or place(spaces[-1], idle), rings, states
+    turns = turns or place(spaces[-1], idle)
+    return (at, at + 16), turns, rings, states, states
+
+
+def pairs7(live, ring, depth, period, at):
+    """`parts7` with two rings a page. The decoder state of a slot is behind
+    its ring where there is room, and its frames behind that where there is
+    room. The turns without a slot and the parts without room there are
+    before the first ring, up to the first one that does not fit, and behind
+    the last ring from that one on."""
+    first = (at + 16 + 255) // 256 * 256
+    rings = [(first + 128 * j, first + 128 * j + ring) for j in range(live)]
+    space = [at + 16, first]
+
+    def outside(size):
+        if space[0] + size > space[1]:
+            space[:] = first + 128 * live, 1 << 32
+        space[0] += size
+        return space[0] - size, space[0]
+    turns = outside(4 * max(2, period - live + 1))
+    states, frames = [], []
+    for j in range(live):
+        # 4 more where the turn of the next slot is on the same row
+        size = 30 if (j + 1) * period // live > j * period // live else 34
+        begin, end = rings[j][1], first + 128 * (j + 1)
+        behind = begin + size <= end
+        states.append((begin, begin + size) if behind else outside(size))
+        begin += size
+        behind = behind and begin + 8 * depth <= end
+        frames.append((begin, begin + 8 * depth) if behind
+                      else outside(8 * depth))
+    return (at, at + 16), turns, rings, states, frames
 
 
 # --------------------------------------------------------------------------
@@ -399,7 +459,7 @@ class Machine:
                 "a1": mu.reg_read(UC_M68K_REG_A1),
                 "a2": mu.reg_read(UC_M68K_REG_A2)}
 
-    def guard_parts(self, live, ring, depth, period):
+    def guard_parts(self, live, ring, depth, period, stride):
         """Under DTX7, every write into the state block, read against the
         parts of the block at its address. A write is inside one part, and
         one into a ring or into a stack of frames is in a turn of its slot,
@@ -408,15 +468,17 @@ class Machine:
         pair as guard_stacks."""
         deepest, stray = [0], []
         base = self.base
-        fields, turns, rings, states = parts7(live, ring, depth, period, base)
-        end = max(part[1] for part in [turns] + rings + states)
+        fields, turns, rings, blocks, states = parts7(live, ring, depth,
+                                                      period, base, stride)
+        end = max(part[1] for part in [turns] + rings + blocks + states)
         assert end <= base + self.state_bytes, "the parts of the block end" \
             " at %08x, and its %d bytes at %08x" % (
                 end, self.state_bytes, base + self.state_bytes)
         # for each byte of the block its part, and the slot whose turn
         # writes it
         part_of, slot_of = [0] * self.state_bytes, [None] * self.state_bytes
-        for name, (at, past) in enumerate([fields, turns] + rings + states, 1):
+        for name, (at, past) in enumerate([fields, turns] + rings + blocks
+                                          + states, 1):
             part_of[at - base:past - base] = [name] * (past - at)
         for j in range(live):
             for at, past in rings[j], (states[j][1] - 8 * depth, states[j][1]):
@@ -432,8 +494,8 @@ class Machine:
             slot = slot_of[at]
             if slot is None:
                 return
-            if not states[slot][0] <= mu.reg_read(UC_M68K_REG_A3) \
-                    < states[slot][1]:
+            if not blocks[slot][0] <= mu.reg_read(UC_M68K_REG_A3) \
+                    < blocks[slot][1]:
                 stray.append((mu.reg_read(UC_M68K_REG_PC), address,
                               "of slot %d in the turn of another" % slot))
             if states[slot][0] <= address < states[slot][1]:
@@ -449,7 +511,8 @@ class Machine:
         variant = image[header_at + 3]
         if variant == 7:
             _, n, f, live, d = rows_file(image, header_at)
-            return self.guard_parts(live, n, d, f // image[header_at + 14])
+            return self.guard_parts(live, n, d, f // image[header_at + 14],
+                                    stride_in(image))
         return self.guard_stacks(variant) if variant in (5, 6) else ([0], [])
 
     def guard_stacks(self, variant):
@@ -579,14 +642,29 @@ def caller(image, header_at, stride):
 
 # --------------------------------------------------------------------------
 
+def again_paired(play, *args, **keywords):
+    """`play` of the same table with two rings a page. A check that fails
+    there reports that it did."""
+    try:
+        play(*args, pairs=True, **keywords)
+    except AssertionError as wrong:
+        raise AssertionError("two rings a page: %s" % wrong)
+
+
 def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
-          cap=0, depth=None, nests=False, multiple=1, refill=0, groups=""):
+          cap=0, depth=None, nests=False, multiple=1, refill=0, groups="",
+          pairs=False):
     """Every call of one image against the rows of the text. Under DTX5
     to DTX7 `nests` requires a slot to open two calls at once at least, so
-    the table reaches the stacks."""
+    the table reaches the stacks. A DTX7 table at a ring of at most 128
+    bytes, or at the writer's, is packed and read a second time with `pairs`:
+    with two rings a page."""
+    if variant == 7 and ring <= 128 and not pairs:
+        again_paired(check, name, csv, 7, width, repeat, unit, ring,
+                     depth=depth, nests=nests, refill=refill, groups=groups)
     blob = write_table(csv, variant, width, repeat, unit, ring, cap=cap,
                        depth=depth, multiple=multiple, refill=refill,
-                       groups=groups)
+                       groups=groups, pairs=pairs)
     if variant >= 2:
         # The table is the same under every variant (R1.3), so what a row
         # is, is read out of the plain file, by the reader in this rig.
@@ -595,7 +673,7 @@ def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
         kind = variant
     else:
         kind, rows, columns, rr, width, _, row_bytes, want = read_dtx(blob)
-    image, _ = package(blob)
+    image = paired(blob) if pairs else package(blob)[0]
 
     # the format block, doc/abi.md 1, behind the four slots
     fmt = image[16:16 + 28]
@@ -605,7 +683,7 @@ def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
     stride = struct.unpack(">I", fmt[24:28])[0]
     assert defined_row == row_bytes, "the format block's row bytes"
     want_stride = {0: width, 1: (rows * width + 1) // 2 * 2,
-                   7: 256}.get(kind, n)
+                   7: 128 if pairs and n <= 128 else 256}.get(kind, n)
     assert stride == want_stride, \
         "the format block has a stride of %d, not %d" % (stride, want_stride)
     if kind >= 2:
@@ -710,7 +788,8 @@ def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
             "no slot opened two calls at once, so the stacks were not read"
         calls = " D=%d, %d open at most" % (d, deepest[0])
         if kind == 7:
-            calls = " N=%d L=%d%s" % (n, live, calls)
+            calls = " N=%d L=%d%s%s" % (
+                n, live, calls, ", two rings a page" if stride == 128 else "")
     print("  %-40s DTX%d  R=%-5d C=%-3d W=%d row=%-3d P=%-4d state=%-6d image=%d%s"
           % (name, kind, rows, columns, width, row_bytes, p, state_bytes,
              len(image), calls))
@@ -798,11 +877,39 @@ def package_many(blobs):
     return image, at
 
 
+def one_image_of_pairs():
+    """Three tables of DTX7 in one image of two rings a page, which differ
+    in N, L, D and the groups. The stride is the image's, and the state block
+    in its format block is that of the table that needs the most."""
+    tables = [(mixed(24, 4, {1}), 64, "0+2"), (together(40), 128, "0+1,3+4+5"),
+              (nested(), 96, "")]
+    blobs = [write_table(csv, 7, 1, None, 1, ring, refill=32, groups=groups,
+                         pairs=True) for csv, ring, groups in tables]
+    image = paired(*blobs)
+    state, = struct.unpack(">I", image[20:24])
+    for (csv, ring, _), blob in zip(tables, blobs):
+        table = image.index(blob)
+        m = Machine(image, state, base(7))
+        _, stray = m.guard(image, table)
+        stride = m.call("metadata")["d3"]
+        assert stride == 128, "metadata returned a stride of %d" % stride
+        m.call("init", a1=IMAGE + table)
+        read = caller(image, table, stride)
+        for r, row in enumerate(csv_rows(csv, 1)[1]):
+            got = read(m, m.call("advance")["a1"])
+            assert got == row, "two rings a page: row %d of the table of a" \
+                " ring of %d reads %s, not %s" % (r, ring, got.hex(), row.hex())
+        assert not stray, "a write at pc %08x, address %08x, %s" % stray[0]
+    print("  DTX7, W=1, k=1, N=64, 128 and 96   three tables in %d bytes, two"
+          " rings a page, state=%d" % (len(image), state))
+
+
 def one_image_several_tables():
     """Two tables of one shape in one image, each read through init on a
     separate header (doc/abi.md 2). The code appears once and every row of both
     comes back, so what a caller saves is the code and what it keeps is
     every value."""
+    one_image_of_pairs()
     for variant, unit, width, rings in (
             (0, 1, 2, None), (1, 1, 2, None), (2, 1, 2, None), (2, 2, 2, None),
             (0, 1, 4, None), (1, 1, 4, None), (2, 1, 4, None),
@@ -1302,6 +1409,15 @@ ROWS7 = [
      None, True),
     ("calls inside calls, repeating", nested(True), 1, 100, 1, 64, 0, "",
      None, True),
+    ("calls inside calls, a ring of 128", nested(), 1, None, 1, 128, 0, "",
+     None, False),
+    # The builds of a refill of 32 bytes that no table above reads.
+    ("k of 2, a refill of 32", numbers(96, 20), 1, 40, 2, 128, 32, "", None,
+     False),
+    ("k of 2, W of 2, a refill of 32", numbers(96, 20), 2, 40, 2, 96, 32, "",
+     None, False),
+    ("k of 1, W of 4, a refill of 32", numbers(96, 10), 4, 40, 1, 64, 32, "",
+     None, False),
 ]
 
 
@@ -1309,7 +1425,10 @@ ROWS7 = [
 # k, N and F. Between two rings are several decoder states at a ring of 64
 # bytes, one at 192 and none at 240 and 256. The turns without a slot are
 # before the first ring at some addresses and last at others. Forty slots at
-# 32 rows a refill have two turns in some rows.
+# 32 rows a refill have two turns in some rows. With two rings a page a
+# decoder state is behind the ring of its slot at a ring of 64 bytes, and at
+# 96 where another turn does not follow in the row. At 128 every one is before
+# the first ring or behind the last.
 PLACES7 = [
     ("three slots, a ring of 64", nested(), 1, 64, 16),
     ("three slots, a ring of 192", nested(), 1, 192, 16),
@@ -1318,20 +1437,29 @@ PLACES7 = [
     ("forty slots, a ring of 64", numbers(96, 40), 1, 64, 32),
     ("forty slots, a ring of 192", numbers(96, 40), 1, 192, 32),
     ("forty slots, a ring of 256", numbers(96, 40), 1, 256, 32),
+    ("three slots, a ring of 96", nested(), 1, 96, 16),
+    ("forty slots, a ring of 96", numbers(96, 40), 1, 96, 32),
+    ("fifteen slots, a ring of 128", numbers(64, 15), 1, 128, 16),
 ]
 
 
-def at_64_addresses(name, csv, unit, ring, refill):
+def at_64_addresses(name, csv, unit, ring, refill, pairs=False):
     """Every row of a DTX7 table from init on, with the state block at each
     long of the 256 bytes from STATE: the reader places the parts of the
-    block by its address (doc/abi.md 3)."""
+    block by its address (doc/abi.md 3). A file at a ring of at most 128
+    bytes is read a second time with `pairs`: in the image of two rings a
+    page."""
+    if ring <= 128 and not pairs:
+        again_paired(at_64_addresses, name, csv, unit, ring, refill)
     width, want = csv_rows(csv)
-    image, _ = package(write_table(csv, 7, width, None, unit, ring,
-                                   refill=refill))
+    blob = write_table(csv, 7, width, None, unit, ring, refill=refill)
+    image = paired(blob) if pairs else package(blob)[0]
     state_bytes, header_at = struct.unpack(">II", image[20:28])
     _, n, f, live, d = rows_file(image, header_at)
     assert n == ring and f == refill, "N and F the table was written for"
-    read, used = caller(image, header_at, 256), []
+    stride = stride_in(image)
+    assert stride == (128 if pairs else 256), "a stride of %d" % stride
+    read, used = caller(image, header_at, stride), []
     for at in range(STATE, STATE + 256, 4):
         m = Machine(image, state_bytes, at)
         _, stray = m.guard(image, header_at)
@@ -1341,13 +1469,16 @@ def at_64_addresses(name, csv, unit, ring, refill):
             assert got == row, "row %d reads %s, not %s, with the state" \
                 " block at %08x" % (r, got.hex(), row.hex(), at)
         assert not stray, "a write at pc %08x, address %08x, %s" % stray[0]
-        _, turns, rings, states = parts7(live, n, d, f // width, at)
-        used.append(max(part[1] for part in [turns] + rings + states) - at)
+        _, turns, rings, blocks, states = parts7(live, n, d, f // width, at,
+                                                 stride)
+        used.append(max(part[1] for part in [turns] + rings + blocks + states)
+                    - at)
         del m
         gc.collect()
     print("  %-40s DTX7  R=%-5d L=%-3d N=%-3d D=%d state=%d, of which %d to"
-          " %d are used" % (name, len(want), live, n, d, state_bytes,
-                            min(used), max(used)))
+          " %d are used%s" % (name, len(want), live, n, d, state_bytes,
+                              min(used), max(used),
+                              ", two rings a page" if pairs else ""))
 
 
 # --------------------------------------------------------------------------
