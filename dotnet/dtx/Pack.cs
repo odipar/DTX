@@ -57,19 +57,19 @@ public static class Pack
     /// next boundary of 256 in a state block on a long (abi.md 3).</summary>
     public const int Aligned = 252;
 
-    /// <summary>What a DTX7 reader's state block contains before the turns
-    /// of a period (abi.md 3).</summary>
-    public const int TurnsAt7 = 16;
+    /// <summary>What a DTX7 reader's state block contains before its first
+    /// ring or decoder state (abi.md 3).</summary>
+    public const int Head7 = 16;
 
-    /// <summary>What the turn of a slot is in a DTX7 reader's state
-    /// block.</summary>
-    public const int Entry7 = 26;
-
-    /// <summary>What a turn that is a path alone is there.</summary>
-    public const int Path7 = 4;
+    /// <summary>What a slot's decoder state is there, without its
+    /// frames.</summary>
+    public const int State7 = 30;
 
     /// <summary>What one frame of a slot's stack is there.</summary>
     public const int Frame7 = 8;
+
+    /// <summary>What an address of a path or of a turn is there.</summary>
+    public const int Address7 = 4;
 
     /// <summary>The most bytes a DTX7 reader moves its rings on, to the next
     /// boundary of 256.</summary>
@@ -180,20 +180,16 @@ public static class Pack
     /// live column and the one every idle turn reads, and under DTX5 and
     /// DTX6 behind those and a stack a live column of as many open calls as
     /// its depth (abi.md 3). A DTX6 reader moves them on to the next
-    /// boundary of 256, at most Aligned bytes. Under DTX7 they are behind
-    /// the turns of a period, an entry a slot and a path for each other
-    /// turn, and D frames a slot, and a reader moves them on at most Aligned7
-    /// bytes.</summary>
+    /// boundary of 256, at most Aligned bytes. Under DTX7 they are behind the
+    /// first Head7 bytes, a reader moves them on at most Aligned7 bytes, and
+    /// the decoder states are in the bytes that are not a ring's.</summary>
     public static int Ring(Header header, Packed given)
     {
-        int period = Period(header, given);
         if (header.Variant == Format.Dtx7)
         {
-            int paths = period - given.Live;
-            return TurnsAt7 + Entry7 * given.Live
-                    + Path7 * (paths > 0 ? paths : 1 - paths)
-                    + Frame7 * given.Live * given.Depth;
+            return Head7;
         }
+        int period = Period(header, given);
         return Decoders() + State * (Slots(header.Variant)
                 ? given.Live + 1 : period)
                 + Call * given.Stacked;
@@ -214,16 +210,44 @@ public static class Pack
     /// begins (abi.md 4). DTX2 has a ring for every column; DTX3 to DTX6 for
     /// their live columns alone. DTX5 and DTX6 add a stack of D open calls a
     /// live column, before the rings, and DTX6 the Aligned bytes its rings
-    /// move on. DTX7's rings are 256 bytes apart at every N, so the last of
-    /// them ends the block.
+    /// move on. DTX7's is StateBytes7.
     /// </summary>
     public static int PackedStateBytes(Header header, Packed given) =>
             header.Variant == Format.Dtx7
-            ? Ring(header, given) + Aligned7 + Dtx7.Stride * (given.Live - 1)
-                    + given.Ring
+            ? StateBytes7(given.Live, given.Ring, given.Depth,
+                    Period(header, given))
             : Ring(header, given) + given.Ring * given.Live
                     + (given.Replayed ? Saved * given.Live : 0)
                     + (header.Variant == Format.Dtx6 ? Aligned : 0);
+
+    /// <summary>
+    /// The state block a DTX7 reader of live slots needs, in bytes, with a
+    /// ring of ring bytes and depth frames a slot, and period rows a refill
+    /// (abi.md 3). The reader places its parts by the address of the block,
+    /// and there is room for them at every even address.
+    ///
+    /// <para>The rings are on boundaries of 256, and the other parts are
+    /// before the first ring, between two rings and behind the last. Where
+    /// every decoder state fits between two rings, one at most is behind the
+    /// last ring; where one does not, all of them may be.</para>
+    /// </summary>
+    public static int StateBytes7(int live, int ring, int depth, int period)
+    {
+        // a path for each idle turn, or for the step into the next period,
+        // and the address of slot 0's turn behind them
+        int turns = Address7 * (Math.Max(period - live, 1) + 1);
+        int decoder = State7 + Frame7 * depth;
+        // the slots with another turn behind theirs in the row, each with
+        // the address of a path more
+        int paths = Address7 * Math.Max(live - period, 0);
+        int largest = decoder + Math.Min(paths, Address7);
+        int outside = largest > Dtx7.Stride - ring ? live * decoder + paths
+                : largest;
+        // Of the bytes before the first ring, up to 2 less than a decoder
+        // state remain free, too few for one more.
+        return Head7 + Dtx7.Stride * (live - 1) + ring
+                + Math.Max(Aligned7, turns + outside + largest - 2);
+    }
 
     /// <summary>The state block a reader of a table of any variant needs.</summary>
     public static int AnyStateBytes(byte[] file, Header header) =>

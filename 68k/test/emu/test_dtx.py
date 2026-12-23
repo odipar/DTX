@@ -29,7 +29,9 @@ run.
 THE STATE BLOCK. Every write into the state block's region is read against
 the bytes the format block records, so a reader that writes past them fails
 the run. The state block of a DTX6 and a DTX7 table is on a long and not on
-a boundary of 256, so their readers move the rings on (abi.md 3).
+a boundary of 256, so their readers move the rings on (abi.md 3). A DTX7
+reader places the parts of its block by the block's address: every write is
+read against the parts, and some tables are read at 64 addresses.
 
     python3 68k/test/emu/test_dtx.py
 
@@ -38,6 +40,7 @@ install unicorn`, and $ST4 to pack with a packer other than the carried
 one.
 """
 
+import gc
 import os
 import re
 import struct
@@ -62,9 +65,9 @@ RMAC = os.environ.get("RMAC", "rmac")
 ST4 = os.environ.get("ST4")
 
 IMAGE = 0x10000          # the packaged image
-STATE = 0x30000          # the state block the caller supplies
-STACK = 0x40000          # the caller's stack
-DONE = 0x50000           # the return address a call comes back to
+STATE = 0x30000          # the state block the caller supplies, up to STACK
+STACK = 0x50000          # the caller's stack
+DONE = 0x60000           # the return address a call comes back to
 
 
 SLOT = {"init": 0, "metadata": 4, "jump": 8, "advance": 12}
@@ -274,6 +277,37 @@ def base(variant):
     return STATE + 4 if variant in (6, 7) else STATE
 
 
+def parts7(live, ring, depth, period, at):
+    """Where each part of a DTX7 reader's state block at the address `at`
+    begins and ends (doc/abi.md 3): the fields, the turns without a slot,
+    the ring of each slot, and the decoder state of each."""
+    first = (at + 16 + 255) // 256 * 256
+    rings = [(first + 256 * j, first + 256 * j + ring) for j in range(live)]
+    # the first free byte of each space and where it ends: before the first
+    # ring, between two rings, and behind the last, of any size
+    spaces = [[at + 16, first]] + [[past, begin + 256] for begin, past in rings]
+    spaces[-1][1] = 1 << 32
+
+    def room(space, size):
+        return space[0] + size <= space[1]
+
+    def place(space, size):
+        space[0] += size
+        return space[0] - size, space[0]
+    idle = 4 * max(2, period - live + 1)
+    turns = place(spaces[0], idle) if room(spaces[0], idle) else None
+    states = []
+    for j in range(live):
+        # 4 more where the turn of the next slot is on the same row
+        size = 30 + 8 * depth
+        if (j + 1) * period // live == j * period // live:
+            size += 4
+        while not room(spaces[0], size):
+            del spaces[0]
+        states.append(place(spaces[0], size))
+    return (at, at + 16), turns or place(spaces[-1], idle), rings, states
+
+
 # --------------------------------------------------------------------------
 # The machine.
 
@@ -283,8 +317,8 @@ class Machine:
         # A plain 68000, not the ColdFire Unicorn defaults to: ColdFire
         # dropped adda.w, which ST4's match path runs on its first call.
         self.mu.ctl_set_cpu_model(UC_CPU_M68K_M68000)
-        for at, size in ((IMAGE, 0x10000), (STATE, 0x10000), (STACK, 0x10000),
-                         (DONE & ~0xFFF, 0x1000)):
+        for at, size in ((IMAGE, 0x10000), (STATE, STACK - STATE),
+                         (STACK, 0x10000), (DONE & ~0xFFF, 0x1000)):
             self.mu.mem_map(at & ~0xFFF, size)
         self.mu.mem_write(IMAGE, image)
         self.state_bytes = state_bytes
@@ -293,7 +327,7 @@ class Machine:
         # block records is a reader that runs past its state block.
         self.outside = []
         self.mu.hook_add(UC_HOOK_MEM_WRITE, self._inside, begin=STATE,
-                         end=STATE + 0xFFFF)
+                         end=STACK - 1)
         # A 68000 raises an address error on a word or long at an odd
         # address, and Unicorn's model does not: it reads and writes the
         # bytes. So the rig watches every access itself, and a misaligned one
@@ -365,37 +399,48 @@ class Machine:
                 "a1": mu.reg_read(UC_M68K_REG_A1),
                 "a2": mu.reg_read(UC_M68K_REG_A2)}
 
-    def guard_frames(self, live, turns, depth):
-        """Under DTX7, every write into the frames of the slots, read
-        against the frames of the slot a3 is in, the slot of the turn. The
-        turns begin at +16: 26 bytes a slot, and a long before a slot whose
-        row has another turn behind it, or a long for each idle turn behind
-        the last slot. The frames follow, `depth` of 8 bytes a slot, slot
-        0's first (doc/abi.md 3). It returns the same pair as
-        guard_stacks."""
+    def guard_parts(self, live, ring, depth, period):
+        """Under DTX7, every write into the state block, read against the
+        parts of the block at its address. A write is inside one part, and
+        one into a ring or into a stack of frames is in a turn of its slot,
+        where a3 is in the slot's decoder state. The frames are behind the
+        other fields of that state, `depth` of 8 bytes. It returns the same
+        pair as guard_stacks."""
         deepest, stray = [0], []
-        at, slots, over = self.base + 16, [], 0
-        for _ in range(live):
-            over += turns - live
-            if over < 0:
-                over += live
-                at += 4
-            slots.append(at)
-            at += 26
-        frames = at + 4 * max(1, turns - live)
-        size = 8 * depth
+        base = self.base
+        fields, turns, rings, states = parts7(live, ring, depth, period, base)
+        end = max(part[1] for part in [turns] + rings + states)
+        assert end <= base + self.state_bytes, "the parts of the block end" \
+            " at %08x, and its %d bytes at %08x" % (
+                end, self.state_bytes, base + self.state_bytes)
+        # for each byte of the block its part, and the slot whose turn
+        # writes it
+        part_of, slot_of = [0] * self.state_bytes, [None] * self.state_bytes
+        for name, (at, past) in enumerate([fields, turns] + rings + states, 1):
+            part_of[at - base:past - base] = [name] * (past - at)
+        for j in range(live):
+            for at, past in rings[j], (states[j][1] - 8 * depth, states[j][1]):
+                slot_of[at - base:past - base] = [j] * (past - at)
 
         def write(mu, access, address, length, value, data):
-            if not frames <= address < frames + size * live:
+            at = address - base
+            if not 0 <= at <= self.state_bytes - length:
+                return                  # _inside has it
+            if not part_of[at] or part_of[at] != part_of[at + length - 1]:
+                stray.append((mu.reg_read(UC_M68K_REG_PC), address,
+                              "outside the parts of the state block"))
+            slot = slot_of[at]
+            if slot is None:
                 return
-            turn = mu.reg_read(UC_M68K_REG_A3)
-            slot = max(j for j in range(live) if slots[j] <= turn)
-            end = frames + size * (slot + 1)
-            if not end - size <= address or address + length > end:
-                stray.append((mu.reg_read(UC_M68K_REG_PC), address, slot))
-            deepest[0] = max(deepest[0], (end - address + 7) // 8)
+            if not states[slot][0] <= mu.reg_read(UC_M68K_REG_A3) \
+                    < states[slot][1]:
+                stray.append((mu.reg_read(UC_M68K_REG_PC), address,
+                              "of slot %d in the turn of another" % slot))
+            if states[slot][0] <= address < states[slot][1]:
+                deepest[0] = max(deepest[0],
+                                 (states[slot][1] - address + 7) // 8)
         self.mu.hook_add(UC_HOOK_MEM_WRITE, write, begin=STATE,
-                         end=STATE + 0xFFFF)
+                         end=STACK - 1)
         return deepest, stray
 
     def guard(self, image, header_at):
@@ -404,7 +449,7 @@ class Machine:
         variant = image[header_at + 3]
         if variant == 7:
             _, n, f, live, d = rows_file(image, header_at)
-            return self.guard_frames(live, f // image[header_at + 14], d)
+            return self.guard_parts(live, n, d, f // image[header_at + 14])
         return self.guard_stacks(variant) if variant in (5, 6) else ([0], [])
 
     def guard_stacks(self, variant):
@@ -436,10 +481,11 @@ class Machine:
             end = rings - below[slot]
             if not rings - below[slot + 1] <= address \
                     or address + size > end:
-                stray.append((mu.reg_read(UC_M68K_REG_PC), address, slot))
+                stray.append((mu.reg_read(UC_M68K_REG_PC), address,
+                              "outside the stack of slot %d" % slot))
             deepest[0] = max(deepest[0], (end - address + 3) // 4)
         self.mu.hook_add(UC_HOOK_MEM_WRITE, write, begin=STATE,
-                         end=STATE + 0xFFFF)
+                         end=STACK - 1)
         return deepest, stray
 
     def count(self, at):
@@ -657,8 +703,7 @@ def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
     calls = ""
     if kind in (5, 6, 7):
         d = depth_of(image, header_at)
-        assert not stray, "a write at pc %08x, address %08x, outside the" \
-            " stack of slot %d" % stray[0]
+        assert not stray, "a write at pc %08x, address %08x, %s" % stray[0]
         assert deepest[0] <= d, "a slot opened %d calls at once, and D is" \
             " %d" % (deepest[0], d)
         assert not nests or deepest[0] >= 2, \
@@ -887,8 +932,7 @@ def rows_through_68k(csv, variant, width, repeat, unit, ring, copies=False,
                     r, spent, bound)
     if variant in (5, 6, 7):
         d = depth_of(image, header_at)
-        assert not stray, "a write at pc %08x, address %08x, outside the" \
-            " stack of slot %d" % stray[0]
+        assert not stray, "a write at pc %08x, address %08x, %s" % stray[0]
         assert deepest[0] <= d, "a slot opened %d calls at once, and D is" \
             " %d" % (deepest[0], d)
     return (out, blob, image, (resumes[0] if resumes else 0), p, live, most,
@@ -1259,6 +1303,51 @@ ROWS7 = [
     ("calls inside calls, repeating", nested(True), 1, 100, 1, 64, 0, "",
      None, True),
 ]
+
+
+# Tables of DTX7 read with the state block at 64 addresses: a name, the text,
+# k, N and F. Between two rings are several decoder states at a ring of 64
+# bytes, one at 192 and none at 240 and 256. The turns without a slot are
+# before the first ring at some addresses and last at others. Forty slots at
+# 32 rows a refill have two turns in some rows.
+PLACES7 = [
+    ("three slots, a ring of 64", nested(), 1, 64, 16),
+    ("three slots, a ring of 192", nested(), 1, 192, 16),
+    ("fifteen slots, a ring of 240", numbers(64, 15), 1, 240, 16),
+    ("sixteen slots, a ring of 64", numbers(64, 16), 2, 64, 16),
+    ("forty slots, a ring of 64", numbers(96, 40), 1, 64, 32),
+    ("forty slots, a ring of 192", numbers(96, 40), 1, 192, 32),
+    ("forty slots, a ring of 256", numbers(96, 40), 1, 256, 32),
+]
+
+
+def at_64_addresses(name, csv, unit, ring, refill):
+    """Every row of a DTX7 table from init on, with the state block at each
+    long of the 256 bytes from STATE: the reader places the parts of the
+    block by its address (doc/abi.md 3)."""
+    width, want = csv_rows(csv)
+    image, _ = package(write_table(csv, 7, width, None, unit, ring,
+                                   refill=refill))
+    state_bytes, header_at = struct.unpack(">II", image[20:28])
+    _, n, f, live, d = rows_file(image, header_at)
+    assert n == ring and f == refill, "N and F the table was written for"
+    read, used = caller(image, header_at, 256), []
+    for at in range(STATE, STATE + 256, 4):
+        m = Machine(image, state_bytes, at)
+        _, stray = m.guard(image, header_at)
+        m.call("init", a1=IMAGE + header_at)
+        for r, row in enumerate(want):
+            got = read(m, m.call("advance")["a1"])
+            assert got == row, "row %d reads %s, not %s, with the state" \
+                " block at %08x" % (r, got.hex(), row.hex(), at)
+        assert not stray, "a write at pc %08x, address %08x, %s" % stray[0]
+        _, turns, rings, states = parts7(live, n, d, f // width, at)
+        used.append(max(part[1] for part in [turns] + rings + states) - at)
+        del m
+        gc.collect()
+    print("  %-40s DTX7  R=%-5d L=%-3d N=%-3d D=%d state=%d, of which %d to"
+          " %d are used" % (name, len(want), live, n, d, state_bytes,
+                            min(used), max(used)))
 
 
 # --------------------------------------------------------------------------
@@ -2054,6 +2143,13 @@ def main():
         try:
             check(name, csv, 7, width, repeat, unit, ring, depth=depth,
                   nests=nests, refill=refill, groups=groups)
+        except AssertionError as wrong:
+            bad += 1
+            print("  %-40s FAILED: %s" % (name, wrong))
+    print("DTX7, the state block at 64 addresses, 4 bytes apart")
+    for name, csv, unit, ring, refill in PLACES7:
+        try:
+            at_64_addresses(name, csv, unit, ring, refill)
         except AssertionError as wrong:
             bad += 1
             print("  %-40s FAILED: %s" % (name, wrong))

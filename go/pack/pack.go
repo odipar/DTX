@@ -64,14 +64,15 @@ const Call = 4
 // boundary of 256 in a state block on a long (abi.md 3).
 const Aligned = 252
 
-// A DTX7 reader's state block (abi.md 3): the bytes before the turns, a
-// slot's entry, a turn that is a path alone, a frame of a slot's stack, and
-// the most bytes the rings are moved on to a boundary of 256.
+// A DTX7 reader's state block (abi.md 3): the bytes before its first ring or
+// decoder state, a slot's decoder state without its frames, a frame of a
+// slot's stack, an address of a path or of a turn, and the most bytes the
+// rings are moved on to a boundary of 256.
 const (
-	TurnsAt7 = 16
-	Entry7   = 26
-	Path7    = 4
+	Head7    = 16
+	State7   = 30
 	Frame7   = 8
+	Address7 = 4
 	Aligned7 = 254
 )
 
@@ -156,21 +157,16 @@ func Decoders() int {
 // column and the one every idle turn reads, and under DTX5 and DTX6 behind
 // those and a stack a live column of as many open calls as its depth
 // (abi.md 3). A DTX6 reader moves them on to the next boundary of 256, at
-// most Aligned bytes. Under DTX7 they are behind the turns of a period, an
-// entry a slot and a path for each other turn, and D frames a slot, and a
-// reader moves them on at most Aligned7 bytes.
+// most Aligned bytes. Under DTX7 they are behind the first Head7 bytes, a
+// reader moves them on at most Aligned7 bytes, and the decoder states are in
+// the bytes that are not a ring's.
 func Ring(header dtx.Header, given Packed) (int, error) {
+	if header.Variant == dtx.DTX7 {
+		return Head7, nil
+	}
 	period, err := Period(header, given)
 	if err != nil {
 		return 0, err
-	}
-	if header.Variant == dtx.DTX7 {
-		paths := period - given.Live
-		if paths <= 0 {
-			paths = 1 - paths
-		}
-		return TurnsAt7 + Entry7*given.Live + Path7*paths +
-			Frame7*given.Live*given.Depth, nil
 	}
 	stacks := Call * given.Stacked
 	if Slots(header.Variant) {
@@ -193,15 +189,18 @@ func StateBytes() int {
 // begins (abi.md 4). DTX2 has a ring for every column; DTX3 to DTX6 for
 // their live columns alone. DTX5 and DTX6 add a stack of D open calls a
 // live column, before the rings, and DTX6 the Aligned bytes its rings move
-// on. DTX7's rings are 256 bytes apart at every N, so the last of them ends
-// the block.
+// on. DTX7's is StateBytes7.
 func PackedStateBytes(header dtx.Header, given Packed) (int, error) {
+	if header.Variant == dtx.DTX7 {
+		period, err := Period(header, given)
+		if err != nil {
+			return 0, err
+		}
+		return StateBytes7(given.Live, given.Ring, given.Depth, period), nil
+	}
 	ring, err := Ring(header, given)
 	if err != nil {
 		return 0, err
-	}
-	if header.Variant == dtx.DTX7 {
-		return ring + Aligned7 + dtx.StrideDtx7*(given.Live-1) + given.Ring, nil
 	}
 	out := ring + given.Ring*given.Live
 	if given.Replayed {
@@ -211,6 +210,34 @@ func PackedStateBytes(header dtx.Header, given Packed) (int, error) {
 		out += Aligned
 	}
 	return out, nil
+}
+
+// StateBytes7 returns the state block a DTX7 reader of live slots needs, with
+// a ring of ring bytes and depth frames a slot, and period rows a refill
+// (abi.md 3). The reader places its parts by the address of the block, and
+// there is room for them at every even address.
+//
+// The rings are on boundaries of 256, and the other parts are before the first
+// ring, between two rings and behind the last. Where every decoder state fits
+// between two rings, one at most is behind the last ring; where one does not,
+// all of them may be.
+func StateBytes7(live, ring, depth, period int) int {
+	// a path for each idle turn, or for the step into the next period, and
+	// the address of slot 0's turn behind them
+	turns := Address7 * (max(period-live, 1) + 1)
+	decoder := State7 + Frame7*depth
+	// the slots with another turn behind theirs in the row, each with the
+	// address of a path more
+	paths := Address7 * max(live-period, 0)
+	largest := decoder + min(paths, Address7)
+	outside := largest
+	if largest > dtx.StrideDtx7-ring {
+		outside = live*decoder + paths
+	}
+	// Of the bytes before the first ring, up to 2 less than a decoder state
+	// remain free, too few for one more.
+	return Head7 + dtx.StrideDtx7*(live-1) + ring +
+		max(Aligned7, turns+outside+largest-2)
 }
 
 // AnyStateBytes returns the state block a reader of a table of any
