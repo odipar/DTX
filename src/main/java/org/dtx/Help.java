@@ -39,7 +39,7 @@ final class Help {
 
     static final String WRITE = """
             dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-                      [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-text]
+                      [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-text]
 
             Writes the table on standard input to standard output. The input is a DTX
             file of any variant, or comma separated text; the output is a DTX file of
@@ -71,6 +71,11 @@ final class Help {
                            W is at most 16, and 32 above)
               -gGROUPS     DTX7: the groups, the columns of each joined by + and
                            the groups by a comma, as 0+1,4+5+6 (none)
+              -pairs       DTX7: two rings a page, for dtx-package -pairs: a ring
+                           of up to 128 bytes is packed for that reader, and the
+                           ring found without -m is the one of the least price
+                           with the bytes of the state block in it (one ring a
+                           page, and the least price of the file)
               -text        writes the table as comma separated text
               -help        this text
 
@@ -116,12 +121,15 @@ final class Help {
               dtx-write -v7 -g0+1,2+3 < t.csv > t.dtx
                   text into a DTX7 file: the live columns in one MAAT file,
                   columns 0 and 1 behind one slot, and columns 2 and 3
+              dtx-write -v7 -pairs < t.csv | dtx-package -pairs > t.bin
+                  text into a DTX7 file and on into its image, for a player
+                  with a state block for this table alone
 
             doc/tools.md, Write.
             """;
 
     static final String PACKAGE = """
-            dtx-package [in.dtx...] [-aRMAC] [-s] < in.dtx > out.bin
+            dtx-package [-pairs] [in.dtx...] [-aRMAC] [-s] < in.dtx > out.bin
 
             Packages one DTX file or several as a 68000 image, on standard output:
             the code for their variant and, under DTX1 to DTX7, their width,
@@ -129,6 +137,9 @@ final class Help {
             in on standard input, and several are named. doc/abi.md defines the four
             calls into the image.
 
+              -pairs       two rings a page and a smaller state block, where every
+                           table is a DTX7 table with a ring of at most 128 bytes
+                           (one ring a page)
               -aRMAC       assembles the code with the rmac at RMAC, in place of the
                            image the build made. The templates are read from 68k
                            beside the caller, or from what DTX_68K names
@@ -155,11 +166,11 @@ final class Help {
     static final String BLOBS = """
             dtx-blobs DIR [DIR..] [-aRMAC] [-tTEMPLATES]
 
-            Builds the seventy-nine images from the 68k/ templates with rmac and writes
+            Builds the ninety-one images from the 68k/ templates with rmac and writes
             them into each DIR: DTX0, DTX1 at each width, DTX2 and DTX3 at each width
             and a unit of 1, 2 and 4, with the copy code and without, DTX4, DTX5 and
             DTX6 at each width and unit, and DTX7 at each width, a unit of 1 and 2, and
-            a refill of 16 and 32 bytes.
+            a refill of 16 and 32 bytes, with one ring a page and with two.
 
               -aRMAC       the assembler (rmac, on the path)
               -tTEMPLATES  the directory the templates are read from (68k, or what
@@ -169,7 +180,7 @@ final class Help {
             Examples
 
               dtx-blobs build/68k
-                  the seventy-nine images into build/68k, with the rmac on the path
+                  the ninety-one images into build/68k, with the rmac on the path
               dtx-blobs build/68k go/image/data -a/usr/local/bin/rmac
                   into two directories, with that rmac
               dtx-blobs -t/src/dtx/68k build/68k

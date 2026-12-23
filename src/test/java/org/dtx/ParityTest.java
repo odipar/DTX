@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
  * The three trees against each other, byte for byte.
  *
  * <p>One input has one output. Java, Go and C# write the same DTX files,
- * rewrite them the same way, build the same seventy-nine images and combine the
+ * rewrite them the same way, build the same ninety-one images and combine the
  * same packages, so a caller who runs any one of them has the same bytes
  * at every step.
  *
@@ -229,7 +229,11 @@ class ParityTest {
                 List.of("-v7", "-w2", "-k2", "-m64", "-d3"),
                 List.of("-v7", "-w1", "-r100", "-f32"),
                 List.of("-v7", "-w1", "-g1+3,2+4"),
-                List.of("-v7", "-w4", "-r0", "-m48", "-g0+1+3+4"))) {
+                List.of("-v7", "-w4", "-r0", "-m48", "-g0+1+3+4"),
+                List.of("-v7", "-w1", "-pairs"),
+                List.of("-v7", "-w2", "-k2", "-r100", "-f32", "-pairs"),
+                List.of("-v7", "-w1", "-m96", "-g1+3,2+4", "-pairs"),
+                List.of("-v7", "-w1", "-m160", "-pairs"))) {
             same(argv.toString(), each("write", mixed, argv, "w"));
         }
         same("DTX7, every column constant", each("write", constant,
@@ -258,7 +262,9 @@ class ParityTest {
                 List.of("-v5", "-w2", "-k2", "-m120"),
                 List.of("-v5", "-w1", "-r100", "-m120", "-t2"),
                 List.of("-v7", "-w1", "-m64"),
-                List.of("-v7", "-w2", "-k2", "-r100", "-d2", "-m64"))) {
+                List.of("-v7", "-w2", "-k2", "-r100", "-d2", "-m64"),
+                List.of("-v7", "-w1", "-pairs"),
+                List.of("-v7", "-w2", "-k2", "-r100", "-d2", "-pairs"))) {
             same(argv.toString(), each("write", nested, argv, "w"));
         }
         assertEquals(2, Dtx4.payload(Rig.write(work(), nested(), 5, 1, null,
@@ -348,6 +354,7 @@ class ParityTest {
                 new Case("DTX6 to text", six, List.of("-text"), "r.csv"),
                 new Case("DTX5 to DTX7, a group", five, List.of("-v7", "-g0+1"), "r.dtx"),
                 new Case("DTX7 to DTX7, D of 1", seven, List.of("-d1"), "r.dtx"),
+                new Case("DTX7 to DTX7, two rings a page", seven, List.of("-pairs"), "r.dtx"),
                 new Case("DTX7 to DTX1", seven, List.of("-v1"), "r.dtx"),
                 new Case("DTX7 to text", seven, List.of("-text"), "r.csv"))) {
             same(one.name(), each("write", one.in(), one.flags(), one.out()));
@@ -440,6 +447,25 @@ class ParityTest {
         Path seven = work.resolve("n7.dtx");
         Files.write(seven, Rig.write(work, nested(), 7, 1, null, 1, 64, false));
         same("DTX7, calls inside calls", each("package", seven, List.of(), "p"));
+        // -pairs has the image of two rings a page for a DTX7 table with an N
+        // of at most 128, and for any other table the image without it.
+        same("DTX7, calls inside calls, two rings a page",
+                each("package", seven, List.of("-pairs"), "p"));
+        same("DTX5, -pairs", each("package", five, List.of("-pairs"), "p"));
+        record Paired(String name, int columns, int width, int unit, int ring) {}
+        for (Paired one : List.of(
+                new Paired("k of 1", 3, 1, 1, 0),
+                new Paired("k of 2 at a width of 2", 2, 2, 2, 64),
+                new Paired("k of 1 at a width of 4", 3, 4, 1, 128),
+                new Paired("two turns in a row, a ring of 96", 40, 1, 1, 96),
+                new Paired("two turns in a row, a ring of 128", 40, 1, 1, 128),
+                new Paired("a ring of 144, one a page", 6, 1, 1, 144))) {
+            Path src = work.resolve("p.dtx");
+            Files.write(src, Rig.write(work, Rig.numbers(64, one.columns()), 7,
+                    one.width(), null, one.unit(), one.ring(), false));
+            same("DTX7 -pairs, " + one.name(),
+                    each("package", src, List.of("-pairs"), "p"));
+        }
         // A period multiple of 2 and 4: the format block records P of Q
         // times C, and the state block follows.
         for (List<String> argv : List.of(List.of("-v3", "-w1", "-m240", "-period2"),
@@ -486,6 +512,17 @@ class ParityTest {
                 named.add(src.toString());
             }
             same(one.name(), each("package", null, named, "p"));
+        }
+        // Two rings a page where every table has an N of at most 128, and one
+        // where the last does not.
+        List<String> named = new ArrayList<>(List.of("-pairs"));
+        for (int ring : new int[] {64, 128, 160}) {
+            Path src = work.resolve("p" + ring + ".dtx");
+            Files.write(src, Rig.write(work, Rig.numbers(40, 3), 7, 1, null, 1,
+                    ring, false));
+            named.add(src.toString());
+            same("DTX7 " + named.size() + " arguments", each("package", null,
+                    named, "p"));
         }
     }
 }

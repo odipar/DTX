@@ -56,7 +56,8 @@ In this order, from the image's first byte:
 | .. | 310, 314 or 316, and 340, 346 or 352 with the copy code | under DTX2 and DTX3, ST4's wrap decoder at `k` |
 | .. | 308, 292 or 300 | under DTX4 and DTX5, MAAT's wrap decoder at `k`, one size under both |
 | .. | 1024, 746 or 750 | under DTX6, MAAT's decoder of the jump form at `k`, with `DTX_resume` behind it |
-| .. | 1880 or 1524, and 2296 or 1782 where a refill is 32 bytes | under DTX7, MAAT's reader of format version 5 at `k` of 1 or 2, one size at every width |
+| .. | 1880 or 1524, and 2296 or 1782 where a refill is 32 bytes | under DTX7 with one ring a page, MAAT's reader of format version 5 at `k` of 1 or 2, one size at every width |
+| .. | 1940 or 1582, and 2356 or 1840 where a refill is 32 bytes | under DTX7 with two rings a page, the same reader at a stride of 128 |
 | .. | .. | the tables, the pair below repeated one a table |
 
 One table, in this order:

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -16,6 +17,7 @@ import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.maat.RowFile;
 
 /**
  * The assembly a table is packaged as, and the image rmac makes of it.
@@ -435,7 +437,9 @@ final class PackagerTest {
     /**
      * abi.md 3: 16 bytes, the rings, 256 apart, and the bytes outside of
      * them. What {@link Packager#stateBytes7} returns for the figures of a
-     * file is the state block of its image.
+     * file is the state block of its image. In the image of two rings a page
+     * the rings are 128 apart, and a table with an {@code N} above 128 has
+     * the image of one ring a page.
      */
     @Test
     void aDtx7StateBlockIsThatOfTheFiguresOfItsFile() {
@@ -453,10 +457,71 @@ final class PackagerTest {
             assertEquals(256, Packager.stride(header, given),
                     "the stride is 256 at every ring");
             assertEquals(16, Packager.ring(header, given), shape);
+            byte[] one = Packager.image(file);
             assertEquals(Packager.stateBytes7(c[0], c[1], d, c[2]),
-                    Dtx.getLong(Packager.image(file),
-                            Packager.FORMAT_AT + Packager.STATE_BYTES), shape);
+                    Dtx.getLong(one, Packager.FORMAT_AT + Packager.STATE_BYTES),
+                    shape);
+            assertEquals(256, Dtx.getLong(one,
+                    Packager.FORMAT_AT + Packager.STRIDE_AT), shape);
+            byte[] two = Packager.pairedImage(file);
+            if (c[1] > 128) {
+                assertArrayEquals(one, two, shape);
+                continue;
+            }
+            assertEquals(RowFile.stateBytes(c[0], d, c[2], c[1], 128),
+                    Dtx.getLong(two, Packager.FORMAT_AT + Packager.STATE_BYTES),
+                    shape + ", two rings a page");
+            assertEquals(128, Dtx.getLong(two,
+                    Packager.FORMAT_AT + Packager.STRIDE_AT), shape);
         }
+    }
+
+    /**
+     * The image of two rings a page is for DTX7 tables with an {@code N} of
+     * at most 128: with one other table among them, and for a table of
+     * another variant, it is that of one ring a page. Its code with a table
+     * of a longer ring is an error.
+     */
+    @Test
+    void theImageOfTwoRingsAPageIsForTablesOfAShortRing() {
+        for (int variant : new int[] {Dtx.DTX0, Dtx.DTX1}) {
+            assertArrayEquals(Packager.image(table(variant, 2)),
+                    Packager.pairedImage(table(variant, 2)), "DTX" + variant);
+        }
+        Table table = Csv.table(Rig.numbers(64, 3), 1);
+        byte[] short_ = Dtx7.write(table, Dtx7.Options.DEFAULT.at(1, 64, 16));
+        byte[] half = Dtx7.write(Csv.table(Rig.numbers(64, 20), 1),
+                Dtx7.Options.DEFAULT.at(1, 128, 16));
+        byte[] above = Dtx7.write(table, Dtx7.Options.DEFAULT.at(1, 144, 16));
+        Packager.Packaged one = Packager.packaged(List.of(short_, half, above));
+        Packager.Packaged two =
+                Packager.pairedPackaged(List.of(short_, half, above));
+        assertArrayEquals(one.image(), two.image(), "an N of 144");
+        assertArrayEquals(one.headers(), two.headers(), "an N of 144");
+        two = Packager.pairedPackaged(List.of(short_, half));
+        assertEquals(128, Dtx.getLong(two.image(),
+                Packager.FORMAT_AT + Packager.STRIDE_AT), "the stride");
+        assertEquals(Dtx.getLong(Packager.pairedImage(half),
+                Packager.FORMAT_AT + Packager.STATE_BYTES),
+                Dtx.getLong(two.image(),
+                        Packager.FORMAT_AT + Packager.STATE_BYTES),
+                "the state block of the table that needs the most");
+        for (int i = 0; i < 2; i++) {
+            byte[] file = i == 0 ? short_ : half;
+            assertArrayEquals(file, Arrays.copyOfRange(two.image(),
+                    two.headers()[i], two.headers()[i] + file.length),
+                    "table " + (i + 1));
+        }
+        byte[] code = Packager.carriedCode(Dtx.DTX7, 1, 1, false, 16, true);
+        for (List<byte[]> files : List.of(List.of(above),
+                List.of(short_, above))) {
+            assertEquals("the code reads rings of at most 128 bytes and the"
+                    + " table's are 144", assertThrows(
+                            IllegalStateException.class,
+                            () -> Packager.combine(code, files)).getMessage());
+        }
+        assertThrows(IllegalArgumentException.class,
+                () -> Packager.pairedPackaged(List.of()), "no table");
     }
 
     /**
@@ -533,10 +598,55 @@ final class PackagerTest {
     }
 
     /**
+     * {@link #parts7} of a reader of two rings a page: a decoder state is
+     * behind the ring of its slot where there is room, first without its
+     * frames and then those, and a part without room there is before the
+     * first ring. From the first one that does not fit there on, such parts
+     * are behind the last ring.
+     */
+    private static int[][] pairedParts7(int live, int ring, int depth,
+            int period, int first) {
+        List<int[]> out = new ArrayList<>();
+        out.add(new int[] {0, 16});
+        List<Integer> outside = new ArrayList<>();
+        outside.add(live < period ? 4 * (period - live + 1) : 8);
+        for (int slot = 0; slot < live; slot++) {
+            int start = first + 128 * slot;
+            out.add(new int[] {start, start + ring});
+            // 4 more where the turn of the next slot is on the same row
+            int behind = ring + 30
+                    + ((slot + 1) * period / live == slot * period / live
+                            ? 4 : 0);
+            if (behind > 128) {
+                outside.add(behind - ring);
+            } else {
+                out.add(new int[] {start + ring, start + behind});
+            }
+            if (depth > 0 && behind + 8 * depth > 128) {
+                outside.add(8 * depth);
+            } else if (depth > 0) {
+                out.add(new int[] {start + behind, start + behind + 8 * depth});
+            }
+        }
+        int at = 16;
+        int end = first;
+        for (int bytes : outside) {
+            if (at + bytes > end) {
+                at = first + 128 * live;
+                end = Integer.MAX_VALUE;
+            }
+            out.add(new int[] {at, at + bytes});
+            at += bytes;
+        }
+        return out.toArray(int[][]::new);
+    }
+
+    /**
      * The state block has room for every part at every even address, for a
      * table of any shape. Its size is that of the address with the most
-     * bytes, or up to 56 bytes more at a {@code D} of 8 or below. No two
-     * parts share a byte, which is read at six of the addresses.
+     * bytes, or up to 56 bytes more at a {@code D} of 8 or below, and 66 with
+     * two rings a page. No two parts share a byte, which is read at six of
+     * the addresses.
      */
     @Test
     void aDtx7StateBlockHasRoomForItsPartsAtEveryAddress() {
@@ -548,13 +658,18 @@ final class PackagerTest {
                     for (int depth : new int[] {0, 1, 2, 3, 4, 5, 6, 7, 8,
                             255}) {
                         for (int live : slots) {
-                            int spare = spare7(live, ring, depth,
-                                    refill / width);
-                            assertTrue(spare >= 0 && (depth > 8 || spare <= 56),
-                                    "L " + live + ", N " + ring + ", D "
-                                    + depth + ", P " + refill / width
-                                    + ": the state block has " + spare
-                                    + " bytes more than its parts need");
+                            for (int stride = 256; stride >= Math.max(128, ring);
+                                    stride -= 128) {
+                                int spare = spare7(live, ring, depth,
+                                        refill / width, stride);
+                                assertTrue(spare >= 0 && (depth > 8
+                                        || spare <= (stride == 128 ? 66 : 56)),
+                                        "L " + live + ", N " + ring + ", D "
+                                        + depth + ", P " + refill / width
+                                        + ", a stride of " + stride
+                                        + ": the state block has " + spare
+                                        + " bytes more than its parts need");
+                            }
                         }
                     }
                 }
@@ -564,10 +679,13 @@ final class PackagerTest {
 
     /** The bytes a DTX7 reader's state block has beyond the ones its parts
      *  need, over every distance from its first byte to its first ring. */
-    private static int spare7(int live, int ring, int depth, int period) {
+    private static int spare7(int live, int ring, int depth, int period,
+            int stride) {
         int most = 0;
         for (int first = 16; first < 16 + 256; first += 2) {
-            int[][] parts = parts7(live, ring, depth, period, first);
+            int[][] parts = stride == 128
+                    ? pairedParts7(live, ring, depth, period, first)
+                    : parts7(live, ring, depth, period, first);
             for (int[] part : parts) {
                 most = Math.max(most, part[1]);
             }
@@ -582,7 +700,62 @@ final class PackagerTest {
                         + " it ends at " + parts[i - 1][1]);
             }
         }
-        return Packager.stateBytes7(live, ring, depth, period) - most;
+        return RowFile.stateBytes(live, depth, period, ring, stride) - most;
+    }
+
+    /**
+     * The figures of a reader of two rings a page: the stride, which the
+     * figures of the other one do not define, and the state block at it.
+     */
+    @Test
+    void theFiguresOfTwoRingsAPageHaveTheStride() {
+        byte[] file = Dtx7.write(Csv.table(Rig.numbers(64, 3), 1),
+                Dtx7.Options.DEFAULT.at(1, 64, 32));
+        String one = Packager.table(file);
+        String two = Packager.table(file, true);
+        assertTrue(!one.contains("MAAT_STRIDE"), one);
+        assertEquals(one.replace("MAAT_REFILL\tequ\t32\n",
+                        "MAAT_REFILL\tequ\t32\nMAAT_STRIDE\tequ\t128\n")
+                .replace("DTX_STATE\tequ\t846", "DTX_STATE\tequ\t654"), two);
+    }
+
+    /**
+     * What {@code -pairs} makes of a table, in each of the three forms the
+     * tool writes: the image out of the kept code, the image assembled, and
+     * the figures. The report has the state block of the image, and a table
+     * with an {@code N} above 128 has that of one ring a page.
+     */
+    @Test
+    void theToolMakesTheImageOfTwoRingsAPage() throws Exception {
+        String at = Rig.rmac();
+        Assumptions.assumeTrue(Rig.onThePath(at), "no rmac at " + at);
+        Path work = Rig.work("dtxpairs");
+        Path out = work.resolve("out");
+        Table table = Csv.table(Rig.numbers(64, 3), 1);
+        record Case(int ring, int state, String report) {}
+        for (Case c : List.of(new Case(64, 654, ", two rings a page"),
+                new Case(160, 942, ""))) {
+            byte[] file = Dtx7.write(table,
+                    Dtx7.Options.DEFAULT.at(1, c.ring(), 32));
+            Path src = work.resolve("t" + c.ring() + ".dtx");
+            Files.write(src, file);
+            for (String form : new String[] {"", "-a" + at, "-s"}) {
+                List<String> argv = new ArrayList<>(List.of("java", "-cp",
+                        Rig.root().resolve("target/classes").toString(),
+                        "org.dtx.Packager", "-pairs", src.toString()));
+                if (!form.isEmpty()) {
+                    argv.add(form);
+                }
+                String said = Rig.filter(argv, null, out);
+                assertTrue(said.contains("state block " + c.state() + " bytes"
+                        + c.report() + "\n"), said);
+                assertArrayEquals(form.equals("-s")
+                        ? Packager.table(file, c.ring() <= 128).getBytes(
+                                java.nio.charset.StandardCharsets.UTF_8)
+                        : Packager.pairedImage(file), Files.readAllBytes(out),
+                        "a ring of " + c.ring() + " and " + form);
+            }
+        }
     }
 
     @Test
@@ -595,7 +768,7 @@ final class PackagerTest {
         assertEquals("the code refills 32 rows a slot and the table was packed"
                 + " for 16", assertThrows(IllegalStateException.class,
                         () -> Packager.combine(Packager.carriedCode(Dtx.DTX7, 1,
-                                1, false, 32), short_)).getMessage());
+                                1, false, 32, false), short_)).getMessage());
         assertEquals("one image shares the period P, and the first table has"
                 + " 16 where another has 32",
                 assertThrows(IllegalStateException.class,

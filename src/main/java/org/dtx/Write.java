@@ -46,6 +46,7 @@ public final class Write {
         int multiple = 1;
         int refill = 0;
         List<int[]> groups = List.of();
+        boolean pairs = false;
         boolean toText = false;
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
@@ -76,6 +77,9 @@ public final class Write {
                 // DTX3 to DTX6: P is the smallest period of at least Q
                 // times C. Read before -p, which it opens with.
                 multiple = number(arg, 7);
+            } else if (arg.equals("-pairs")) {
+                // DTX7: two rings a page. Read before -p as well.
+                pairs = true;
             } else if (arg.startsWith("-p")) {
                 packer = arg.substring(2);
             } else if (arg.startsWith("-f")) {
@@ -165,6 +169,10 @@ public final class Write {
             System.err.println("-g: groups go with DTX7");
             System.exit(2);
             return;
+        } else if (pairs) {
+            System.err.println("-pairs: two rings a page go with DTX7");
+            System.exit(2);
+            return;
         }
         byte[] out;
         if (toText) {
@@ -186,7 +194,7 @@ public final class Write {
                         multiple);
                 case Dtx.DTX6 -> Dtx4.write6(table, unit, depth, multiple);
                 case Dtx.DTX7 -> Dtx7.write(table, new Dtx7.Options(unit,
-                        ring, refill, depth, groups));
+                        ring, refill, depth, groups, pairs));
                 default -> throw new IllegalArgumentException(
                         "the variant is 0 to 7, not " + variant);
             };

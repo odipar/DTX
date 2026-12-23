@@ -16,14 +16,14 @@ import org.st4.St4Format;
  * appends the column table and the table's bytes. This writes those files,
  * and it is the one step rmac is needed for.
  *
- * <p>Seventy-nine of them. DTX0 reads a row as one run of bytes, so its
+ * <p>Ninety-one of them. DTX0 reads a row as one run of bytes, so its
  * code does not move with the width and one file is every DTX0 table's. DTX1
  * moves a value a column, so it has one a width. DTX2 and DTX3 each have one
  * a width and a build of the decoder built into it, a unit of 1, 2 or 4 with
  * the copy code and without. DTX4, DTX5 and DTX6 each have one a width and
  * a unit: MAAT has one build a unit, DTX5's keeps a stack of open calls, and
- * DTX6's is MAAT_fast.S. DTX7 has one a width, a unit of 1 or 2 and a refill
- * of 16 or 32 bytes: MAAT_rows.S.
+ * DTX6's is MAAT_fast.S. DTX7 has two a width, a unit of 1 or 2 and a refill
+ * of 16 or 32 bytes: MAAT_rows.S with one ring a page, and with two.
  *
  * <p>The table each is assembled from fixes only the figures the assembler
  * reads, so it is made here rather than read: the columns do not contain
@@ -39,24 +39,27 @@ public final class Blobs {
      * One build of the code: a variant, the width its values are in, under
      * DTX2 to DTX7 the unit its decoder decodes at, under DTX2 and DTX3
      * whether that decoder has the copy code, and under DTX7 the bytes of a
-     * refill, 0 under every other variant.
+     * refill, 0 under every other variant, and whether two rings share a page
+     * of 256 bytes.
      */
     public record Build(int variant, int width, int unit, boolean copies,
-            int refill) {
+            int refill, boolean pairs) {
 
         /** A build of DTX0 to DTX6. */
         public Build(int variant, int width, int unit, boolean copies) {
-            this(variant, width, unit, copies, 0);
+            this(variant, width, unit, copies, 0, false);
         }
 
         /** The file this build is in. */
         public String name() {
-            return Packager.carriedName(variant, width, unit, copies, refill);
+            return Packager.carriedName(variant, width, unit, copies, refill,
+                    pairs);
         }
 
         /** The code of this build, as the repository has it. */
         public byte[] carried() {
-            return Packager.carriedCode(variant, width, unit, copies, refill);
+            return Packager.carriedCode(variant, width, unit, copies, refill,
+                    pairs);
         }
     }
 
@@ -83,10 +86,13 @@ public final class Blobs {
                 }
             }
         }
-        for (int width : new int[] {1, 2, 4}) {
-            for (int unit : new int[] {1, 2}) {
-                for (int refill : new int[] {16, 32}) {
-                    out.add(new Build(Dtx.DTX7, width, unit, false, refill));
+        for (boolean pairs : new boolean[] {false, true}) {
+            for (int width : new int[] {1, 2, 4}) {
+                for (int unit : new int[] {1, 2}) {
+                    for (int refill : new int[] {16, 32}) {
+                        out.add(new Build(Dtx.DTX7, width, unit, false,
+                                refill, pairs));
+                    }
                 }
             }
         }
@@ -169,7 +175,8 @@ public final class Blobs {
 
     /** The same, from the templates in {@code templates}. */
     public static byte[] code(Build build, Path rmac, String templates) {
-        byte[] code = Packager.code(seed(build), rmac, templates);
+        byte[] code = Packager.code(seed(build), rmac, templates,
+                build.pairs());
         Packager.blank(code);
         return code;
     }
@@ -235,7 +242,7 @@ public final class Blobs {
             for (Path at : into) {
                 Files.write(at.resolve(build.name()), code);
             }
-            System.err.printf("%-20s %5d bytes%n", build.name(), code.length);
+            System.err.printf("%-24s %5d bytes%n", build.name(), code.length);
         }
     }
 }

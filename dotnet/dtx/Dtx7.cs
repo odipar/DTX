@@ -13,8 +13,9 @@ using Maat;
 /// </summary>
 public static class Dtx7
 {
-    /// <summary>The stride from one slot's ring to the next, at every
-    /// N.</summary>
+    /// <summary>The stride from one slot's ring to the next, at every N, in
+    /// an image of one ring a page of 256 bytes. One of two rings a page has
+    /// a stride of RowFile.PairMost, 128 (abi.md 3).</summary>
     public const int Stride = 256;
 
     /// <summary>The most columns of a group.</summary>
@@ -48,9 +49,16 @@ public static class Dtx7
     /// a value table has entries for, the writer makes several groups of
     /// them: in column order, each column joins the first of them it fits,
     /// or begins another.</para>
+    ///
+    /// <para>Pairs is for a table whose reader has a state block for it
+    /// alone: a ring of up to 128 bytes is packed for two rings a page, the
+    /// image of Pack.PairedImage, and with a Ring of 0 the bytes of the state
+    /// block are in the price of each ring length. The image of Pack.Image
+    /// reads the file as well.</para>
     /// </summary>
     public sealed record Options(int Unit = 1, int Ring = 0, int Refill = 0,
-            int Depth = Dtx4.Depth, IReadOnlyList<int[]>? Groups = null);
+            int Depth = Dtx4.Depth, IReadOnlyList<int[]>? Groups = null,
+            bool Pairs = false);
 
     /// <summary>A slot of a table: its columns, the values its stream has,
     /// and a group's value table.</summary>
@@ -100,7 +108,8 @@ public static class Dtx7
         }
         byte[] file = RowPacker.Pack(slots.Select(slot => slot.Values).ToArray(),
                 new RowPacker.Options(Unit: unit, Ring: o.Ring, Refill: refill,
-                        Loop: loop < 0 ? -1 : loop * unit, Depth: o.Depth)).File;
+                        Loop: loop < 0 ? -1 : loop * unit, Depth: o.Depth,
+                        Pairs: o.Pairs)).File;
 
         // SPEC.md 2.8: where the MAAT file begins, L, G, the map, the
         // constant values up to a long, a long a group, the value tables and
