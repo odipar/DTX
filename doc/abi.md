@@ -56,7 +56,7 @@ In this order, from the image's first byte:
 | .. | 310, 314 or 316, and 340, 346 or 352 with the copy code | under DTX2 and DTX3, ST4's wrap decoder at `k` |
 | .. | 308, 292 or 300 | under DTX4 and DTX5, MAAT's wrap decoder at `k`, one size under both |
 | .. | 1024, 746 or 750 | under DTX6, MAAT's decoder of the jump form at `k`, with `DTX_resume` behind it |
-| .. | 1810 or 1460, and 2226 or 1718 where a refill is 32 bytes | under DTX7, MAAT's reader of format version 5 at `k` of 1 or 2, one size at every width |
+| .. | 1880 or 1524, and 2296 or 1782 where a refill is 32 bytes | under DTX7, MAAT's reader of format version 5 at `k` of 1 or 2, one size at every width |
 | .. | .. | the tables, the pair below repeated one a table |
 
 One table, in this order:
@@ -175,10 +175,10 @@ the idle state, behind the last slot's, and with an `L` of 0 it seeds that
 state alone.
 
 **Under DTX7** the payload's first long is where its MAAT file begins, and
-init seeds the block on that file. It puts the rings on the boundary of 256
-behind the frames, each slot at the first token of its stream, and the
-pointer a row below row 0 of slot 0's ring, and decodes `P` rows of every
-slot into its ring.
+init seeds the block on that file. It puts the rings on boundaries of 256
+and the turns around them (section 3), each slot at the first token of its
+stream, and the pointer a row below row 0 of slot 0's ring, and decodes `P`
+rows of every slot into its ring.
 
 Init writes the block and the instructions of the image: under DTX0 the
 sites section 5 lists, and under DTX2 and DTX3 with copies ST4's init writes
@@ -453,25 +453,40 @@ the idle state and the stacks.
 | +12 | 2 | `N` |
 | +14 | 1 | where in every ring the refills of this period write |
 | +15 | 1 | `N` less F |
-| +16 | 26`L` plus 4`E` | the turns of a period in their order: a decoder state of 26 bytes a slot, and `E` longs, each the address of a path |
-| .. | 8`LD` | the frames, `D` of 8 bytes a slot, slot 0's first |
-| .. | .. | the rings, `N` bytes a slot at a stride of 256, slot 0's on the boundary of 256 that comes next |
+| .. | `N` a slot | the rings, at a stride of 256, slot 0's on the first boundary of 256 from +16 on |
+| .. | `B` a slot | the decoder states, each the turn of its slot |
+| .. | `I` | the turns without a slot |
 
-`E` is `P` minus `L` where `L` is below `P`: a long for each idle turn,
-behind the last slot. Otherwise it is `L` minus `P` plus 1: a long before
-each slot with another turn behind it in its row, and one behind the last
-slot, for the step into the next period.
+`B` is 30 plus 8`D`, and 4 more for a slot with another turn behind it in
+its row, `L` minus `P` of the slots where `L` is above `P`. `I` is 4 times
+`P` minus `L` plus 1 where `L` is below `P`, and 8 otherwise.
+
+Init places the last two by the address of the block, in the bytes that are
+not a ring's. The turns without a slot are at +16 where they end before the
+first ring, and behind all the rest where they do not. The decoder states
+are in the order of the slots, each behind the one before it in the first
+space with room for it: the bytes before the first ring, the 256 minus `N`
+behind each ring but the last, and those behind the last.
 
 | at in the decoder state | bytes | contains |
 |---|---|---|
 | +0 | 4 | the address of the path of the token in hand |
-| +4 | 2 | minus twice the units left of that token |
-| +6 | 2 | the offset byte of a match in hand, in the low byte |
-| +8 | 4 | the ring's first byte |
-| +12 | 4 | the position in the stream |
-| +16 | 4 | where the span of the innermost open call ends, or 0 |
-| +20 | 4 | the top of the slot's stack of frames |
-| +24 | 2 | the word an added match in hand adds |
+| +4 | 4 | the address of the next turn |
+| +8 | 2 | minus twice the units left of that token |
+| +10 | 2 | the offset byte of a match in hand, in the low byte |
+| +12 | 4 | the ring's first byte |
+| +16 | 4 | the position in the stream |
+| +20 | 4 | where the span of the innermost open call ends, or 0 |
+| +24 | 4 | the top of the slot's stack of frames |
+| +28 | 2 | the word an added match in hand adds |
+| +30 | 8`D` | the frames, 8 bytes each, a stack from the end of the state down |
+
+The 4 bytes more of a slot with another turn behind it are before these
+fields: the address of a path that runs both turns.
+
+The turns without a slot are the address of a path for each idle turn, or
+of the path into the next period where every row has the turn of a slot,
+and behind them the address of slot 0's turn.
 
 Sizes: DTX0 and DTX1 12 bytes, at every width and every `C`. DTX2 72 plus
 48`P` plus `NC`, and 32`C` more where a pass is replayed, for a copy of the
@@ -481,9 +496,19 @@ plus 4`S`, for the stacks, `S` the slots' depths summed: 72 plus 48 times
 `L` plus 1, plus 4`S`, plus `NL`, and 32`L` more where a pass is replayed.
 DTX6 that of DTX5 plus 252, the most bytes init moves the rings on, with `N`
 of 256: 72 plus 48 times `L` plus 1, plus 4`S`, plus 252, plus 256`L`, and
-32`L` more where a pass is replayed. DTX7 16 plus 26`L`, plus 4`E`, plus
-8`LD`, plus 254, the most bytes init moves the rings on from an even
-address, plus 256 times `L` minus 1, plus `N`.
+32`L` more where a pass is replayed. DTX7's has room for its parts at every
+even address:
+
+    16 + 256(L - 1) + N + max(254, I + X + B - 2)
+
+`B` is that of the largest decoder state here. `X` is `B` where that is at
+most 256 minus `N`, and the bytes of all decoder states where it is more.
+The rings and the bytes between them are 256 times `L` minus 1, plus `N`.
+From +16 to the first ring and behind the last are at most 254 bytes where
+every decoder state is before the end of the last ring. Where one is behind
+it, they are the turns without a slot, that state, or up to all of them
+where one does not fit between two rings, and up to `B` minus 2 bytes free
+before the first ring, too few for one more.
 
 ---
 
@@ -753,5 +778,6 @@ Each choice above, and what it costs:
 | one `N` a table, under DTX3 and DTX4 | each table of an image unpacks through the ring that packs it smallest | a caller of another table reads its stride out of its payload |
 | MAAT for the live columns, under DTX4 | a token is whole bytes, read with one control byte, and a cap bounds the tokens of a refill | a stream of whole bytes, which packs some tables larger than ST4's bits |
 | one routine for the turns, the rings and the decoder, under DTX7 | a refill inside one token is one jump into a path without a loop | a build is for one refill, and DTX4's to DTX6's files need another reader |
-| a stride of 256 at every `N`, under DTX7 | one addition to the low byte of an address finds the source of a match, and two tables of different rings are read at one stride | 256 minus `N` bytes a slot that the reader leaves as they are |
+| a stride of 256 at every `N`, under DTX7 | one addition to the low byte of an address finds the source of a match, and two tables of different rings are read at one stride | the bytes between two rings are free where a decoder state does not fit |
+| decoder states between the rings, under DTX7 | the 256 minus `N` bytes behind a ring are in use where one fits | 4 bytes a slot for the address of the next turn, and an init that places the parts by the address of the block |
 | a group behind one slot, under DTX7 | one ring, one refill and one test in place of 2 to 16 | a table of the values in the payload, and a caller's read of an entry where the index is not 0 |

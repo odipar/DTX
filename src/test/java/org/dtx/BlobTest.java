@@ -158,6 +158,33 @@ class BlobTest {
         assertEquals(span[Dtx.DTX7][1], Integer.parseInt(m.group(14)), "DTX7, the most");
     }
 
+    /**
+     * doc/abi.md 1 records the bytes of DTX7's reader at each unit and
+     * refill, one size at every width: from the first instruction of
+     * {@code DTX_init}, which the first slot branches to, up to the last,
+     * and an image ends on the next long.
+     */
+    @Test
+    void theReaderOfDtx7MeasuresWhatTheAbiRecords() throws Exception {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                "\\| (\\d+) or (\\d+), and (\\d+) or (\\d+) where a refill is"
+                + " 32 bytes \\| under DTX7")
+                .matcher(Files.readString(Rig.root().resolve("doc/abi.md")));
+        assertTrue(m.find(), "doc/abi.md 1 no longer records the bytes of"
+                + " DTX7's reader");
+        for (Blobs.Build build : Blobs.all()) {
+            if (build.variant() != Dtx.DTX7) {
+                continue;
+            }
+            byte[] code = build.carried();
+            int bytes = Integer.parseInt(m.group(
+                    build.unit() + (build.refill() == 32 ? 2 : 0)));
+            int init = 2 + Dtx.getWord(code, 2);
+            assertEquals(code.length, (init + bytes + 3) / 4 * 4,
+                    build.name());
+        }
+    }
+
     @Test
     void carriedCodeDoesNotDefineATable() {
         // A build does not define a table: the six fields a combine writes
