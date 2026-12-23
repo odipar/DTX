@@ -39,9 +39,13 @@ const (
 // a group's columns have more different rows than a value table has entries
 // for, the writer makes several groups of them: in column order, each column
 // joins the first of them it fits, or begins another.
+//
+// Pack packs the slots in place of maat.PackRows, with the same result, or is
+// nil: a caller can divide the work over several programs.
 type OptionsDtx7 struct {
 	Unit, Ring, Refill, Depth int
 	Groups                    [][]int
+	Pack                      func(slots [][]byte, o maat.RowOptions) (maat.RowResult, error)
 }
 
 // DefaultDtx7 returns k of 1, the ring length and the refill the writer
@@ -102,7 +106,11 @@ func WriteDtx7(t *Table, o OptionsDtx7) ([]byte, error) {
 	if loop >= 0 {
 		options.Loop = loop * o.Unit
 	}
-	packed, err := maat.PackRows(columns, options)
+	pack := maat.PackRows
+	if o.Pack != nil {
+		pack = o.Pack
+	}
+	packed, err := pack(columns, options)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,7 @@
 package dtx
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -332,5 +333,33 @@ func TestTheMaatFileOfADtx7PayloadIsMaats(t *testing.T) {
 	}
 	if string(packed.File) != string(file[header.Length()+payload.File:]) {
 		t.Error("the two files differ")
+	}
+}
+
+// A packer of the options packs the slots of the table once, its file is that
+// of the payload, and its error is that of the writer.
+func TestThePackerOfADtx7TableIsThatOfItsOptions(t *testing.T) {
+	column, o := columns7(600, 1), DefaultDtx7()
+	o.Groups = pairs7
+	want, _, payload := write7(t, 600, 0, 1, column, o)
+	calls := 0
+	o.Pack = func(slots [][]byte, options maat.RowOptions) (maat.RowResult, error) {
+		if calls++; len(slots) != payload.Live() || options.Loop != 0 {
+			t.Errorf("%d slots and a loop from %d", len(slots), options.Loop)
+		}
+		return maat.PackRows(slots, options)
+	}
+	if got, _, _ := write7(t, 600, 0, 1, column, o); string(got) != string(want) || calls != 1 {
+		t.Errorf("%d calls, and the file is that of the default packer: %t", calls,
+			string(got) == string(want))
+	}
+	table, err := NewTable(600, 0, 1, column)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped := errors.New("stopped")
+	o.Pack = func([][]byte, maat.RowOptions) (maat.RowResult, error) { return maat.RowResult{}, stopped }
+	if _, err := WriteDtx7(table, o); err != stopped {
+		t.Errorf("the writer reports %v", err)
 	}
 }
