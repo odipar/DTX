@@ -170,12 +170,12 @@ the last of a period, which is on row 0 of the next (abi.md 4).
 
 | call | DTX7 k=1 | DTX7 k=2 |
 |---|---|---|
-| init | 4048 | 4048 |
+| init | 4334 | 4334 |
 | advance | 134-754 | 362-394 |
 | an idle turn | 102 | 102 |
-| jump to row 0 | 4288 | 4288 |
-| jump to row 63 | 23736 | 19852 |
-| code, bytes | 1844 | 1496 |
+| jump to row 0 | 4574 | 4574 |
+| jump to row 63 | 24022 | 20138 |
+| code, bytes | 1916 | 1560 |
 | ring, bytes | 64 | 128 |
 | refill, bytes | 16 | 16 |
 
@@ -183,12 +183,12 @@ the last of a period, which is on row 0 of the next (abi.md 4).
 
 | call | DTX7 k=1 | DTX7 k=2 |
 |---|---|---|
-| init | 26550 | 24210 |
-| advance | 134-2076 | 134-1904 |
+| init | 28570 | 26302 |
+| advance | 134-2080 | 134-1904 |
 | an idle turn | - | - |
-| jump to row 0 | 28706 | 25518 |
-| jump to row 63 | 89552 | 73742 |
-| code, bytes | 2260 | 1752 |
+| jump to row 0 | 30730 | 27614 |
+| jump to row 63 | 91588 | 75850 |
+| code, bytes | 2332 | 1816 |
 | ring, bytes | 64 | 128 |
 | refill, bytes | 32 | 32 |
 
@@ -196,12 +196,12 @@ the last of a period, which is on row 0 of the next (abi.md 4).
 
 | call | DTX7 k=1 | DTX7 k=2 |
 |---|---|---|
-| init | 17238 | 13402 |
+| init | 18414 | 14650 |
 | advance | 134-1224 | 256-870 |
 | an idle turn | 102 | 102 |
-| jump to row 0 | 17478 | 13642 |
-| jump to row 63 | 56322 | 42298 |
-| code, bytes | 1844 | 1496 |
+| jump to row 0 | 18654 | 14890 |
+| jump to row 63 | 57498 | 43546 |
+| code, bytes | 1916 | 1560 |
 | ring, bytes | 64 | 80 |
 | refill, bytes | 16 | 16 |
 
@@ -214,10 +214,12 @@ The twenty columns of two bytes have more slots than a period has rows, 16
 at a refill of 32 bytes. So four rows of each period have two turns, and the
 costliest advances are among them.
 
-**Init under DTX7** is `L` seeds and one refill a slot, and a jump is an
-init and the advances up to the row, as under DTX3. The code is larger than
-DTX3's: a path is written out for each kind of token, and is one size at any
-width.
+**Init under DTX7** places and seeds a decoder state a slot and refills
+each ring once, and a jump is an init and the advances up to the row, as
+under DTX3. The places depend on the address of the block (abi.md 3), and
+init's cycles with them: these tables have the block on a boundary of 256.
+The code is larger than DTX3's: a path is written out for each kind of
+token, and is one size at any width.
 
 **A group costs its caller more a value.** A pair behind one index costs its
 caller 56 cycles to read and 26 where the index is 0 (abi.md 2); from two
@@ -249,10 +251,10 @@ whole, an advance a row, each row against the dump: 135964 rows in all.
 | DTX6 | 1 | 65780 | 3480-4792 | 2224 | 642 | 1569 | 1712 |
 | DTX6 | 2 | 83964 | 3472-4776 | 1956 | 563 | 1355 | 1736 |
 | DTX6 | 4 | 106628 | 3464-4764 | 1960 | 548 | 1367 | 1642 |
-| DTX7 | 1 | 53688 | 3210-4530 | 1844 | 256 | 1612 | 1884 |
-| DTX7 | 2 | 71980 | 3210-4530 | 1496 | 233 | 1341 | 1576 |
-| DTX7, five groups | 1 | 55446 | 2328-3322 | 1844 | 223 | 1584 | 1884 |
-| DTX7, five groups | 2 | 73034 | 2328-3402 | 1496 | 203 | 1314 | 1582 |
+| DTX7 | 1 | 53688 | 2766-4388 | 1916 | 256 | 1612 | 1884 |
+| DTX7 | 2 | 71980 | 2766-4388 | 1560 | 233 | 1341 | 1576 |
+| DTX7, five groups | 1 | 55446 | 1950-3164 | 1916 | 223 | 1584 | 1884 |
+| DTX7, five groups | 2 | 73034 | 1950-3252 | 1560 | 203 | 1314 | 1582 |
 
 The files are the twelve together, and the mean is over every row of them.
 A tune's costliest row is its advance of the most cycles; the table lists
@@ -275,7 +277,7 @@ and in the costliest row.
 
 At a `k` of 1 and with a slot a column DTX7 reads a row in 60.2 per cent
 fewer cycles than DTX6 on the mean and its costliest rows in 2.8 per cent
-more, from 18.4 per cent fewer bytes of file, with state blocks 6.3 per cent
+more, from 18.4 per cent fewer bytes of file, with state blocks 15.6 per cent
 smaller. At a `k` of 2 it reads a row in 58.7 per cent fewer cycles than
 DTX6 on the mean and its costliest rows in 1.0 per cent fewer, from 14.3 per
 cent fewer bytes. It reads each of the twelve tunes in fewer cycles on the
@@ -288,7 +290,7 @@ mean and its costliest rows in 16.8 per cent fewer, from 34.1 per cent more
 bytes of file. The default is 1.
 
 At a `k` of 1 the five groups read a row in 12.6 per cent fewer cycles on
-the mean, from 3.3 per cent more bytes of file, with state blocks 27.9 per
+the mean, from 3.3 per cent more bytes of file, with state blocks 28.7 per
 cent smaller. The cycles are those of the advance. The registers of a dump
 have their values in every row, so reading each of them through the groups
 costs more cycles than the advance saves (DTX7, above).

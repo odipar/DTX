@@ -32,6 +32,75 @@ build.
 
 ## Published
 
+### 0.19.3, 2026-12-23
+
+<https://github.com/odipar/DTX/releases/tag/v0.19.3>, built from the commit
+tagged `v0.19.3`.
+
+What a caller reads: the files of 0.19.2, to the byte. The twelve images of
+DTX7 are new and need a smaller state block, and the other sixty-seven are
+the bytes of 0.19.2.
+
+- **The state block of a DTX7 image** is smaller at a ring of fewer than 256
+  bytes: the decoder state of a slot is in the free bytes behind a ring,
+  where it fits (abi.md 3). 26 slots at a `D` of 3 and a ring of 192 bytes
+  need 6,862 bytes at a refill of 32, and 8,186 in 0.19.2. The state blocks
+  of the twelve tunes of performance.md are 40,690 bytes together at a `k`
+  of 1, and 45,200 in 0.19.2.
+- **The size at +4 of a format block** is that of the reader in the same
+  image. A caller that reads it there reserves enough for an image of any
+  release. An image of 0.19.2 or before needs the size of that release.
+- **An advance** costs the same cycles in a table with fewer slots than a
+  refill has rows. With as many or more, one advance in each period costs 4
+  cycles more. An init costs 3 to 20 per cent more. The code is 72 bytes
+  larger at a `k` of 1, and 64 at a `k` of 2.
+- **MAAT** is release go/v0.5.3, with the new reader of format version 5.
+  Its packers and its two other 68000 decoders here are the same files as
+  in 0.19.2.
+
+### 0.19.2, 2026-12-23
+
+<https://github.com/odipar/DTX/releases/tag/v0.19.2>, built from the commit
+tagged `v0.19.2`.
+
+What a caller reads: the files and the images of 0.19.1, to the byte.
+`dtx-write -v7` needs a third of the memory for a file, and a Go program
+can divide the packing of a DTX7 table over several programs.
+
+- **`dtx-write -v7`** at a `k` of 1 packs a table of 12,800 rows and 24 live
+  columns in 64 MB of memory, where 0.19.1 needs 197 MB, and one of 9,903
+  rows and 26 live columns in 55 MB in place of 144. It is as fast as
+  0.19.1: 1.7 and 1.8 seconds for the first table on ten processors. This
+  is the Go writer, and so the executables of a release.
+- **`OptionsDtx7.Pack`** in the Go module packs the slots of a DTX7 table in
+  place of `maat.PackRows`. With `maat.RowPacking` such a packer divides
+  its work into jobs, for the workers of a web page. The writer decodes the
+  file of that packer, and it is an error where the file is not one of the
+  slots at the options of the packer.
+- **MAAT** is release go/v0.5.2 in the Go module. The copies of its Java and
+  C# packers are those of go/v0.5.1, and the same files in go/v0.5.2. So
+  are its three 68000 decoders, and the seventy-nine images are the bytes
+  of 0.19.1.
+
+### 0.19.1, 2026-12-23
+
+<https://github.com/odipar/DTX/releases/tag/v0.19.1>, built from the commit
+tagged `v0.19.1`.
+
+What a caller reads: the files and the images of 0.19.0, to the byte.
+`dtx-write -v7` writes a file in less time and memory.
+
+- **`dtx-write -v7`** at a `k` of 1 packs a table of 12,800 rows and 24 live
+  columns in 2.1 seconds and 195 MB of memory on ten processors, where
+  0.19.0 needs 26.5 seconds and 1,720 MB. The longest table measured,
+  98,304 rows and 29 live columns, needs about 20 seconds.
+- **The writers plan several columns at the same time**: one a processor in
+  Go and Java, four in C#. On one processor the Go and Java writers plan
+  one column after another, to the same bytes.
+- **MAAT** is release go/v0.5.1 in the three trees: the Go module, and the
+  copies of the Java and C# packers. Its three 68000 decoders, and so the
+  seventy-nine images, are the bytes of 0.19.0.
+
 ### 0.19.0, 2026-12-22
 
 <https://github.com/odipar/DTX/releases/tag/v0.19.0>, built from the commit

@@ -415,7 +415,14 @@ class ParityTest {
                 new Case("DTX6, k of 4 at a width of 4, repeating", 6, 64, 3, 4, 8, 4, 256, false),
                 new Case("DTX7, k of 1", 7, 64, 3, 1, null, 1, 0, false),
                 new Case("DTX7, k of 2 at a width of 2", 7, 64, 2, 2, null, 2, 64, false),
-                new Case("DTX7, twenty columns", 7, 64, 20, 1, 8, 1, 96, false))) {
+                new Case("DTX7, twenty columns", 7, 64, 20, 1, 8, 1, 96, false),
+                // The state block has idle turns, or two turns in some rows,
+                // and decoder states that fit between two rings or do not
+                // (doc/abi.md 3).
+                new Case("DTX7, a turn a row at a ring of 256", 7, 64, 16, 1, null, 1, 256, false),
+                new Case("DTX7, two turns in a row, a ring of 192", 7, 64, 40, 1, null, 1, 192, false),
+                new Case("DTX7, two turns in a row, a ring of 224", 7, 64, 40, 1, null, 1, 224, false),
+                new Case("DTX7, idle turns at a ring of 240", 7, 64, 6, 2, null, 2, 240, false))) {
             Path src = work.resolve("p.dtx");
             Files.write(src, Rig.write(work, Rig.numbers(one.rows(), one.columns()),
                     one.variant(), one.width(), one.repeat(), one.unit(),

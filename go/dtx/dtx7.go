@@ -39,9 +39,14 @@ const (
 // a group's columns have more different rows than a value table has entries
 // for, the writer makes several groups of them: in column order, each column
 // joins the first of them it fits, or begins another.
+//
+// Pack packs the slots in place of maat.PackRows, or is nil: a caller can
+// divide the work over several programs. It leaves the slots as they are, and
+// WriteDtx7 reads its file back. The JSON form of the options is without it.
 type OptionsDtx7 struct {
 	Unit, Ring, Refill, Depth int
 	Groups                    [][]int
+	Pack                      func(slots [][]byte, o maat.RowOptions) (maat.RowResult, error) `json:"-"`
 }
 
 // DefaultDtx7 returns k of 1, the ring length and the refill the writer
@@ -55,8 +60,9 @@ func DefaultDtx7() OptionsDtx7 {
 // group behind one slot (SPEC.md 2.8, R12).
 //
 // It is an error where an option is outside what OptionsDtx7 defines, a
-// column's bytes do not divide by the unit, or the table repeats at a row
-// whose first byte is not a unit of the column.
+// column's bytes do not divide by the unit, the table repeats at a row whose
+// first byte is not a unit of the column, or the file of Pack is not one of
+// the slots at these options.
 func WriteDtx7(t *Table, o OptionsDtx7) ([]byte, error) {
 	if !maat.RowUnit(o.Unit) {
 		return nil, fmt.Errorf("k is 1 or 2 under DTX7, not %d", o.Unit)
@@ -102,9 +108,18 @@ func WriteDtx7(t *Table, o OptionsDtx7) ([]byte, error) {
 	if loop >= 0 {
 		options.Loop = loop * o.Unit
 	}
-	packed, err := maat.PackRows(columns, options)
+	pack := maat.PackRows
+	if o.Pack != nil {
+		pack = o.Pack
+	}
+	packed, err := pack(columns, options)
 	if err != nil {
 		return nil, err
+	}
+	if o.Pack != nil {
+		if err := checkPacked(columns, options, packed.File); err != nil {
+			return nil, err
+		}
 	}
 
 	// SPEC.md 2.8: where the MAAT file begins, L, G, the map, the constant
@@ -158,6 +173,62 @@ func WriteDtx7(t *Table, o OptionsDtx7) ([]byte, error) {
 		}
 	}
 	return append(out, packed.File...), nil
+}
+
+// checkPacked returns an error where the file of Pack is not one of the slots
+// at the packer's options: it is not of format version 5, has another shape
+// or other options, decodes to other slots, or is that of a table that ends
+// and lacks the end token, which a reader that refills ahead may read.
+//
+// A loop is decoded three times, and for 8,192 bytes at the least: a packer
+// writes a loop that fits in the ring many times before the go to at its end,
+// maat.PackRows for 1,024 units.
+func checkPacked(slots [][]byte, o maat.RowOptions, file []byte) error {
+	f, err := maat.ReadRows(file)
+	if err != nil {
+		return fmt.Errorf("the file of Pack does not read: %v", err)
+	}
+	if f.Columns() != len(slots) || f.Size != len(slots[0]) || f.Loop != o.Loop {
+		return fmt.Errorf("the file of Pack has %d columns of %d bytes and a"+
+			" loop point of %d, and the table %d slots of %d bytes and %d",
+			f.Columns(), f.Size, f.Loop, len(slots), len(slots[0]), o.Loop)
+	}
+	if f.Unit != o.Unit || f.Refill != o.Refill || f.Depth > o.Depth ||
+		(o.Ring != 0 && f.Ring != o.Ring) {
+		return fmt.Errorf("the file of Pack has k of %d, a refill of %d, N of"+
+			" %d and D of %d, and the options k of %d, a refill of %d, N of %d"+
+			" and D of %d", f.Unit, f.Refill, f.Ring, f.Depth, o.Unit, o.Refill,
+			o.Ring, o.Depth)
+	}
+	passes, loop := 1, 0
+	if f.Loop >= 0 {
+		loop = f.Size - f.Loop
+		passes = 3 + 8192/loop
+	} else {
+		// six bytes of 0, behind the streams
+		end := len(file) - 6
+		if !slices.Equal(file[end:], make([]byte, 6)) {
+			return fmt.Errorf("the file of Pack ends without the end token")
+		}
+		if f, err = maat.ReadRows(file[:end]); err != nil {
+			return fmt.Errorf("the file of Pack does not read: %v", err)
+		}
+	}
+	decoded, err := maat.DecodeRows(f, passes)
+	if err != nil {
+		return fmt.Errorf("the file of Pack does not decode: %v", err)
+	}
+	for j, slot := range slots {
+		same := slices.Equal(decoded[j][:f.Size], slot)
+		for at := f.Size; same && at < len(decoded[j]); at += loop {
+			same = slices.Equal(decoded[j][at:at+loop], slot[f.Loop:])
+		}
+		if !same {
+			return fmt.Errorf("column %d of the file of Pack is not slot %d of"+
+				" the table", j, j)
+		}
+	}
+	return nil
 }
 
 // A slot7 is a slot of a table: its columns, the values its stream has, and a

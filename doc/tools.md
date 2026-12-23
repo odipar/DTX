@@ -266,10 +266,11 @@ or DTX4 image's has a decoder state and a ring a live column and the idle
 state, so `NL` bytes and more, a DTX5 image's a stack a live column besides,
 4 bytes for each call of its depth, and a DTX6 image's the same at `N` of
 256 and 252 bytes more, which init moves the rings on by to a boundary of
-256. A DTX7 image's has 26 bytes a slot, 8 for each frame and a ring a slot
-at a stride of 256 (abi.md 3). The packager forms the period from the table
-and fails the package where none meets every rule abi.md 4 defines, naming
-the rule and the figures that break it.
+256. A DTX7 image's has a ring a slot at a stride of 256, and 30 or 34 bytes
+a slot and 8 for each frame, between the rings where they fit (abi.md 3).
+The packager forms the period from the table and fails the package where none
+meets every rule abi.md 4 defines, naming the rule and the figures that
+break it.
 
 ## Build the images
 
@@ -368,10 +369,10 @@ Writing DTX4 to DTX7 needs a MAAT packer, in the same three shapes. The Java
 and C# trees contain one, `src/main/java/org/maat` and `dotnet/maat`,
 `68k/MAAT_wrap.S` and `68k/MAAT_fast.S` are MAAT's decoders, and
 `68k/MAAT_rows.S` its reader of format version 5; the five are copied from
-odipar/MAAT@1589777, release go/v0.5.0, the C# tree from its
-`csharp/src/Maat`, and edited nowhere here. The Go tree requires
-`github.com/odipar/maat/go` at the same release. The three pack the same
-bytes, which `ParityTest` checks.
+odipar/MAAT@ca67095, release go/v0.5.3, the C# tree from its
+`csharp/src/Maat`, and edited nowhere here. The Go tree requires the module
+of that release, `github.com/odipar/maat/go`. The three pack the same bytes,
+which `ParityTest` checks.
 
 ## The rigs
 
