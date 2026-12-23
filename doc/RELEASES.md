@@ -10,13 +10,13 @@ below it.
 
 - one zip a platform, over six: Windows, macOS and Linux, each on x64 and
   arm64. A zip contains the three tools as executables, and each executable
-  contains the seventy-nine 68000 images, so a caller who unpacks one has the
+  contains the ninety-one 68000 images, so a caller who unpacks one has the
   whole of what packaging needs
-- one zip of the seventy-nine images, one file a build inside it, for a caller
+- one zip of the ninety-one images, one file a build inside it, for a caller
   who needs an image and no tool (BINARIES.md)
 - `MANIFEST.txt`: every file's size and sha256 beside what identifies it - a
-  variant, a width, a unit, copies and a refill for an image, what it contains
-  for a zip - and the source commit the release was built from
+  variant, a width, a unit, copies, a refill and `pairs` for an image, what it
+  contains for a zip - and the source commit the release was built from
 
 The version names every file. It is read out of `pom.xml`, or named as the
 script's one argument. The pom names the release being cut, and moves to
@@ -31,6 +31,37 @@ assembly, so an image that does not match what rmac writes today fails the
 build.
 
 ## Published
+
+### 0.19.4, 2026-12-23
+
+<https://github.com/odipar/DTX/releases/tag/v0.19.4>, built from the commit
+tagged `v0.19.4`.
+
+What a caller reads: the files and the images of 0.19.3, to the byte.
+Twelve more images of DTX7 have two rings in a page of 256 bytes, and a
+smaller state block.
+
+- **`dtx-package -pairs`** makes the image with two rings a page where every
+  table is a DTX7 table with a ring of at most 128 bytes, and otherwise the
+  image without the option. 26 slots at a `D` of 4 and a ring of 96 bytes
+  need a state block of 4,234 bytes at a refill of 32, and 6,766 with one
+  ring a page. The code is 60 bytes larger at a `k` of 1, and 58 at a `k` of
+  2. The same table with a ring of 96 costs 2.6 to 11.8 cycles more an
+  advance, measured on nine tunes of YMXR. An init costs 1,462 to 3,726
+  cycles more, measured on the twelve tunes of performance.md at rings of 64
+  and 96 bytes.
+- **`dtx-write -v7 -pairs`** packs a table for that image. Without `-mN` the
+  bytes of the state block are in the price of each ring (tools.md). Of 48
+  files of those twelve tunes it changes 15, and each is 12.1 to 29.0 per
+  cent smaller together with its state block. An advance costs 1.4 to 43.6
+  per cent more cycles in these, the most in a tune of 1,920 rows.
+- **The stride** at +24 of the format block is 128 in such an image. A
+  caller that reads the values out of the rings adds it for each column.
+  `DTX_metadata` reports it.
+- **The archives** have 91 images. MANIFEST.txt has a column `pairs`, with
+  `yes` for the twelve new ones.
+- **MAAT** is release go/v0.5.4 in the three trees, with the build of
+  `MAAT_rows.S` for two rings a page.
 
 ### 0.19.3, 2026-12-23
 
