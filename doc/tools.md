@@ -110,10 +110,12 @@ up to 128 bytes is then one of two in a page: the state block is smaller
 (abi.md 3), a refill out of a match costs some cycles more, and the writer
 counts those. So at the same `-m` the file may differ from the one without the
 flag, and above 128 bytes it is the same. Without `-m` the price of each ring
-has 160 cycles a byte of the state block in it as well, so the writer finds a
-short ring at two a page or a longer one at one a page, whichever has the
-least price. performance.md has what the flag changes on twelve tunes. The
-image of one ring a page reads the file too.
+has the state block in it as well, so the writer finds a short ring at two a
+page or a longer one at one a page, whichever has the least price. That price
+is without calls, which save bytes of the file and not of the state block, so
+a byte of the state block counts twice, 320 cycles. performance.md has what
+the flag changes on twelve tunes. The image of one ring a page reads the file
+too.
 
 Tables of one player share a state block with room for the largest of them, so
 they are written without the flag. So is a table of one slot, whose block is
@@ -389,7 +391,7 @@ Writing DTX4 to DTX7 needs a MAAT packer, in the same three shapes. The Java
 and C# trees contain one, `src/main/java/org/maat` and `dotnet/maat`,
 `68k/MAAT_wrap.S` and `68k/MAAT_fast.S` are MAAT's decoders, and
 `68k/MAAT_rows.S` its reader of format version 5; the five are copied from
-odipar/MAAT@a5cc6d2, a commit after release go/v0.5.3 that adds two rings a
+odipar/MAAT@3785409, a commit after release go/v0.5.3 that adds two rings a
 page, the C# tree from its `csharp/src/Maat`, and edited nowhere here. The Go
 tree requires the module `github.com/odipar/maat/go` at a release with that
 change. The three pack the same bytes, which `ParityTest` checks.

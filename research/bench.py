@@ -2075,7 +2075,9 @@ def pairs_claims(got, f):
             than(together(after), together(before), "smaller", "larger")),
         "Of the %d files it writes at both units, with the groups and "
         "without, `-pairs` changes %d, and file and state block together are "
-        "smaller in %d of these." % (len(every), len(moved), len(less)),
+        "smaller in %s of these." % (
+            len(every), len(moved),
+            "all" if len(less) == len(moved) else len(less)),
     ]
 
 

@@ -260,12 +260,12 @@ whole, an advance a row, each row against the dump: 135964 rows in all.
 | DTX7, ring 64, `-pairs` | 2 | 86698 | 1550-2062 | 1616 | 337 | 1510 | 1816 |
 | DTX7 | 1 | 53688 | 2766-4388 | 1916 | 256 | 1612 | 1884 |
 | DTX7 | 2 | 71980 | 2766-4388 | 1560 | 233 | 1341 | 1576 |
-| DTX7, `-pairs` | 1 | 55092 | 1590-4388 | 1916-1976 | 259 | 1609 | 1884 |
-| DTX7, `-pairs` | 2 | 74878 | 1678-4388 | 1560-1616 | 236 | 1383 | 1816 |
+| DTX7, `-pairs` | 1 | 54237 | 1590-4388 | 1916-1976 | 259 | 1626 | 1884 |
+| DTX7, `-pairs` | 2 | 72798 | 1674-4388 | 1560-1616 | 235 | 1354 | 1576 |
 | DTX7, five groups | 1 | 55446 | 1950-3164 | 1916 | 223 | 1584 | 1884 |
 | DTX7, five groups | 2 | 73034 | 1950-3252 | 1560 | 203 | 1314 | 1582 |
-| DTX7, five groups, `-pairs` | 1 | 56842 | 1294-3164 | 1916-1976 | 227 | 1613 | 1884 |
-| DTX7, five groups, `-pairs` | 2 | 73504 | 1368-3252 | 1560-1616 | 204 | 1343 | 1582 |
+| DTX7, five groups, `-pairs` | 1 | 55942 | 1166-3164 | 1916-1976 | 227 | 1639 | 1884 |
+| DTX7, five groups, `-pairs` | 2 | 73760 | 1368-3252 | 1560-1616 | 206 | 1359 | 1582 |
 
 The files are the twelve together, and the mean is over every row of them.
 A tune's costliest row is its advance of the most cycles; the table lists
@@ -313,10 +313,9 @@ reader the file is for, so the two files of a tune may differ.
 
 With `-pairs` the writer finds two rings a page for 4 of the twelve tunes at a
 `k` of 1 with a slot a column, and writes the same file as without it for 8.
-The 4 are read in 5.1 per cent more cycles a row on the mean, and their files
-and state blocks together are 16.1 per cent smaller. The least price of the 8
+The 4 are read in 6.4 per cent more cycles a row on the mean, and their files
+and state blocks together are 22.3 per cent smaller. The least price of the 8
 is at a longer ring, one a page. Of the 48 files it writes at both units, with
-the groups and without, `-pairs` changes 13, and file and state block together
-are smaller in 12 of these. The price of a ring has the cycles in it and an
-estimate of what calls save, so at the ring it finds the two together may be
-larger, as they are in the other one.
+the groups and without, `-pairs` changes 15, and file and state block together
+are smaller in all of these. The price of a ring has the cycles in it and is
+without calls, so the two together may be larger for another table.
