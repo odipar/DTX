@@ -5,7 +5,7 @@
 // doc/tools.md defines the tool.
 //
 //	dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-//	          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-text]
+//	          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-text]
 package main
 
 import (
@@ -26,7 +26,7 @@ import (
 // parentheses, examples, and the section of doc/tools.md that describes the
 // tool. The Java and C# trees print the same text.
 const help = `dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-text]
+          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-text]
 
 Writes the table on standard input to standard output. The input is a DTX
 file of any variant, or comma separated text; the output is a DTX file of
@@ -58,6 +58,11 @@ variant V, or comma separated text under -text.
                W is at most 16, and 32 above)
   -gGROUPS     DTX7: the groups, the columns of each joined by + and
                the groups by a comma, as 0+1,4+5+6 (none)
+  -pairs       DTX7: two rings a page, for dtx-package -pairs: a ring
+               of up to 128 bytes is packed for that reader, and the
+               ring found without -m is the one of the least price
+               with the bytes of the state block in it (one ring a
+               page, and the least price of the file)
   -text        writes the table as comma separated text
   -help        this text
 
@@ -103,6 +108,9 @@ Examples
   dtx-write -v7 -g0+1,2+3 < t.csv > t.dtx
       text into a DTX7 file: the live columns in one MAAT file,
       columns 0 and 1 behind one slot, and columns 2 and 3
+  dtx-write -v7 -pairs < t.csv | dtx-package -pairs > t.bin
+      text into a DTX7 file and on into its image, for a player
+      with a state block for this table alone
 
 doc/tools.md, Write.
 `
@@ -138,7 +146,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	width, packer, copies := "", "", ""
 	cap, depth, multiple, refill := 0, dtx.DepthDtx5, 1, 0
 	var groups [][]int
-	toText := false
+	pairs, toText := false, false
 	for _, arg := range args {
 		var err error
 		switch {
@@ -169,6 +177,9 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			// DTX3 to DTX6: P is the smallest period of at least Q times C.
 			// Read before -p, which it opens with.
 			multiple, err = strconv.Atoi(arg[7:])
+		case arg == "-pairs":
+			// DTX7: two rings a page. Read before -p as well.
+			pairs = true
 		case strings.HasPrefix(arg, "-p"):
 			packer = arg[2:]
 		case strings.HasPrefix(arg, "-f"):
@@ -271,6 +282,8 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			" DTX7", refill))
 	} else if groups != nil {
 		return misuse("-g: groups go with DTX7")
+	} else if pairs {
+		return misuse("-pairs: two rings a page go with DTX7")
 	}
 	var written []byte
 	if toText {
@@ -314,7 +327,8 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			written, err = dtx.WriteDtx6Period(table, unit, depth, multiple)
 		case dtx.DTX7:
 			written, err = dtx.WriteDtx7(table, dtx.OptionsDtx7{Unit: unit,
-				Ring: ring, Refill: refill, Depth: depth, Groups: groups})
+				Ring: ring, Refill: refill, Depth: depth, Groups: groups,
+				Pairs: pairs})
 		default:
 			return fmt.Errorf("the variant is 0 to 7, not %d", variant)
 		}

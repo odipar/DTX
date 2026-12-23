@@ -1,5 +1,6 @@
 package org.dtx;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -170,6 +171,8 @@ final class WriteTest {
                 {"-v5", "-f16", "-f16: a refill of 16 or 32 bytes goes with"
                         + " DTX7"},
                 {"-v5", "-g0+1", "-g: groups go with DTX7"},
+                {"-v5", "-pairs", "-pairs: two rings a page go with DTX7"},
+                {"-text", "-pairs", "-pairs: two rings a page go with DTX7"},
                 {"-v7", "-g0+x", "dtx-write does not read -g0+x"}}) {
             List<String> argv = new ArrayList<>(List.of("java", "-cp",
                     Rig.root().resolve("target/classes").toString(),
@@ -181,6 +184,30 @@ final class WriteTest {
                     java.nio.charset.StandardCharsets.UTF_8);
             assertEquals(2, ran.waitFor(), "dtx-write " + flags[1]);
             assertEquals(flags[2], said.strip(), "dtx-write " + flags[1]);
+        }
+    }
+
+    /**
+     * {@code -pairs} is the option of the writer, at a ring of {@code -m} and
+     * at the ring the writer finds. It opens with {@code -p}, the packer's
+     * flag, and is read before it.
+     */
+    @Test
+    void twoRingsAPageReachTheWriterOfDtx7(@TempDir Path work)
+            throws IOException {
+        Path text = work.resolve("t.csv");
+        Files.writeString(text, Rig.numbers(256, 5));
+        Table table = Csv.table(Rig.numbers(256, 5), 1);
+        for (int ring : new int[] {0, 64, 160}) {
+            Path out = work.resolve("t" + ring + ".dtx");
+            List<String> flags = new ArrayList<>(List.of("-v7", "-pairs"));
+            if (ring > 0) {
+                flags.add("-m" + ring);
+            }
+            write(text, out, flags.toArray(String[]::new));
+            assertArrayEquals(Dtx7.write(table, Dtx7.Options.DEFAULT
+                    .at(1, ring, 0).withPairs(true)), Files.readAllBytes(out),
+                    flags.toString());
         }
     }
 

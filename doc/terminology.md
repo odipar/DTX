@@ -99,12 +99,15 @@ cap. A reader decodes a refill in calls of a fixed budget of units, each a
 jump into a run of moves (requirements.md, R11).
 
 DTX7 is DTX3 with the live columns in one MAAT file of format version 5,
-through rings of 32 to 256 bytes at a stride of 256. Live columns whose
-values change in the same rows may be a **group** behind one slot. The slot
-has an **index** a row, the number of an **entry** of the group's **value
-table**, which has each combination of values once. A reader then refills
-one ring in place of two to sixteen, and a caller tests one index in place
-of their values (requirements.md, R12).
+through rings of 32 to 256 bytes. A **page** is 256 bytes from a boundary of
+256. A reader has one ring in each, a stride of 256, or two of at most 128
+bytes, a stride of 128 and a smaller state block, from the same payload.
+
+Live columns of a DTX7 table whose values change in the same rows may be a
+**group** behind one slot. The slot has an **index** a row, the number of an
+**entry** of the group's **value table**, which has each combination of values
+once. A reader then refills one ring in place of two to sixteen, and a caller
+tests one index in place of their values (requirements.md, R12).
 
 ---
 

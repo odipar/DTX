@@ -162,9 +162,10 @@ map and the constant values.
 ## DTX7
 
 The three tables of DTX3, each written at the ring the writer finds and at
-the refill of its default. An advance is counted over the 64 rows, on the
-rows with the turn of a slot, and an idle turn on the rows of the others but
-the last of a period, which is on row 0 of the next (abi.md 4).
+the refill of its default, and read with one ring a page. An advance is
+counted over the 64 rows, on the rows with the turn of a slot, and an idle
+turn on the rows of the others but the last of a period, which is on row 0 of
+the next (abi.md 4).
 
 ### Three columns
 
@@ -233,10 +234,12 @@ The tunes are the twelve of research.md, every 45th by name of the 517 dumps
 in `ym_example` of odipar/jm2149. Each is a table of sixteen columns at a
 width of 1, a register a column and a frame a row, without a repeat, its
 frames cut to a multiple of 4 so that every unit divides them. DTX5 is at
-its ring of 96 bytes and at 256, DTX6 at its one ring of 256, and DTX7 at
-the ring the writer finds for each tune, a slot a column and with five
-groups: the two registers of each tone's period, the noise with the mixer,
-and the three of the envelope, `-g0+1,2+3,4+5,6+7,11+12+13`. `dtx-write`
+its ring of 96 bytes and at 256, and DTX6 at its one ring of 256. DTX7 is at a
+ring of 64 bytes, and at the ring the writer finds for each tune, there with a
+slot a column and with five groups: the two registers of each tone's period,
+the noise with the mixer, and the three of the envelope,
+`-g0+1,2+3,4+5,6+7,11+12+13`. A build with `-pairs` in its name is written and
+packaged with that flag, for two rings a page (tools.md, Write). `dtx-write`
 writes each with its defaults, no cap and a `D` of 6, and the rig reads it
 whole, an advance a row, each row against the dump: 135964 rows in all.
 
@@ -251,10 +254,18 @@ whole, an advance a row, each row against the dump: 135964 rows in all.
 | DTX6 | 1 | 65780 | 3480-4792 | 2224 | 642 | 1569 | 1712 |
 | DTX6 | 2 | 83964 | 3472-4776 | 1956 | 563 | 1355 | 1736 |
 | DTX6 | 4 | 106628 | 3464-4764 | 1960 | 548 | 1367 | 1642 |
+| DTX7, ring 64 | 1 | 60601 | 2638-3662 | 1916 | 374 | 1670 | 1962 |
+| DTX7, ring 64 | 2 | 86572 | 2638-3662 | 1560 | 331 | 1492 | 1784 |
+| DTX7, ring 64, `-pairs` | 1 | 60783 | 1550-2418 | 1976 | 380 | 1688 | 2002 |
+| DTX7, ring 64, `-pairs` | 2 | 86698 | 1550-2062 | 1616 | 337 | 1510 | 1816 |
 | DTX7 | 1 | 53688 | 2766-4388 | 1916 | 256 | 1612 | 1884 |
 | DTX7 | 2 | 71980 | 2766-4388 | 1560 | 233 | 1341 | 1576 |
+| DTX7, `-pairs` | 1 | 54237 | 1590-4388 | 1916-1976 | 259 | 1626 | 1884 |
+| DTX7, `-pairs` | 2 | 72798 | 1674-4388 | 1560-1616 | 235 | 1354 | 1576 |
 | DTX7, five groups | 1 | 55446 | 1950-3164 | 1916 | 223 | 1584 | 1884 |
 | DTX7, five groups | 2 | 73034 | 1950-3252 | 1560 | 203 | 1314 | 1582 |
+| DTX7, five groups, `-pairs` | 1 | 55942 | 1166-3164 | 1916-1976 | 227 | 1639 | 1884 |
+| DTX7, five groups, `-pairs` | 2 | 73760 | 1368-3252 | 1560-1616 | 206 | 1359 | 1582 |
 
 The files are the twelve together, and the mean is over every row of them.
 A tune's costliest row is its advance of the most cycles; the table lists
@@ -294,3 +305,17 @@ the mean, from 3.3 per cent more bytes of file, with state blocks 28.7 per
 cent smaller. The cycles are those of the advance. The registers of a dump
 have their values in every row, so reading each of them through the groups
 costs more cycles than the advance saves (DTX7, above).
+
+At a ring of 64 bytes and a `k` of 1 two rings a page read a row in 1.5 per
+cent more cycles than one on the mean, from 0.3 per cent more bytes of file,
+with state blocks 41.5 per cent smaller. The writer counts the cycles of the
+reader the file is for, so the two files of a tune may differ.
+
+With `-pairs` the writer finds two rings a page for 4 of the twelve tunes at a
+`k` of 1 with a slot a column, and writes the same file as without it for 8.
+The 4 are read in 6.4 per cent more cycles a row on the mean, and their files
+and state blocks together are 22.3 per cent smaller. The least price of the 8
+is at a longer ring, one a page. Of the 48 files it writes at both units, with
+the groups and without, `-pairs` changes 15, and file and state block together
+are smaller in all of these. The price of a ring has the cycles in it and is
+without calls, so the two together may be larger for another table.

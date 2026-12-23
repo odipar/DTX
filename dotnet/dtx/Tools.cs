@@ -105,7 +105,7 @@ public static class Tools
         int depth = Dtx4.Depth, multiple = 1, refill = 0;
         var groups = new List<int[]>();
         string width = "", packer = "", copies = "";
-        bool toText = false;
+        bool pairs = false, toText = false;
         foreach (string arg in args)
         {
             if (arg == "-text") toText = true;
@@ -125,6 +125,8 @@ public static class Tools
             // DTX3 to DTX6: P is the smallest period of at least Q times C.
             // Read before -p, which it opens with.
             else if (arg.StartsWith("-period", StringComparison.Ordinal)) multiple = Number(arg, 7);
+            // DTX7: two rings a page. Read before -p as well.
+            else if (arg == "-pairs") pairs = true;
             else if (arg.StartsWith("-p", StringComparison.Ordinal)) packer = arg[2..];
             // DTX7: the bytes of a refill, and the columns that share a slot
             else if (arg.StartsWith("-f", StringComparison.Ordinal)) refill = Number(arg);
@@ -226,6 +228,11 @@ public static class Tools
             Console.Error.WriteLine("-g: groups go with DTX7");
             return 2;
         }
+        else if (pairs)
+        {
+            Console.Error.WriteLine("-pairs: two rings a page go with DTX7");
+            return 2;
+        }
         byte[] out_ = toText ? Encoding.UTF8.GetBytes(Csv.Text(table)) : variant switch
         {
             Format.Dtx0 => Variants.WriteDtx0(table),
@@ -242,7 +249,7 @@ public static class Tools
             Format.Dtx5 => Dtx4.Write5(table, unit, ring, cap, depth, multiple),
             Format.Dtx6 => Dtx4.Write6(table, unit, depth, multiple),
             Format.Dtx7 => Dtx7.Write(table, new Dtx7.Options(unit, ring, refill,
-                    depth, groups)),
+                    depth, groups, pairs)),
             _ => throw new ArgumentException(
                     $"the variant is 0 to 7, not {variant}"),
         };
@@ -336,7 +343,7 @@ public static class Tools
             return 0;
         }
         string rmac = "";
-        bool defines = false;
+        bool defines = false, pairs = false;
         var named = new List<string>();
         foreach (string arg in args)
         {
@@ -347,6 +354,7 @@ public static class Tools
                 rmac = arg[2..];
             }
             else if (arg == "-s") defines = true;
+            else if (arg == "-pairs") pairs = true;
             else if (arg.StartsWith("-", StringComparison.Ordinal))
             {
                 Console.Error.WriteLine($"dtx-package does not read {arg}");
@@ -377,21 +385,23 @@ public static class Tools
         }
         byte[] file = files[0];
         Header header = Format.ReadHeader(file);
+        pairs = pairs && Pack.Paired(files);
         int[] headers = { 0 };
         byte[] image;
         if (defines)
         {
-            image = Encoding.UTF8.GetBytes(Pack.Figures(file));
+            image = Encoding.UTF8.GetBytes(Pack.Figures(file, pairs));
         }
         else if (rmac.Length == 0)
         {
-            image = Pack.Image(files, out headers);
+            image = pairs ? Pack.PairedPackaged(files, out headers)
+                    : Pack.Image(files, out headers);
         }
         else
         {
             image = Pack.Combine(
-                    Pack.Code(file, rmac, Pack.Templates()), files, header,
-                    out headers);
+                    Pack.Code(file, rmac, Pack.Templates(), pairs), files,
+                    header, out headers);
         }
         Write(image);
         long bytes = image.Length;
@@ -400,7 +410,8 @@ public static class Tools
         Console.Error.WriteLine($"{named[0]} -> DTX{header.Variant} {what} {bytes}"
                 + $" bytes, table {file.Length} bytes, {header.Rows} rows,"
                 + $" {header.Columns} columns, state block"
-                + $" {StateOf(file, header)} bytes");
+                + $" {StateOf(file, header, pairs)} bytes"
+                + (pairs ? ", two rings a page" : ""));
         // A caller hands init the header of the table to read (abi.md 2), so
         // the image says where each one is.
         for (int i = 1; !defines && i < named.Count; i++)
@@ -409,7 +420,7 @@ public static class Tools
             Console.Error.WriteLine($"{named[i]} -> table {i + 1} at"
                     + $" image+{headers[i]}, {files[i].Length} bytes,"
                     + $" {its.Rows} rows, {its.Columns} columns, state block"
-                    + $" {StateOf(files[i], its)} bytes");
+                    + $" {StateOf(files[i], its, pairs)} bytes");
         }
         if (!defines && named.Count > 1)
         {
@@ -418,12 +429,15 @@ public static class Tools
         return 0;
     }
 
-    /// <summary>The state block a table's reader needs, in bytes.</summary>
-    private static int StateOf(byte[] file, Header header) =>
-            Pack.AnyStateBytes(file, header);
+    /// <summary>The state block a table's reader needs, in bytes, with two
+    /// rings a page where pairs is set.</summary>
+    private static int StateOf(byte[] file, Header header, bool pairs) =>
+            pairs ? Pack.PackedStateBytes(header, Pack.Given(file, header),
+                            Maat.RowFile.PairMost)
+                    : Pack.AnyStateBytes(file, header);
 
     /// <summary>
-    /// The seventy-nine 68000 images the packager combines from, one file a
+    /// The ninety-one 68000 images the packager combines from, one file a
     /// build.
     ///
     /// <para>The table each is assembled from is made here rather than read:
@@ -462,15 +476,15 @@ public static class Tools
         }
         foreach (Images.Build build in Images.Builds())
         {
-            byte[] code = Pack.Code(Seed(build), rmac, templates);
+            byte[] code = Pack.Code(Seed(build), rmac, templates, build.Pairs);
             Pack.Blank(code);
             string name = Images.Name(build.Variant, build.Width, build.Unit,
-                    build.Copies, build.Refill);
+                    build.Copies, build.Refill, build.Pairs);
             foreach (string at in into)
             {
                 File.WriteAllBytes(Path.Combine(at, name), code);
             }
-            Console.Error.WriteLine($"{name,-20} {code.Length,5} bytes");
+            Console.Error.WriteLine($"{name,-24} {code.Length,5} bytes");
         }
         return 0;
     }

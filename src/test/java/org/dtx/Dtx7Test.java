@@ -107,6 +107,35 @@ final class Dtx7Test {
                 "MAAT's packer writes the MAAT file out of the slots");
     }
 
+    /**
+     * With {@code pairs} the MAAT file is that of MAAT's option, at the ring
+     * of the options and at the ring the packer finds. With a ring above 128
+     * bytes the file is the one without {@code pairs}.
+     */
+    @Test
+    void theMaatFileOfTwoRingsAPageIsMaats() {
+        Table table = columns(600, 600, 1);
+        for (int ring : new int[] {0, 32, 128, 144}) {
+            Dtx7.Options plain = O.at(1, ring, 0);
+            Dtx7.Payload payload = written(table, plain.withPairs(true));
+            byte[] file = Dtx7.write(table, plain.withPairs(true));
+            byte[][] live = java.util.stream.IntStream.range(0, table.columns())
+                    .filter(payload::live).mapToObj(table::column)
+                    .toArray(byte[][]::new);
+            assertArrayEquals(RowPacker.pack(live, RowPacker.Options.DEFAULT
+                    .at(1, ring, 16, -1).withPairs(true)).file(),
+                    Arrays.copyOfRange(file, Dtx.HEADER + payload.file(),
+                            file.length), "N " + ring);
+            if (ring > 128) {
+                assertArrayEquals(Dtx7.write(table, plain), file, "N " + ring);
+            }
+            if (ring == 0) {
+                assertTrue(payload.rows().ring() <= 128, "the state is in the"
+                        + " price, and N is " + payload.rows().ring());
+            }
+        }
+    }
+
     @Test
     void theRefillIs16BytesWhereTheSlotsFitItAnd32Above() {
         for (int[] c : new int[][] {{16, 1, 16}, {17, 1, 32}, {8, 2, 16},

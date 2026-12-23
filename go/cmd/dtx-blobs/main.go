@@ -1,14 +1,15 @@
 // Command dtx-blobs builds the 68000 images the packager combines from, one
 // file a build. doc/tools.md defines the tool.
 //
-// Seventy-nine of them. DTX0 reads a row as one run of bytes, so its code
+// Ninety-one of them. DTX0 reads a row as one run of bytes, so its code
 // does not move with the width and one file is every DTX0 table's. DTX1
 // moves a value a column, so it has one a width. DTX2 and DTX3 each have one
 // a width and a build of the decoder built into it: a unit of 1, 2 or 4,
 // with the copy code and without. DTX4, DTX5 and DTX6 each have one a width
 // and a unit: MAAT has one build a unit, DTX5's keeps a stack of open
-// calls, and DTX6's is MAAT_fast.S. DTX7 has one a width, a unit of 1 or 2
-// and a refill of 16 or 32 bytes: MAAT_rows.S.
+// calls, and DTX6's is MAAT_fast.S. DTX7 has two a width, a unit of 1 or 2
+// and a refill of 16 or 32 bytes: MAAT_rows.S with one ring a page, and with
+// two.
 // This is the one step an assembler is needed for.
 //
 // The table each is assembled from is made here rather than read: the code
@@ -36,11 +37,11 @@ import (
 // tool. The Java and C# trees print the same text.
 const help = `dtx-blobs DIR [DIR..] [-aRMAC] [-tTEMPLATES]
 
-Builds the seventy-nine images from the 68k/ templates with rmac and writes
+Builds the ninety-one images from the 68k/ templates with rmac and writes
 them into each DIR: DTX0, DTX1 at each width, DTX2 and DTX3 at each width
 and a unit of 1, 2 and 4, with the copy code and without, DTX4, DTX5 and
 DTX6 at each width and unit, and DTX7 at each width, a unit of 1 and 2, and
-a refill of 16 and 32 bytes.
+a refill of 16 and 32 bytes, with one ring a page and with two.
 
   -aRMAC       the assembler (rmac, on the path)
   -tTEMPLATES  the directory the templates are read from (68k, or what
@@ -50,7 +51,7 @@ a refill of 16 and 32 bytes.
 Examples
 
   dtx-blobs build/68k
-      the seventy-nine images into build/68k, with the rmac on the path
+      the ninety-one images into build/68k, with the rmac on the path
   dtx-blobs build/68k go/image/data -a/usr/local/bin/rmac
       into two directories, with that rmac
   dtx-blobs -t/src/dtx/68k build/68k
@@ -186,7 +187,11 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		code, err := pack.Code(file, rmac, templates)
+		assemble := pack.Code
+		if build.Pairs {
+			assemble = pack.PairedCode
+		}
+		code, err := assemble(file, rmac, templates)
 		if err != nil {
 			return fmt.Errorf("no code built for %s with an assembler at %s"+
 				" and templates at %s: %w",
@@ -199,7 +204,7 @@ func run(args []string) error {
 				return err
 			}
 		}
-		fmt.Fprintf(os.Stderr, "%-20s %5d bytes\n", name, len(code))
+		fmt.Fprintf(os.Stderr, "%-24s %5d bytes\n", name, len(code))
 	}
 	return nil
 }

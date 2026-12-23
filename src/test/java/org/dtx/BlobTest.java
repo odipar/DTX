@@ -50,9 +50,9 @@ class BlobTest {
                     code[Packager.FORMAT_AT + Packager.WIDTH_AT] & 0xFF,
                     build.name() + "'s width");
         }
-        assertEquals(79, name.size(),
+        assertEquals(91, name.size(),
                 "DTX0, three DTX1, eighteen DTX2, eighteen DTX3, nine DTX4,"
-                        + " nine DTX5, nine DTX6 and twelve DTX7");
+                        + " nine DTX5, nine DTX6 and twenty-four DTX7");
     }
 
     @Test
@@ -77,9 +77,16 @@ class BlobTest {
         Path rmac = rmac();
         for (Blobs.Build build : Blobs.all()) {
             byte[] file = Blobs.seed(build);
-            assertArrayEquals(Packager.image(file, rmac), Packager.image(file),
+            byte[] assembled = Packager.combine(Packager.code(file, rmac,
+                    Packager.carried(), build.pairs()), file);
+            assertArrayEquals(assembled, build.pairs()
+                    ? Packager.pairedImage(file) : Packager.image(file),
                     build.name() + ": the combined image and the assembled one"
                             + " are different bytes");
+            if (!build.pairs()) {
+                assertArrayEquals(assembled, Packager.image(file, rmac),
+                        build.name() + ": the assembled image");
+            }
         }
         // And on tables the builds were not seeded from: R, C and RR move
         // the table and not the code, so the two paths meet on any of them.
@@ -111,6 +118,24 @@ class BlobTest {
         }
         Table built = Table.of(rows, rows, width, column);
         return variant == Dtx.DTX0 ? Dtx0.write(built) : Dtx1.write(built);
+    }
+
+    /**
+     * The documents and the script of a release have the number of the
+     * images: ninety-one, or 91 in the script's count.
+     */
+    @Test
+    void theDocumentsHaveTheNumberOfTheImages() throws Exception {
+        assertEquals(91, Blobs.all().size(), "the images");
+        for (String name : new String[] {"README.md", "doc/BINARIES.md",
+                "doc/abi.md", "doc/tools.md", "release/publish.sh"}) {
+            String said = Files.readString(Rig.root().resolve(name));
+            assertTrue(said.toLowerCase().contains("ninety-one"),
+                    name + " no longer has the number of the images");
+        }
+        assertTrue(Files.readString(Rig.root().resolve("release/publish.sh"))
+                .contains("if [ \"$count\" != 91 ]"),
+                "release/publish.sh counts another number of images");
     }
 
     /**
@@ -160,20 +185,28 @@ class BlobTest {
 
     /**
      * doc/abi.md 1 records the bytes of DTX7's reader at each unit and
-     * refill, one size at every width: from the first instruction of
-     * {@code DTX_init}, which the first slot branches to, up to the last,
-     * and an image ends on the next long.
+     * refill, with one ring a page and with two, one size at every width:
+     * from the first instruction of {@code DTX_init}, which the first slot
+     * branches to, up to the last, and an image ends on the next long.
      */
     @Test
     void theReaderOfDtx7MeasuresWhatTheAbiRecords() throws Exception {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
-                "\\| (\\d+) or (\\d+), and (\\d+) or (\\d+) where a refill is"
-                + " 32 bytes \\| under DTX7")
-                .matcher(Files.readString(Rig.root().resolve("doc/abi.md")));
-        assertTrue(m.find(), "doc/abi.md 1 no longer records the bytes of"
-                + " DTX7's reader");
+        String said = Files.readString(Rig.root().resolve("doc/abi.md"));
+        java.util.Map<Boolean, java.util.regex.Matcher> sizes =
+                new java.util.HashMap<>();
+        for (boolean pairs : new boolean[] {false, true}) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                    "\\| (\\d+) or (\\d+), and (\\d+) or (\\d+) where a refill"
+                    + " is 32 bytes \\| under DTX7 with "
+                    + (pairs ? "two rings" : "one ring") + " a page").matcher(said);
+            assertTrue(m.find(), "doc/abi.md 1 no longer records the bytes of"
+                    + " DTX7's reader with " + (pairs ? "two rings" : "one ring")
+                    + " a page");
+            sizes.put(pairs, m);
+        }
         for (Blobs.Build build : Blobs.all()) {
-            if (build.variant() != Dtx.DTX7) {
+            java.util.regex.Matcher m = sizes.get(build.pairs());
+            if (build.variant() != Dtx.DTX7 || m == null) {
                 continue;
             }
             byte[] code = build.carried();
@@ -205,7 +238,10 @@ class BlobTest {
                     build.name() + " defines a period");
             assertEquals(0, Dtx.getWord(code, at + Packager.RING_AT),
                     build.name() + " defines a ring");
-            assertEquals(0, Dtx.getLong(code, at + Packager.STRIDE_AT),
+            // A build of two rings a page has its stride, and one of one ring
+            // a page a zero, like the build of any other variant.
+            assertEquals(build.pairs() ? 128 : 0,
+                    Dtx.getLong(code, at + Packager.STRIDE_AT),
                     build.name() + " defines a stride");
             assertEquals(code.length,
                     Dtx.getLong(code, at + Packager.COLUMNS_AT),

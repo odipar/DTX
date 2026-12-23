@@ -23,7 +23,11 @@ import org.maat.RowPacker;
  */
 public final class Dtx7 {
 
-    /** The stride from one slot's ring to the next, at every {@code N}. */
+    /**
+     * The stride from one slot's ring to the next, at every {@code N}, in an
+     * image of one ring a page of 256 bytes. One of two rings a page has a
+     * stride of {@link RowFile#PAIR_MOST}, 128 (abi.md 3).
+     */
     public static final int STRIDE = 256;
 
     /** The most columns of a group. */
@@ -63,29 +67,40 @@ public final class Dtx7 {
      *     value table has entries for, the writer makes several groups of
      *     them: in column order, each column joins the first of them it fits,
      *     or begins another
+     * @param pairs whether the table's reader has a state block for it alone:
+     *     a ring of up to 128 bytes is packed for two rings a page, the image
+     *     of {@link Packager#pairedImage}, and with a ring of 0 the bytes of
+     *     the state block are in the price of each ring length. The image of
+     *     {@link Packager#image(byte[])} reads the file as well
      */
     public record Options(int unit, int ring, int refill, int depth,
-            List<int[]> groups) {
+            List<int[]> groups, boolean pairs) {
 
         /** {@code k} of 1, the ring length and the refill the writer finds,
          *  calls inside calls as deep as DTX5's, and an empty list of
          *  groups. */
         public static final Options DEFAULT =
-                new Options(1, 0, 0, Dtx4.DEPTH, List.of());
+                new Options(1, 0, 0, Dtx4.DEPTH, List.of(), false);
 
         /** These options at a unit, a ring and a refill. */
         public Options at(int unit, int ring, int refill) {
-            return new Options(unit, ring, refill, depth, groups);
+            return new Options(unit, ring, refill, depth, groups, pairs);
         }
 
         /** These options with at most {@code value} calls open at once. */
         public Options withDepth(int value) {
-            return new Options(unit, ring, refill, value, groups);
+            return new Options(unit, ring, refill, value, groups, pairs);
         }
 
         /** These options with these groups. */
         public Options withGroups(List<int[]> value) {
-            return new Options(unit, ring, refill, depth, value);
+            return new Options(unit, ring, refill, depth, value, pairs);
+        }
+
+        /** These options with two rings a page, where {@code value} is
+         *  true. */
+        public Options withPairs(boolean value) {
+            return new Options(unit, ring, refill, depth, groups, value);
         }
     }
 
@@ -143,7 +158,7 @@ public final class Dtx7 {
                 slots.stream().map(Slot::values).toArray(byte[][]::new),
                 RowPacker.Options.DEFAULT
                         .at(unit, ring, refill, loop < 0 ? -1 : loop * unit)
-                        .withDepth(o.depth())).file();
+                        .withDepth(o.depth()).withPairs(o.pairs())).file();
 
         // SPEC.md 2.8: where the MAAT file begins, L, G, the map, the
         // constant values up to a long, a long a group, the value tables and

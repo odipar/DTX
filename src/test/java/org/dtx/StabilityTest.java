@@ -2,11 +2,13 @@ package org.dtx;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -73,6 +75,13 @@ class StabilityTest {
      */
     private static byte[] code(int variant, Shape shape, int unit, int ring,
             boolean copies) {
+        return code(variant, shape, unit, ring, copies, false);
+    }
+
+    /** The same, and with {@code pairs} DTX7's reader of two rings a
+     *  page. */
+    private static byte[] code(int variant, Shape shape, int unit, int ring,
+            boolean copies, boolean pairs) {
         Path work = Rig.work("dtxstable");
         String csv = csv(shape.rows(), shape.columns());
         // DTX3 packs a column with copies where they pay, and these columns
@@ -83,8 +92,8 @@ class StabilityTest {
         if (variant == Dtx.DTX3 && copies) {
             blob[Dtx.HEADER + 3] |= Dtx3.COPIES;
         }
-        byte[] image = Packager.combine(
-                Packager.code(blob, Path.of(Rig.rmac())), blob);
+        byte[] image = Packager.combine(Packager.code(blob,
+                Path.of(Rig.rmac()), Packager.carried(), pairs), blob);
         // The format block defines where the column table begins, at +20 of
         // it, and the code ends there.
         int columns = Dtx.getLong(image, Packager.FORMAT_AT + Packager.COLUMNS_AT);
@@ -120,6 +129,21 @@ class StabilityTest {
                 assertArrayEquals(first, code(variant, shape, 1, ring, false),
                         "DTX" + variant + ": " + shape.name()
                         + " assembles to code \"" + name + "\" does not");
+            }
+        }
+    }
+
+    @Test
+    void theReaderOfTwoRingsAPageIsOneCodeAtAnyTable() {
+        needsRmac();
+        byte[] first = code(Dtx.DTX7, packedCorpus(1).get(0), 1, 64, false, true);
+        assertFalse(Arrays.equals(first, code(Dtx.DTX7, packedCorpus(1).get(0),
+                1, 64, false)), "one ring a page and two are one code");
+        for (Shape shape : packedCorpus(1)) {
+            for (int ring : new int[] {32, 128}) {
+                assertArrayEquals(first,
+                        code(Dtx.DTX7, shape, 1, ring, false, true),
+                        shape.name() + " at a ring of " + ring);
             }
         }
     }

@@ -2,6 +2,7 @@ namespace Dtx;
 
 using System.Diagnostics;
 using System.Text;
+using Maat;
 
 /// <summary>
 /// Combines a DTX table with the 68000 image that reads it.
@@ -60,20 +61,6 @@ public static class Pack
     /// <summary>What a DTX7 reader's state block contains before its first
     /// ring or decoder state (abi.md 3).</summary>
     public const int Head7 = 16;
-
-    /// <summary>What a slot's decoder state is there, without its
-    /// frames.</summary>
-    public const int State7 = 30;
-
-    /// <summary>What one frame of a slot's stack is there.</summary>
-    public const int Frame7 = 8;
-
-    /// <summary>What an address of a path or of a turn is there.</summary>
-    public const int Address7 = 4;
-
-    /// <summary>The most bytes a DTX7 reader moves its rings on, to the next
-    /// boundary of 256.</summary>
-    public const int Aligned7 = 254;
 
     /// <summary>The state block DTX0 and DTX1 need: the head, and one pointer.</summary>
     public const int Plain = Pointer + 4;
@@ -181,7 +168,7 @@ public static class Pack
     /// DTX6 behind those and a stack a live column of as many open calls as
     /// its depth (abi.md 3). A DTX6 reader moves them on to the next
     /// boundary of 256, at most Aligned bytes. Under DTX7 they are behind the
-    /// first Head7 bytes, a reader moves them on at most Aligned7 bytes, and
+    /// first Head7 bytes, a reader moves them on to a boundary of 256, and
     /// the decoder states are in the bytes that are not a ring's.</summary>
     public static int Ring(Header header, Packed given)
     {
@@ -210,50 +197,69 @@ public static class Pack
     /// begins (abi.md 4). DTX2 has a ring for every column; DTX3 to DTX6 for
     /// their live columns alone. DTX5 and DTX6 add a stack of D open calls a
     /// live column, before the rings, and DTX6 the Aligned bytes its rings
-    /// move on. DTX7's is StateBytes7.
+    /// move on. DTX7's is StateBytes7, with one ring a page.
     /// </summary>
     public static int PackedStateBytes(Header header, Packed given) =>
+            PackedStateBytes(header, given, Dtx7.Stride);
+
+    /// <summary>The same, under DTX7 of a reader of this stride: one ring a
+    /// page at 256, and two at 128.</summary>
+    internal static int PackedStateBytes(Header header, Packed given, int stride) =>
             header.Variant == Format.Dtx7
-            ? StateBytes7(given.Live, given.Ring, given.Depth,
-                    Period(header, given))
+            ? RowFile.StateBytes(given.Live, given.Depth, Period(header, given),
+                    given.Ring, stride)
             : Ring(header, given) + given.Ring * given.Live
                     + (given.Replayed ? Saved * given.Live : 0)
                     + (header.Variant == Format.Dtx6 ? Aligned : 0);
 
     /// <summary>
     /// The state block a DTX7 reader of live slots needs, in bytes, with a
-    /// ring of ring bytes and depth frames a slot, and period rows a refill
-    /// (abi.md 3). The reader places its parts by the address of the block,
-    /// and there is room for them at every even address.
-    ///
-    /// <para>The rings are on boundaries of 256, and the other parts are
-    /// before the first ring, between two rings and behind the last. Where
-    /// every decoder state fits between two rings, one at most is behind the
-    /// last ring; where one does not, all of them may be.</para>
+    /// ring of ring bytes and depth frames a slot, period rows a refill, and
+    /// one ring a page (abi.md 3). The reader places its parts by the address
+    /// of the block, and there is room for them at every even address.
     /// </summary>
-    public static int StateBytes7(int live, int ring, int depth, int period)
-    {
-        // a path for each idle turn, or for the step into the next period,
-        // and the address of slot 0's turn behind them
-        int turns = Address7 * (Math.Max(period - live, 1) + 1);
-        int decoder = State7 + Frame7 * depth;
-        // the slots with another turn behind theirs in the row, each with
-        // the address of a path more
-        int paths = Address7 * Math.Max(live - period, 0);
-        int largest = decoder + Math.Min(paths, Address7);
-        int outside = largest > Dtx7.Stride - ring ? live * decoder + paths
-                : largest;
-        // Of the bytes before the first ring, up to 2 less than a decoder
-        // state remain free, too few for one more.
-        return Head7 + Dtx7.Stride * (live - 1) + ring
-                + Math.Max(Aligned7, turns + outside + largest - 2);
-    }
+    public static int StateBytes7(int live, int ring, int depth, int period) =>
+            RowFile.StateBytes(live, depth, period, ring, Dtx7.Stride);
 
-    /// <summary>The state block a reader of a table of any variant needs.</summary>
+    /// <summary>The state block a reader of a table of any variant needs, of
+    /// one ring a page under DTX7.</summary>
     public static int AnyStateBytes(byte[] file, Header header) =>
             Packs(header.Variant)
                     ? PackedStateBytes(header, Given(file, header))
                     : StateBytes(header);
+
+    /// <summary>
+    /// The state block a table's reader needs in this image, or behind this
+    /// code: AnyStateBytes, and under DTX7 at the stride the reader was built
+    /// for.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">where a ring of a DTX7
+    /// table is above that stride</exception>
+    public static int StateBytesIn(byte[] code, byte[] file, Header header)
+    {
+        if (header.Variant != Format.Dtx7)
+        {
+            return AnyStateBytes(file, header);
+        }
+        int stride = BuiltStride(code);
+        Packed given = Given(file, header);
+        if (given.Ring > stride)
+        {
+            throw new InvalidOperationException("the code reads rings of at"
+                    + $" most {stride} bytes and the table's are {given.Ring}");
+        }
+        return PackedStateBytes(header, given, stride);
+    }
+
+    /// <summary>
+    /// The stride a DTX7 reader was built for, out of its format block: 256
+    /// for one ring a page, where a kept file has 0, and 128 for two.
+    /// </summary>
+    private static int BuiltStride(byte[] code)
+    {
+        int stride = Format.GetLong(code, FormatAt + StrideAt);
+        return stride == 0 ? Dtx7.Stride : stride;
+    }
 
     /// <summary>
     /// The stride from one column's value to the next, in the row an advance
@@ -261,8 +267,8 @@ public static class Pack
     /// another; the length of a column under DTX1, where the columns lie at
     /// one stride; N under DTX2, where every column has a ring of that
     /// size, and under DTX3 to DTX6, the stride from one live column's ring
-    /// to the next; and 256 under DTX7. DTX_metadata reports it, out of the
-    /// format block.
+    /// to the next; and 256 under DTX7, where a build of two rings a page has
+    /// 128 in its format block. DTX_metadata reports it, out of that block.
     /// </summary>
     public static int Stride(Header header, Packed given) => header.Variant switch
     {
@@ -385,7 +391,7 @@ public static class Pack
     /// combine writes the six fields the table defines. It checks the
     /// ones it cannot write: the variant, the width, under DTX2 to DTX7 the
     /// unit the decoder built into the code decodes at, and under DTX7 the
-    /// period.</para>
+    /// period and that N is at most the stride.</para>
     /// </summary>
     public static byte[] Combine(byte[] code, byte[] file, Header header) =>
             Combine(code, new List<byte[]> { file }, header, out _);
@@ -464,7 +470,9 @@ public static class Pack
                     + $" {header.Width}");
         }
         // A DTX7 build has its period in the block, the rows of the refill
-        // it was built for.
+        // it was built for, and its stride, one ring a page or two.
+        int stride = header.Variant == Format.Dtx7 ? BuiltStride(code)
+                : Stride(header, given);
         int built = Format.GetWord(code, FormatAt + PeriodAt);
         if (header.Variant == Format.Dtx7 && built != Period(header, given))
         {
@@ -477,7 +485,7 @@ public static class Pack
         // less 16C. The code ends on a long and a column table is a
         // multiple of 16, so the first pair lands on a long without
         // padding and a one table image comes out the bytes it always was.
-        int state = AnyStateBytes(file, header);
+        int state = 0;
         var body = new List<byte>(code);
         headers = new int[files.Count];
         for (int i = 0; i < files.Count; i++)
@@ -494,12 +502,12 @@ public static class Pack
             if (i > 0)
             {
                 Same(header, given, next, its);
-                state = Math.Max(state, AnyStateBytes(next, its));
                 while (body.Count % 4 != 0)
                 {
                     body.Add(0);
                 }
             }
+            state = Math.Max(state, StateBytesIn(code, next, its));
             body.AddRange(ColumnTable(next, its));
             headers[i] = body.Count;
             body.AddRange(next);
@@ -514,7 +522,7 @@ public static class Pack
         Format.PutWord(out_, FormatAt + PeriodAt,
                 Packs(header.Variant) ? Period(header, given) : 1);
         Format.PutWord(out_, FormatAt + RingAt, given.Ring);
-        Format.PutLong(out_, FormatAt + StrideAt, Stride(header, given));
+        Format.PutLong(out_, FormatAt + StrideAt, stride);
         return out_;
     }
 
@@ -561,12 +569,13 @@ public static class Pack
     /// <summary>
     /// The image for this table, from the code this build contains.
     ///
-    /// <para>Which of the seventy-nine it needs is the file's to define: the
+    /// <para>Which of the ninety-one it needs is the file's to define: the
     /// variant, the width every value is written in, under DTX2 to DTX7 the
     /// unit its columns are packed at, under DTX2 and DTX3 whether they
     /// contain copies from the literal stream (R5.10, R8.7), and under DTX7
     /// the bytes of a refill. No word from a caller enters it, so no word can
-    /// differ from the bytes.</para>
+    /// differ from the bytes. A DTX7 image has one ring a page: PairedImage
+    /// is the other choice.</para>
     /// </summary>
     public static byte[] Image(byte[] file) =>
             Image(new List<byte[]> { file }, out _);
@@ -577,7 +586,41 @@ public static class Pack
     /// width, the unit and, under DTX2, the period and the ring. Under DTX3
     /// the code has the copy code where any table has copies.
     /// </summary>
-    public static byte[] Image(List<byte[]> files, out int[] headers)
+    public static byte[] Image(List<byte[]> files, out int[] headers) =>
+            Image(files, false, out headers);
+
+    /// <summary>
+    /// The image of two rings a page, where the table is a DTX7 table with an
+    /// N of at most 128, and otherwise that of Image.
+    /// </summary>
+    public static byte[] PairedImage(byte[] file) =>
+            PairedPackaged(new List<byte[]> { file }, out _);
+
+    /// <summary>
+    /// The same, of one table or several: the image of two rings a page where
+    /// every one is a DTX7 table with an N of at most 128, and otherwise that
+    /// of Image.
+    /// </summary>
+    public static byte[] PairedPackaged(List<byte[]> files, out int[] headers) =>
+            Image(files, Paired(files), out headers);
+
+    /// <summary>Whether a reader of two rings a page plays each of these
+    /// tables.</summary>
+    internal static bool Paired(List<byte[]> files)
+    {
+        foreach (byte[] file in files)
+        {
+            Header header = Format.ReadHeader(file);
+            if (header.Variant != Format.Dtx7
+                    || Given(file, header).Ring > RowFile.PairMost)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static byte[] Image(List<byte[]> files, bool pairs, out int[] headers)
     {
         if (files.Count == 0)
         {
@@ -601,7 +644,8 @@ public static class Pack
             }
         }
         return Combine(Images.Code(header.Variant, header.Width, given.Unit,
-                copies, given.Refill), files, header, copies, out headers);
+                copies, given.Refill, pairs), files, header, copies,
+                out headers);
     }
 
     /// <summary>One NAME equ VALUE line.</summary>
@@ -611,9 +655,12 @@ public static class Pack
     /// <summary>
     /// The figures of one table, as a template reads them: the equates, and no
     /// instruction. Every figure a loop counts with reaches the code
-    /// at run time instead, out of the table's header (doc/tools.md).
+    /// at run time instead, out of the table's header (doc/tools.md). They are
+    /// those of a DTX7 reader of two rings a page where pairs is set. The
+    /// template defines MAAT_STRIDE of 256 where the figures do not define
+    /// one.
     /// </summary>
-    public static string Figures(byte[] file)
+    public static string Figures(byte[] file, bool pairs = false)
     {
         Header header = Format.ReadHeader(file);
         int variant = header.Variant;
@@ -629,7 +676,8 @@ public static class Pack
         {
             given = Given(file, header);
             period = Period(header, given);
-            state = PackedStateBytes(header, given);
+            state = PackedStateBytes(header, given,
+                    pairs ? RowFile.PairMost : Dtx7.Stride);
         }
         StringBuilder out_ = new();
         out_.Append("; What org.dtx.Packager writes of one table, for"
@@ -659,6 +707,10 @@ public static class Pack
             if (variant == Format.Dtx7)
             {
                 out_.Append(Equ("MAAT_REFILL", given.Refill));
+                if (pairs)
+                {
+                    out_.Append(Equ("MAAT_STRIDE", RowFile.PairMost));
+                }
             }
         }
         else if (Packs(variant))
@@ -701,15 +753,18 @@ public static class Pack
 
     /// <summary>
     /// rmac's assembly of the variant's template for this table, the code
-    /// alone. This is the one step an assembler is needed for.
+    /// alone, and where pairs is set the reader of two rings a page, for a
+    /// DTX7 table. This is the one step an assembler is needed for.
     /// </summary>
-    public static byte[] Code(byte[] file, string rmac, string templates)
+    public static byte[] Code(byte[] file, string rmac, string templates,
+            bool pairs = false)
     {
         Header header = Format.ReadHeader(file);
         string work = Directory.CreateTempSubdirectory("dtx68").FullName;
         try
         {
-            File.WriteAllText(Path.Combine(work, "DTX_table.i"), Figures(file));
+            File.WriteAllText(Path.Combine(work, "DTX_table.i"),
+                    Figures(file, pairs));
             string out_ = Path.Combine(work, "image.bin");
             ProcessStartInfo start = new(rmac)
             {
@@ -752,7 +807,8 @@ public static class Pack
     /// six makes the file a function of the template alone, and makes code
     /// shipped without a combine read a state block of zero bytes rather
     /// than some other table's. A DTX7 build is for one refill, so it keeps
-    /// its period.</para>
+    /// its period, and one of two rings a page keeps its stride: 0 there is
+    /// one ring a page.</para>
     /// </summary>
     public static void Blank(byte[] code)
     {
@@ -764,6 +820,10 @@ public static class Pack
             Format.PutWord(code, FormatAt + PeriodAt, 0);
         }
         Format.PutWord(code, FormatAt + RingAt, 0);
-        Format.PutLong(code, FormatAt + StrideAt, 0);
+        if (code[FormatAt + 3] != Format.Dtx7
+                || BuiltStride(code) == Dtx7.Stride)
+        {
+            Format.PutLong(code, FormatAt + StrideAt, 0);
+        }
     }
 }

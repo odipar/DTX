@@ -521,10 +521,12 @@ DTX6 has in fields:
 a row where `L` is at most `P`, and more than one in some rows where it is
 above. F is 16 or 32 at every `L`, and a reader is built for one of them.
 
-A reader has a ring of `N` bytes a slot, each on a boundary of 256 bytes, and
-slot `j`'s value is 256`j` bytes past slot 0's at every `N`. The stream of a
-slot of a table that repeats goes back to `RR` by MAAT's go to, so the loop
-is of any length and a reader does not save a decoder for it.
+A reader has a ring of `N` bytes a slot, one in a page of 256 bytes, or two
+where `N` is at most 128, and slot `j`'s value is `j` strides of 256 or of 128
+bytes past slot 0's at every `N`. The payload does not define which of the
+two. The stream of a slot of a table that repeats goes back to `RR` by MAAT's
+go to, so the loop is of any length and a reader does not save a decoder for
+it.
 
 `R` times `W` divides by `k`, and where the table repeats `RR` times `W`
 divides by `k` as well, as under DTX3 (R12.6).

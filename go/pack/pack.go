@@ -16,6 +16,7 @@ import (
 
 	"github.com/odipar/dtx/go/dtx"
 	"github.com/odipar/dtx/go/image"
+	"github.com/odipar/maat/go/maat"
 )
 
 // The state block's fields, from doc/abi.md 3.
@@ -64,17 +65,9 @@ const Call = 4
 // boundary of 256 in a state block on a long (abi.md 3).
 const Aligned = 252
 
-// A DTX7 reader's state block (abi.md 3): the bytes before its first ring or
-// decoder state, a slot's decoder state without its frames, a frame of a
-// slot's stack, an address of a path or of a turn, and the most bytes the
-// rings are moved on to a boundary of 256.
-const (
-	Head7    = 16
-	State7   = 30
-	Frame7   = 8
-	Address7 = 4
-	Aligned7 = 254
-)
+// Head7 is the bytes of a DTX7 reader's state block before its first ring or
+// decoder state (abi.md 3).
+const Head7 = 16
 
 // Plain is the state block DTX0 and DTX1 need: the head, and one pointer.
 const Plain = Pointer + 4
@@ -158,7 +151,7 @@ func Decoders() int {
 // those and a stack a live column of as many open calls as its depth
 // (abi.md 3). A DTX6 reader moves them on to the next boundary of 256, at
 // most Aligned bytes. Under DTX7 they are behind the first Head7 bytes, a
-// reader moves them on at most Aligned7 bytes, and the decoder states are in
+// reader moves them on to a boundary of 256, and the decoder states are in
 // the bytes that are not a ring's.
 func Ring(header dtx.Header, given Packed) (int, error) {
 	if header.Variant == dtx.DTX7 {
@@ -189,14 +182,20 @@ func StateBytes() int {
 // begins (abi.md 4). DTX2 has a ring for every column; DTX3 to DTX6 for
 // their live columns alone. DTX5 and DTX6 add a stack of D open calls a
 // live column, before the rings, and DTX6 the Aligned bytes its rings move
-// on. DTX7's is StateBytes7.
+// on. DTX7's is StateBytes7, with one ring a page.
 func PackedStateBytes(header dtx.Header, given Packed) (int, error) {
+	return stateBytes(header, given, dtx.StrideDtx7)
+}
+
+// stateBytes is PackedStateBytes, under DTX7 of a reader of this stride.
+func stateBytes(header dtx.Header, given Packed, stride int) (int, error) {
 	if header.Variant == dtx.DTX7 {
 		period, err := Period(header, given)
 		if err != nil {
 			return 0, err
 		}
-		return StateBytes7(given.Live, given.Ring, given.Depth, period), nil
+		return maat.RowStateBytes(given.Live, given.Depth, period, given.Ring,
+			stride), nil
 	}
 	ring, err := Ring(header, given)
 	if err != nil {
@@ -213,35 +212,15 @@ func PackedStateBytes(header dtx.Header, given Packed) (int, error) {
 }
 
 // StateBytes7 returns the state block a DTX7 reader of live slots needs, with
-// a ring of ring bytes and depth frames a slot, and period rows a refill
-// (abi.md 3). The reader places its parts by the address of the block, and
-// there is room for them at every even address.
-//
-// The rings are on boundaries of 256, and the other parts are before the first
-// ring, between two rings and behind the last. Where every decoder state fits
-// between two rings, one at most is behind the last ring; where one does not,
-// all of them may be.
+// a ring of ring bytes and depth frames a slot, period rows a refill, and one
+// ring a page (abi.md 3). The reader places its parts by the address of the
+// block, and there is room for them at every even address.
 func StateBytes7(live, ring, depth, period int) int {
-	// a path for each idle turn, or for the step into the next period, and
-	// the address of slot 0's turn behind them
-	turns := Address7 * (max(period-live, 1) + 1)
-	decoder := State7 + Frame7*depth
-	// the slots with another turn behind theirs in the row, each with the
-	// address of a path more
-	paths := Address7 * max(live-period, 0)
-	largest := decoder + min(paths, Address7)
-	outside := largest
-	if largest > dtx.StrideDtx7-ring {
-		outside = live*decoder + paths
-	}
-	// Of the bytes before the first ring, up to 2 less than a decoder state
-	// remain free, too few for one more.
-	return Head7 + dtx.StrideDtx7*(live-1) + ring +
-		max(Aligned7, turns+outside+largest-2)
+	return maat.RowStateBytes(live, depth, period, ring, dtx.StrideDtx7)
 }
 
 // AnyStateBytes returns the state block a reader of a table of any
-// variant needs.
+// variant needs, under DTX7 with one ring a page.
 func AnyStateBytes(file []byte, header dtx.Header) (int, error) {
 	if !Packs(header.Variant) {
 		return StateBytes(), nil
@@ -253,12 +232,42 @@ func AnyStateBytes(file []byte, header dtx.Header) (int, error) {
 	return PackedStateBytes(header, given)
 }
 
+// StateBytesIn returns the state block the reader in an image, or in the code
+// of one, needs for a table: that of AnyStateBytes, and under DTX7 the one at
+// the stride of that reader. It is an error where N is above that stride.
+func StateBytesIn(code, file []byte, header dtx.Header) (int, error) {
+	if header.Variant != dtx.DTX7 {
+		return AnyStateBytes(file, header)
+	}
+	given, err := PayloadOf(file, header)
+	if err != nil {
+		return 0, err
+	}
+	stride := builtStride(code)
+	if given.Ring > stride {
+		return 0, fmt.Errorf("the code reads rings of at most %d bytes and"+
+			" the table's are %d", stride, given.Ring)
+	}
+	return stateBytes(header, given, stride)
+}
+
+// builtStride returns the stride a DTX7 reader was built for, out of its
+// format block: 256 for one ring a page, where a kept file has 0, and 128 for
+// two.
+func builtStride(code []byte) int {
+	if stride := dtx.GetLong(code, FormatAt+StrideAt); stride != 0 {
+		return stride
+	}
+	return dtx.StrideDtx7
+}
+
 // Stride returns the stride from one column's value to the next, in the row an
 // advance points at: the width under DTX0, where a row's values are one
 // after another; a column's length under DTX1, R times the width up to a
 // word; N under DTX2, where every column has a ring of that size, and under
 // DTX3 to DTX6, the stride from one live column's ring to the next; and 256
-// under DTX7. DTX_metadata reports it, out of the format block.
+// under DTX7, where a build of two rings a page has 128 in its format block.
+// DTX_metadata reports it, out of that block.
 func Stride(header dtx.Header, given Packed) int {
 	switch header.Variant {
 	case dtx.DTX0:
@@ -324,7 +333,7 @@ func ColumnTable(file []byte, header dtx.Header) ([]byte, error) {
 // writes the six fields the table defines. It checks the ones it cannot
 // write: the variant, the width the code reads values at, under every variant
 // but DTX0, the unit the decoder decodes at, zero under the plain variants,
-// and under DTX7 the period.
+// and under DTX7 the period and that N is at most the stride.
 func Combine(code, file []byte, header dtx.Header) ([]byte, error) {
 	out, _, err := CombineMany(code, [][]byte{file}, header)
 	return out, err
@@ -394,23 +403,22 @@ func CombineWith(code []byte, files [][]byte, header dtx.Header,
 		return nil, nil, fmt.Errorf("the code reads values of %d bytes and the"+
 			" table's are %d", width, header.Width)
 	}
-	state := StateBytes()
-	period := 1
+	period, stride := 1, Stride(header, given)
 	if Packs(header.Variant) {
-		if state, err = PackedStateBytes(header, given); err != nil {
-			return nil, nil, err
-		}
 		if period, err = Period(header, given); err != nil {
 			return nil, nil, err
 		}
 	}
-	// A DTX7 build has its period in the block, the rows of the refill it was
-	// built for.
-	if built := dtx.GetWord(code, FormatAt+PeriodAt); header.Variant ==
-		dtx.DTX7 && built != period {
-		return nil, nil, fmt.Errorf("the code refills %d rows a slot and the"+
-			" table was packed for %d", built, period)
+	if header.Variant == dtx.DTX7 {
+		// A DTX7 build has its period in the block, the rows of the refill
+		// it was built for, and its stride, one ring a page or two.
+		if built := dtx.GetWord(code, FormatAt+PeriodAt); built != period {
+			return nil, nil, fmt.Errorf("the code refills %d rows a slot and"+
+				" the table was packed for %d", built, period)
+		}
+		stride = builtStride(code)
 	}
+	state := 0
 	// Each table's column table is immediately before it, and the pair
 	// begins on a long: init reaches the records at the header less 16C,
 	// and SPEC.md 1 requires a header on a long of a table's bytes.
@@ -441,17 +449,15 @@ func CombineWith(code []byte, files [][]byte, header dtx.Header,
 			if err = same(header, given, next, its); err != nil {
 				return nil, nil, err
 			}
-			mine, err := AnyStateBytes(next, its)
-			if err != nil {
-				return nil, nil, err
-			}
-			if mine > state {
-				state = mine
-			}
 			for len(out)%4 != 0 {
 				out = append(out, 0)
 			}
 		}
+		mine, err := StateBytesIn(code, next, its)
+		if err != nil {
+			return nil, nil, err
+		}
+		state = max(state, mine)
 		entries, err := ColumnTable(next, its)
 		if err != nil {
 			return nil, nil, err
@@ -468,7 +474,7 @@ func CombineWith(code []byte, files [][]byte, header dtx.Header,
 	dtx.PutWord(out, FormatAt+RowBytesAt, header.RowBytes())
 	dtx.PutWord(out, FormatAt+PeriodAt, period)
 	dtx.PutWord(out, FormatAt+RingAt, given.Ring)
-	dtx.PutLong(out, FormatAt+StrideAt, Stride(header, given))
+	dtx.PutLong(out, FormatAt+StrideAt, stride)
 	return out, at, nil
 }
 
@@ -527,11 +533,12 @@ func boolAsInt(of bool) int {
 
 // Image returns the image for this table, from the code this build contains.
 //
-// The file defines which of the seventy-nine it needs: the variant, the
+// The file defines which of the ninety-one it needs: the variant, the
 // width every value is written in, under DTX2 to DTX7 the unit its columns
 // are packed at, under DTX2 and DTX3 whether they contain copies from the
 // literal stream (R5.10, R8.7), and under DTX7 the bytes of a refill. No word
-// from a caller enters it, so no word can differ from the bytes.
+// from a caller enters it, so no word can differ from the bytes. A DTX7 image
+// has one ring a page: PairedImage is the other choice.
 func Image(file []byte) ([]byte, error) {
 	out, _, err := Images([][]byte{file})
 	return out, err
@@ -543,6 +550,41 @@ func Image(file []byte) ([]byte, error) {
 // period and the ring once. Under DTX3 the code has the copy code where any
 // table has copies.
 func Images(files [][]byte) ([]byte, []int, error) {
+	return imagesOf(files, false)
+}
+
+// PairedImage returns the image of two rings a page for this table, where it
+// is a DTX7 table with an N of at most 128, and otherwise what Image returns.
+func PairedImage(file []byte) ([]byte, error) {
+	out, _, err := PairedImages([][]byte{file})
+	return out, err
+}
+
+// PairedImages returns the image of two rings a page for one table or several,
+// and where each table's header is in it, where every one is a DTX7 table with
+// an N of at most 128. Otherwise it returns what Images returns.
+func PairedImages(files [][]byte) ([]byte, []int, error) {
+	return imagesOf(files, paired(files))
+}
+
+// paired reports whether a reader of two rings a page plays each of these
+// tables.
+func paired(files [][]byte) bool {
+	for _, file := range files {
+		header, err := dtx.ReadHeader(file)
+		if err != nil || header.Variant != dtx.DTX7 {
+			return false
+		}
+		given, err := PayloadOf(file, header)
+		if err != nil || given.Ring > maat.RowPairMost {
+			return false
+		}
+	}
+	return true
+}
+
+// imagesOf is Images, and with pairs the image of two rings a page.
+func imagesOf(files [][]byte, pairs bool) ([]byte, []int, error) {
 	if len(files) == 0 {
 		return nil, nil, fmt.Errorf("no table: an image contains one at least")
 	}
@@ -570,7 +612,8 @@ func Images(files [][]byte) ([]byte, []int, error) {
 		}
 	}
 	code, err := image.Build{Variant: header.Variant, Width: header.Width,
-		Unit: given.Unit, Copies: copies, Refill: given.Refill}.Code()
+		Unit: given.Unit, Copies: copies, Refill: given.Refill,
+		Pairs: pairs}.Code()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -593,6 +636,12 @@ func equ(name string, value int) string {
 // and the unit, under DTX2 and DTX3 the copy code, and under DTX7 the refill
 // (doc/tools.md).
 func Figures(file []byte) (string, error) {
+	return figures(file, dtx.StrideDtx7)
+}
+
+// figures is Figures for a reader of this stride under DTX7. The template
+// defines MAAT_STRIDE of 256 where the figures do not define one.
+func figures(file []byte, stride int) (string, error) {
 	header, err := dtx.ReadHeader(file)
 	if err != nil {
 		return "", err
@@ -610,7 +659,7 @@ func Figures(file []byte) (string, error) {
 		if period, err = Period(header, given); err != nil {
 			return "", err
 		}
-		if state, err = PackedStateBytes(header, given); err != nil {
+		if state, err = stateBytes(header, given, stride); err != nil {
 			return "", err
 		}
 	}
@@ -637,6 +686,9 @@ func Figures(file []byte) (string, error) {
 		out.WriteString(equ("MAAT_UNIT", given.Unit))
 		if variant == dtx.DTX7 {
 			out.WriteString(equ("MAAT_REFILL", given.Refill))
+			if stride != dtx.StrideDtx7 {
+				out.WriteString(equ("MAAT_STRIDE", stride))
+			}
 		}
 	} else if Packs(variant) {
 		out.WriteString(equ("ST4_UNIT", given.Unit))
@@ -679,11 +731,21 @@ func Templates() string {
 // does not have a directory to resolve a relative one against, so the
 // caller names it rather than reading Templates.
 func Code(file []byte, rmac, templates string) ([]byte, error) {
+	return assembled(file, rmac, templates, dtx.StrideDtx7)
+}
+
+// PairedCode is Code of the reader of two rings a page, for a DTX7 table.
+func PairedCode(file []byte, rmac, templates string) ([]byte, error) {
+	return assembled(file, rmac, templates, maat.RowPairMost)
+}
+
+// assembled is Code, under DTX7 of a reader of this stride.
+func assembled(file []byte, rmac, templates string, stride int) ([]byte, error) {
 	header, err := dtx.ReadHeader(file)
 	if err != nil {
 		return nil, err
 	}
-	figures, err := Figures(file)
+	defines, err := figures(file, stride)
 	if err != nil {
 		return nil, err
 	}
@@ -693,7 +755,7 @@ func Code(file []byte, rmac, templates string) ([]byte, error) {
 	}
 	defer os.RemoveAll(work)
 	if err := os.WriteFile(filepath.Join(work, "DTX_table.i"),
-		[]byte(figures), 0o644); err != nil {
+		[]byte(defines), 0o644); err != nil {
 		return nil, err
 	}
 	out := filepath.Join(work, "image.bin")
@@ -722,7 +784,8 @@ func Code(file []byte, rmac, templates string) ([]byte, error) {
 // what it read is in the format block: zeroing those six makes the file
 // a function of the template alone, and makes code shipped without a combine
 // read a state block of zero bytes rather than some other table's. A DTX7
-// build is for one refill, so it keeps its period.
+// build is for one refill, so it keeps its period, and one of two rings a page
+// keeps its stride: 0 there is one ring a page.
 func Blank(code []byte) {
 	dtx.PutLong(code, FormatAt+StateAt, 0)
 	dtx.PutLong(code, FormatAt+TableAt, 0)
@@ -731,5 +794,7 @@ func Blank(code []byte) {
 		dtx.PutWord(code, FormatAt+PeriodAt, 0)
 	}
 	dtx.PutWord(code, FormatAt+RingAt, 0)
-	dtx.PutLong(code, FormatAt+StrideAt, 0)
+	if code[FormatAt+3] != dtx.DTX7 || builtStride(code) == dtx.StrideDtx7 {
+		dtx.PutLong(code, FormatAt+StrideAt, 0)
+	}
 }

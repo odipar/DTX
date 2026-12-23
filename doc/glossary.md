@@ -36,6 +36,7 @@ same change (requirements.md, R0.6 to R0.9).
 | MAAT | The packer a DTX4 to DTX7 live column is packed with: an LZ of whole-byte tokens, specified in its repository. DTX5's streams are of its format version 3, where a call may be inside a call, and a call that is the last token of a span shares the frame of the call around it. DTX6's are of its format version 4, version 3 in the jump form. DTX7's are the columns of one file of its format version 5. | requirements.md R9 to R12, SPEC.md 2.5 to 2.8 |
 | metadata | What describes a table without containing it: `R`, `C`, `RR` and `W`. | terminology.md, tables, rows and columns |
 | `N` | The first two bytes of a DTX2 to DTX6 payload: how big a ring is, 256 under DTX6. Under DTX7 a word of the MAAT file's header, 32 to 256. | SPEC.md 2.3 to 2.8 |
+| page | 256 bytes from a boundary of 256, with one ring of a packaged DTX7 reader in it, or two of at most 128 bytes. | abi.md 3 |
 | payload | What follows the header: a table's rows in bytes, and in DTX2 the `N`, `k`, the flags and the offsets that reach them, and in DTX3 the `N`, `k`, the flags, `L`, the column map, the constant values and the stream records, and in DTX4 the same with the cap and one long a stream record, and in DTX5 DTX4's with `D` behind the cap, and in DTX6 DTX5's, and in DTX7 where the MAAT file begins, `L`, `G`, the column map, the constant values, the value tables and that file. | SPEC.md 2 |
 | period | `P`, the rows between one column's refills in a packaged DTX2 to DTX7 reader: under DTX7 the rows of a refill. | abi.md 4 |
 | period multiple | `Q`, bits 2 and 3 of the flags of a DTX3 to DTX6 payload as its log2: 1, 2 or 4, and 1 under DTX2. `P` is the smallest period of at least `Q` times `C` that meets the rules of abi.md 4. | SPEC.md 2.4, abi.md 4 |
@@ -51,7 +52,7 @@ same change (requirements.md, R0.6 to R0.9).
 | ST4 header | The twenty-eight bytes an ST4 data set opens with, its first long `$53 $34 $07 k`. | SPEC.md 2.3 |
 | state block | What a caller of a packaged reader supplies, and passes back on every call but one. | abi.md 3 |
 | stream record | Four longs, where a packed column's streams A, B, C and D begin from the payload's first byte: one a column in a DTX2 column table, and one a slot in a DTX3 payload. In a DTX4 to DTX6 payload one long a slot, where its MAAT stream begins. | abi.md 1, SPEC.md 2.4 |
-| stride | The bytes from one column, ring or decoder state to the next. | abi.md 1 and 3, terminology.md, the variants |
+| stride | The bytes from one column, ring or decoder state to the next. From ring to ring under DTX7 it is 256 with one ring a page, and 128 with two. | abi.md 1 and 3, terminology.md, the variants |
 | table | What yields rows: `R` of them, `C` columns wide, every value `W` bytes, repeating at `RR`. | terminology.md, tables, rows and columns |
 | turn | The column a row refills in a packaged DTX2 reader, and the slot in a DTX3 to DTX7 reader: the row number modulo `P`. A DTX7 reader has more than one in some rows where `L` is above `P`. | abi.md 4 |
 | unit | The width ST4 packs whole numbers of: 1, 2 or 4 bytes. | SPEC.md 2.3 |

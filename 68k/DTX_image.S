@@ -33,9 +33,10 @@
 
 ; The four slots, the format block, DTX_metadata and DTX_payload. Six fields
 ; of the block are at zero here and the packager writes them at a combine
-; (doc/abi.md 5): the assembler does not read the table they describe. The
-; two figures a variant defines for itself reach this macro as arguments: k
-; is at 0 where nothing is packed, and the width at 0 where the code does
+; (doc/abi.md 5): the assembler does not read the table they describe. Under
+; DTX7 two of the six, P and the stride, are the build's and are assembled in.
+; The two figures a variant defines for itself reach this macro as arguments:
+; k is at 0 where nothing is packed, and the width at 0 where the code does
 ; not move with it.
         .macro  DTX_IMAGE variant,unit,width
 _base:
@@ -59,8 +60,13 @@ _fmt:
                                         ; to DTX7
         dc.b    \unit,\width
         dc.l    _columns-_base          ; the first table's column table
+        .if     \variant=7
+        dc.l    MAAT_STRIDE             ; the stride from one column's value
+                                        ; to the next, which the build defines
+        .else
         dc.l    0                       ; the stride from one column's value
                                         ; to the next
+        .endif
 
 ; DTX_metadata. The format block is at a fixed place in the image, so one
 ; lea reaches it; the first table's header is behind a column table whose
