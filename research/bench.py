@@ -538,21 +538,23 @@ def job_nest(corpus, name):
 # the columns of a dump that change in the same rows: the period of each
 # tone, the noise with the mixer, and the envelope.
 DTX_GROUPS = "0+1,2+3,4+5,6+7,11+12+13"
-# A build is a variant, a ring, 0 for the one the writer finds, and the
-# groups of columns behind one slot, or - for none.
-DTX_BUILDS = ((5, 96, "-"), (5, 256, "-"), (6, 256, "-"), (7, 0, "-"),
-              (7, 0, DTX_GROUPS))
+# A build is a variant, a ring, 0 for the one the writer finds, the groups
+# of columns behind one slot, or - for none, and 1 for two rings a page,
+# -pairs of dtx-write and dtx-package.
+DTX_BUILDS = ((5, 96, "-", 0), (5, 256, "-", 0), (6, 256, "-", 0),
+              (7, 64, "-", 0), (7, 64, "-", 1), (7, 0, "-", 0),
+              (7, 0, "-", 1), (7, 0, DTX_GROUPS, 0), (7, 0, DTX_GROUPS, 1))
 DTX_UNITS = {5: (1, 2, 4), 6: (1, 2, 4), 7: (1, 2)}
 
 
-def job_dtx(corpus, name, variant, ring, groups, unit):
-    """One tune as a DTX5 to DTX7 table at a ring, groups and a unit,
-    written by the Java writer at its defaults and packaged, and read whole
-    by the 68000 of 68k/test/emu/test_dtx.py, an advance a row, each row
-    against the dump. The frames are cut to a multiple of 4, so every unit
-    divides them. A row of results/dtx.tsv: the rows, the file's bytes, the
-    state block's, the code's, the cycles of every advance together and the
-    costliest."""
+def job_dtx(corpus, name, variant, ring, groups, pairs, unit):
+    """One tune as a DTX5 to DTX7 table at a ring, groups, one ring a page
+    or two and a unit, written by the Java writer at its defaults and
+    packaged, and read whole by the 68000 of 68k/test/emu/test_dtx.py, an
+    advance a row, each row against the dump. The frames are cut to a
+    multiple of 4, so every unit divides them. A row of results/dtx.tsv: the
+    rows, the file's bytes, the state block's, the code's, the cycles of
+    every advance together and the costliest."""
     import struct
     sys.path.insert(0, os.path.join(os.path.dirname(HERE), "68k", "test",
                                     "emu"))
@@ -562,8 +564,8 @@ def job_dtx(corpus, name, variant, ring, groups, unit):
     rows = [bytes(c[r] for c in dump.columns) for r in range(frames)]
     text = "".join(",".join(str(v) for v in row) + "\n" for row in rows)
     blob = test_dtx.write_table(text, variant, 1, None, unit, ring,
-                                groups=groups.strip("-"))
-    image, _ = test_dtx.package(blob)
+                                groups=groups.strip("-"), pairs=pairs == 1)
+    image = test_dtx.paired(blob) if pairs else test_dtx.package(blob)[0]
     state, header_at = struct.unpack(">II", image[20:28])
     code = struct.unpack(">I", image[36:40])[0] - 44
     stride = struct.unpack(">I", image[40:44])[0]
@@ -578,13 +580,14 @@ def job_dtx(corpus, name, variant, ring, groups, unit):
         most = max(most, cost)
         got = read(m, m.mu.reg_read(test_dtx.A[1]))
         if got != rows[r]:
-            raise AssertionError("%s, DTX%d at a ring of %d, groups %s and"
-                                 " k of %d: row %d reads %s, not %s" % (
-                                     name, variant, ring, groups, unit, r,
-                                     got.hex(), rows[r].hex()))
-    return None, "%s DTX%d %d %s k=%d" % (name, variant, ring, groups, unit), [
-        (name, variant, ring, groups, unit, frames, len(blob), state, code,
-         total, most)]
+            raise AssertionError("%s, DTX%d at a ring of %d, groups %s, pairs"
+                                 " %d and k of %d: row %d reads %s, not %s" % (
+                                     name, variant, ring, groups, pairs, unit,
+                                     r, got.hex(), rows[r].hex()))
+    return None, "%s DTX%d %d %s pairs=%d k=%d, a stride of %d" % (
+        name, variant, ring, groups, pairs, unit, stride), [
+        (name, variant, ring, groups, pairs, unit, frames, len(blob), state,
+         code, total, most)]
 
 
 def work(job):
@@ -899,24 +902,25 @@ def nest():
     print("results in %s, %.0f s" % (RESULTS, time.time() - began))
 
 
-DTX_HEAD = ("tune", "variant", "ring", "groups", "unit", "rows", "file",
-            "state", "code", "cycles", "most")
+DTX_HEAD = ("tune", "variant", "ring", "groups", "pairs", "unit", "rows",
+            "file", "state", "code", "cycles", "most")
 
 
 def dtx(variants=()):
     """DTX5 at rings of 96 and 256 bytes and DTX6, each at a unit of 1, 2
-    and 4, and DTX7 at the rings its writer finds, with groups and without,
-    at a unit of 1 and 2: results/dtx.tsv. Where `variants` names some of
-    the three, the rows of the others remain as they are in the file."""
+    and 4, and DTX7 at a ring of 64 bytes and at those its writer finds, with
+    groups and without, with one ring a page and with two, at a unit of 1 and
+    2: results/dtx.tsv. Where `variants` names some of the three, the rows of
+    the others remain as they are in the file."""
     corpus = os.environ.get("YM_CORPUS")
     if not corpus:
         raise SystemExit("YM_CORPUS is the directory of the dumps")
     names = tunes(corpus)
     os.makedirs(RESULTS, exist_ok=True)
     measured = [int(v) for v in variants] or sorted(DTX_UNITS)
-    jobs = [("job_dtx", corpus, n, variant, ring, groups, unit)
-            for n in names for variant, ring, groups in DTX_BUILDS
-            if variant in measured for unit in DTX_UNITS[variant]]
+    jobs = [("job_dtx", corpus, n) + build + (unit,)
+            for n in names for build in DTX_BUILDS
+            if build[0] in measured for unit in DTX_UNITS[build[0]]]
     rows = [tuple(int(row[f]) if row[f].isdigit() else row[f] for f in DTX_HEAD)
             for row in (load("dtx.tsv") if variants else [])
             if int(row["variant"]) not in measured]
@@ -1889,18 +1893,22 @@ def claims():
 # --------------------------------------------------------------------------
 # doc/performance.md: DTX5 to DTX7 on the twelve tunes
 
-DTX_NAMES = {(5, 96, "-"): "DTX5, ring 96", (5, 256, "-"): "DTX5, ring 256",
-             (6, 256, "-"): "DTX6", (7, 0, "-"): "DTX7",
-             (7, 0, DTX_GROUPS): "DTX7, five groups"}
+DTX_NAMES = {(5, 96, "-", 0): "DTX5, ring 96",
+             (5, 256, "-", 0): "DTX5, ring 256", (6, 256, "-", 0): "DTX6",
+             (7, 64, "-", 0): "DTX7, ring 64",
+             (7, 64, "-", 1): "DTX7, ring 64, `-pairs`",
+             (7, 0, "-", 0): "DTX7", (7, 0, "-", 1): "DTX7, `-pairs`",
+             (7, 0, DTX_GROUPS, 0): "DTX7, five groups",
+             (7, 0, DTX_GROUPS, 1): "DTX7, five groups, `-pairs`"}
 
 
 def dtx_results():
-    """results/dtx.tsv by variant, ring, groups and unit, a tune to its
-    row."""
+    """results/dtx.tsv by variant, ring, groups, pairs and unit, a tune to
+    its row."""
     out = collections.defaultdict(dict)
     for row in load("dtx.tsv"):
         key = (int(row["variant"]), int(row["ring"]), row["groups"],
-               int(row["unit"]))
+               int(row["pairs"]), int(row["unit"]))
         out[key][row["tune"]] = {
             f: int(row[f]) for f in ("rows", "file", "state", "code",
                                      "cycles", "most")}
@@ -1960,10 +1968,11 @@ def performance_claims():
     results/dtx.tsv outside its table."""
     got = dtx_results()
     f = {key: dtx_figures(each) for key, each in got.items()}
-    six, five, wide = (6, 256, "-", 2), (5, 96, "-", 2), (5, 256, "-", 2)
+    six, five, wide = ((6, 256, "-", 0, 2), (5, 96, "-", 0, 2),
+                       (5, 256, "-", 0, 2))
     grown = [got[six][t]["state"] - got[wide][t]["state"] for t in got[six]]
     faster = [t for t in got[six] if all(
-        got[(6, 256, "-", k)][t][x] < got[(5, ring, "-", k)][t][x]
+        got[(6, 256, "-", 0, k)][t][x] < got[(5, ring, "-", 0, k)][t][x]
         for k in DTX_UNITS[5] for ring in (96, 256)
         for x in ("cycles", "most"))]
     return [
@@ -1986,21 +1995,21 @@ def performance_claims():
             min(grown), max(grown)),
         "At a `k` of 1 DTX6 packs to %s bytes than DTX5 at a ring of 256 "
         "bytes and %s than at 96." % (
-            than(f[(6, 256, "-", 1)]["file"], f[(5, 256, "-", 1)]["file"],
-                 "fewer", "more"),
-            than(f[(6, 256, "-", 1)]["file"], f[(5, 96, "-", 1)]["file"],
-                 "fewer", "more")),
+            than(f[(6, 256, "-", 0, 1)]["file"],
+                 f[(5, 256, "-", 0, 1)]["file"], "fewer", "more"),
+            than(f[(6, 256, "-", 0, 1)]["file"],
+                 f[(5, 96, "-", 0, 1)]["file"], "fewer", "more")),
         "DTX6 reads %s of the twelve tunes in fewer cycles than DTX5 at "
         "either ring at every `k`, on the mean and in the costliest row." % (
             "each" if len(faster) == len(got[six]) else "%d" % len(faster)),
-    ] + rows_claims(got, f)
+    ] + rows_claims(got, f) + pairs_claims(got, f)
 
 
 def rows_claims(got, f):
     """The sentences on DTX7: against DTX6 at the same `k`, what the five
     groups change, and what a `k` of 2 does."""
     alone, grouped, six = [{k: head + (k,) for k in DTX_UNITS[7]} for head in (
-        (7, 0, "-"), (7, 0, DTX_GROUPS), (6, 256, "-"))]
+        (7, 0, "-", 0), (7, 0, DTX_GROUPS, 0), (6, 256, "-", 0))]
 
     def cost(a, b):
         return tuple(than(f[a][x], f[b][x], "fewer", "more")
@@ -2027,6 +2036,46 @@ def rows_claims(got, f):
             cost(grouped[1], alone[1])[0], cost(grouped[1], alone[1])[2],
             than(f[grouped[1]]["blocks"], f[alone[1]]["blocks"],
                  "smaller", "larger")),
+    ]
+
+
+def pairs_claims(got, f):
+    """The sentences on two rings a page: against one at a ring of 64
+    bytes, and what the writer finds with -pairs. The code of the two images
+    differs in size, and a tune written the same both ways has one row."""
+    def together(rows):
+        return sum(row["file"] + row["state"] for row in rows)
+
+    def mean(rows):
+        return sum(row["cycles"] for row in rows) / sum(
+            row["rows"] for row in rows)
+    two, one = f[(7, 64, "-", 1, 1)], f[(7, 64, "-", 0, 1)]
+    alone, pairs = got[(7, 0, "-", 0, 1)], got[(7, 0, "-", 1, 1)]
+    changed = [t for t in alone if alone[t]["code"] != pairs[t]["code"]]
+    same = [t for t in alone if alone[t] == pairs[t]]
+    before, after = [alone[t] for t in changed], [pairs[t] for t in changed]
+    every = [(got[(7, 0, groups, 0, k)][t], got[(7, 0, groups, 1, k)][t])
+             for groups in ("-", DTX_GROUPS) for k in DTX_UNITS[7]
+             for t in alone]
+    moved = [(a, b) for a, b in every if a != b]
+    less = [1 for a, b in moved if together([b]) < together([a])]
+    return [
+        "At a ring of 64 bytes and a `k` of 1 two rings a page read a row in "
+        "%s cycles than one on the mean, from %s bytes of file, with state "
+        "blocks %s." % (
+            than(two["mean"], one["mean"], "fewer", "more"),
+            than(two["file"], one["file"], "fewer", "more"),
+            than(two["blocks"], one["blocks"], "smaller", "larger")),
+        "With `-pairs` the writer finds two rings a page for %d of the twelve "
+        "tunes at a `k` of 1 with a slot a column, and writes the same file "
+        "as without it for %d." % (len(changed), len(same)),
+        "The %d are read in %s cycles a row on the mean, and their files and "
+        "state blocks together are %s." % (
+            len(changed), than(mean(after), mean(before), "fewer", "more"),
+            than(together(after), together(before), "smaller", "larger")),
+        "Of the %d files it writes at both units, with the groups and "
+        "without, `-pairs` changes %d, and file and state block together are "
+        "smaller in %d of these." % (len(every), len(moved), len(less)),
     ]
 
 
