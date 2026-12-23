@@ -1,11 +1,14 @@
 package pack
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/odipar/dtx/go/dtx"
+	"github.com/odipar/dtx/go/image"
+	"github.com/odipar/maat/go/maat"
 )
 
 // slots7 is a DTX7 file of 64 rows and this many live columns of one byte.
@@ -38,7 +41,8 @@ func options7(ring, refill int) dtx.OptionsDtx7 {
 
 // The image of a DTX7 table records P, N and the stride, and a state block of
 // 16 bytes, the rings, 256 bytes apart, and the bytes outside of them
-// (doc/abi.md 3).
+// (doc/abi.md 3). In the image of two rings a page the rings are 128 bytes
+// apart, and a table with an N above 128 has the image of one ring a page.
 func TestADtx7ImageRecordsItsPeriodAndItsStateBlock(t *testing.T) {
 	needsImages(t)
 	for _, c := range []struct{ columns, ring, refill, period int }{
@@ -54,25 +58,126 @@ func TestADtx7ImageRecordsItsPeriodAndItsStateBlock(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, err := Image(file)
+		state := StateBytes7(c.columns, c.ring, payload.Rows.Depth, c.period)
+		if any, err := AnyStateBytes(file, head); err != nil || any != state {
+			t.Errorf("a state block of %d bytes, not %d: %v", any, state, err)
+		}
+		for _, stride := range []int{256, 128} {
+			made := Image
+			if stride == 128 {
+				made = PairedImage
+			}
+			out, err := made(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.ring > stride {
+				stride = 256
+			}
+			state := maat.RowStateBytes(c.columns, payload.Rows.Depth,
+				c.period, c.ring, stride)
+			in, err := StateBytesIn(out, file, head)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, field := range []struct {
+				name      string
+				got, want int
+			}{
+				{"the state block", dtx.GetLong(out, FormatAt+StateAt), state},
+				{"the table's state block", in, state},
+				{"P", dtx.GetWord(out, FormatAt+PeriodAt), c.period},
+				{"N", dtx.GetWord(out, FormatAt+RingAt), c.ring},
+				{"the stride", dtx.GetLong(out, FormatAt+StrideAt), stride},
+			} {
+				if field.got != field.want {
+					t.Errorf("%d slots at a ring of %d, a refill of %d and a"+
+						" stride of %d: %s is %d, not %d", c.columns, c.ring,
+						c.refill, stride, field.name, field.got, field.want)
+				}
+			}
+		}
+	}
+}
+
+// PairedImage is Image where a table is of another variant than DTX7, and of
+// several tables PairedImages is Images where one of them has an N above 128.
+// Otherwise the image is that of two rings a page, whose state block is the
+// largest one of its tables.
+func TestTheImageOfTwoRingsAPageIsForTablesOfAShortRing(t *testing.T) {
+	needsImages(t)
+	for _, file := range [][]byte{plain(dtx.DTX0, 64, 3, 2),
+		plain(dtx.DTX1, 64, 3, 2), packed(64, 2, 2, 1, 128),
+		slots7(t, 3, options7(144, 16))} {
+		one, err := Image(file)
 		if err != nil {
 			t.Fatal(err)
 		}
-		state := StateBytes7(c.columns, c.ring, payload.Rows.Depth, c.period)
-		for _, field := range []struct {
-			name      string
-			got, want int
-		}{
-			{"the state block", dtx.GetLong(out, FormatAt+StateAt), state},
-			{"P", dtx.GetWord(out, FormatAt+PeriodAt), c.period},
-			{"N", dtx.GetWord(out, FormatAt+RingAt), c.ring},
-			{"the stride", dtx.GetLong(out, FormatAt+StrideAt), 256},
-		} {
-			if field.got != field.want {
-				t.Errorf("%d slots at a ring of %d and a refill of %d: %s is"+
-					" %d, not %d", c.columns, c.ring, c.refill, field.name,
-					field.got, field.want)
-			}
+		if two, err := PairedImage(file); err != nil || string(two) != string(one) {
+			t.Errorf("DTX%d has another image: %v", file[3], err)
+		}
+	}
+	short, long := slots7(t, 3, options7(128, 32)), slots7(t, 20, options7(64, 32))
+	above := slots7(t, 3, options7(160, 32))
+	one, _, err := Images([][]byte{short, long, above})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if two, _, err := PairedImages([][]byte{short, long, above}); err != nil ||
+		string(two) != string(one) {
+		t.Errorf("an N of 160 in an image of two rings a page: %v", err)
+	}
+	two, at, err := PairedImages([][]byte{short, long})
+	if err != nil {
+		t.Fatal(err)
+	}
+	most := 0
+	for i, file := range [][]byte{short, long} {
+		if string(two[at[i]:at[i]+len(file)]) != string(file) {
+			t.Errorf("table %d is not at %d", i+1, at[i])
+		}
+		head, err := dtx.ReadHeader(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		state, err := StateBytesIn(two, file, head)
+		if err != nil {
+			t.Fatal(err)
+		}
+		most = max(most, state)
+	}
+	if state := dtx.GetLong(two, FormatAt+StateAt); state != most {
+		t.Errorf("a state block of %d bytes, not %d", state, most)
+	}
+	if stride := dtx.GetLong(two, FormatAt+StrideAt); stride != 128 {
+		t.Errorf("a stride of %d", stride)
+	}
+	if _, _, err := PairedImages(nil); err == nil {
+		t.Error("an image without a table")
+	}
+}
+
+// The code of two rings a page and a table with an N above 128 are an error.
+func TestARingAboveTheStrideIsAnError(t *testing.T) {
+	needsImages(t)
+	short, above := slots7(t, 3, options7(128, 16)), slots7(t, 3, options7(144, 16))
+	head, err := dtx.ReadHeader(short)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := image.Build{Variant: 7, Width: 1, Unit: 1, Refill: 16,
+		Pairs: true}.Code()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := CombineMany(code, [][]byte{short}, head); err != nil {
+		t.Error(err)
+	}
+	const want = "the code reads rings of at most 128 bytes and the table's are 144"
+	for _, files := range [][][]byte{{above}, {short, above}} {
+		if _, _, err := CombineMany(code, files, head); err == nil ||
+			err.Error() != want {
+			t.Errorf("%d tables: %v", len(files), err)
 		}
 	}
 }
@@ -148,9 +253,54 @@ func parts7(live, ring, depth, period, first int) [][2]int {
 	return out
 }
 
+// pairedParts7 is parts7 of a reader of two rings a page: a decoder state is
+// behind the ring of its slot where there is room, first without its frames
+// and then those, and a part without room there is before the first ring. From
+// the first one that does not fit there on, such parts are behind the last
+// ring.
+func pairedParts7(live, ring, depth, period, first int) [][2]int {
+	out := [][2]int{{0, 16}}
+	at, end := 16, first
+	outside := func(bytes int) {
+		if at+bytes > end {
+			at, end = first+128*live, 1<<30
+		}
+		out = append(out, [2]int{at, at + bytes})
+		at += bytes
+	}
+	if live < period {
+		outside(4 * (period - live + 1))
+	} else {
+		outside(8)
+	}
+	for slot := 0; slot < live; slot++ {
+		start := first + 128*slot
+		out = append(out, [2]int{start, start + ring})
+		state, frames := 30, 8*depth
+		if (slot+1)*period/live == slot*period/live {
+			state += 4 // the turn of the next slot is on the same row
+		}
+		behind := ring + state
+		if behind > 128 {
+			outside(state)
+		} else {
+			out = append(out, [2]int{start + ring, start + behind})
+		}
+		if frames == 0 {
+			continue
+		}
+		if behind+frames > 128 {
+			outside(frames)
+		} else {
+			out = append(out, [2]int{start + behind, start + behind + frames})
+		}
+	}
+	return out
+}
+
 // The state block has room for every part at every even address, for a table
 // of any shape. Its size is that of the address with the most bytes, or up to
-// 56 bytes more at a D of 8 or below.
+// 56 bytes more at a D of 8 or below, and 66 with two rings a page.
 func TestADtx7StateBlockHasRoomForItsPartsAtEveryAddress(t *testing.T) {
 	slots := []int{64, 100, 256}
 	for live := 1; live <= 40; live++ {
@@ -161,11 +311,19 @@ func TestADtx7StateBlockHasRoomForItsPartsAtEveryAddress(t *testing.T) {
 			for ring := 2 * refill; ring <= 256; ring += refill {
 				for _, depth := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 255} {
 					for _, live := range slots {
-						spare := spare7(t, live, ring, depth, refill/width)
-						if spare < 0 || depth <= 8 && spare > 56 {
-							t.Fatalf("L %d, N %d, D %d, P %d: the state block"+
-								" has %d bytes more than its parts need", live,
-								ring, depth, refill/width, spare)
+						for _, c := range [][2]int{{256, 56}, {128, 66}} {
+							stride, most := c[0], c[1]
+							if ring > stride {
+								continue
+							}
+							spare := spare7(t, live, ring, depth, refill/width,
+								stride)
+							if spare < 0 || depth <= 8 && spare > most {
+								t.Fatalf("L %d, N %d, D %d, P %d, a stride of"+
+									" %d: the state block has %d bytes more than"+
+									" its parts need", live, ring, depth,
+									refill/width, stride, spare)
+							}
 						}
 					}
 				}
@@ -178,11 +336,15 @@ func TestADtx7StateBlockHasRoomForItsPartsAtEveryAddress(t *testing.T) {
 // parts need: the reader's placement, at each distance from the block's first
 // byte to the first ring. No two parts share a byte, which is read at six of
 // the distances.
-func spare7(t *testing.T, live, ring, depth, period int) int {
+func spare7(t *testing.T, live, ring, depth, period, stride int) int {
 	t.Helper()
+	partsOf := parts7
+	if stride == 128 {
+		partsOf = pairedParts7
+	}
 	most := 0
 	for first := 16; first < 16+256; first += 2 {
-		parts := parts7(live, ring, depth, period, first)
+		parts := partsOf(live, ring, depth, period, first)
 		for _, part := range parts {
 			most = max(most, part[1])
 		}
@@ -198,7 +360,7 @@ func spare7(t *testing.T, live, ring, depth, period int) int {
 			}
 		}
 	}
-	return StateBytes7(live, ring, depth, period) - most
+	return maat.RowStateBytes(live, depth, period, ring, stride) - most
 }
 
 // One image reads DTX7 tables of any N, L and D, and of one refill.
@@ -215,9 +377,11 @@ func TestADtx7ImageIsForOneRefill(t *testing.T) {
 	}
 }
 
-// The figures of a DTX7 table define the unit and the refill of its code.
+// The figures of a DTX7 table define the unit and the refill of its code, and
+// the stride of a reader of two rings a page.
 func TestTheFiguresOfADtx7TableDefineItsRefill(t *testing.T) {
-	out, err := Figures(slots7(t, 3, options7(64, 32)))
+	file := slots7(t, 3, options7(64, 32))
+	out, err := Figures(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,6 +389,42 @@ func TestTheFiguresOfADtx7TableDefineItsRefill(t *testing.T) {
 		"MAAT_UNIT\tequ\t1", "MAAT_REFILL\tequ\t32"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the figures do not define %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "MAAT_STRIDE") {
+		t.Errorf("the figures define the stride of one ring a page:\n%s", out)
+	}
+	paired, err := figures(file, 128)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := regexp.MustCompile("DTX_STATE\tequ\t[0-9]+\n")
+	if want := strings.Replace(state.ReplaceAllString(out,
+		equ("DTX_STATE", 16+128*3+254)), equ("MAAT_REFILL", 32),
+		equ("MAAT_REFILL", 32)+equ("MAAT_STRIDE", 128), 1); paired != want {
+		t.Errorf("the figures of two rings a page are\n%s\nand not\n%s",
+			paired, want)
+	}
+}
+
+// A blank leaves the stride of a build of two rings a page as it is.
+func TestABlankKeepsTheStrideOfTwoRingsAPage(t *testing.T) {
+	needsImages(t)
+	file := slots7(t, 3, options7(64, 32))
+	for _, c := range []struct {
+		made   func([]byte) ([]byte, error)
+		stride int
+	}{{Image, 0}, {PairedImage, 128}} {
+		out, err := c.made(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		Blank(out)
+		for _, one := range fields {
+			want := map[int]int{PeriodAt: 32, StrideAt: c.stride}[one.at]
+			if got := field(out, one.at, one.long); got != want {
+				t.Errorf("%s is %d, not %d", one.name, got, want)
+			}
 		}
 	}
 }

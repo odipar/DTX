@@ -1,11 +1,11 @@
 // Command dtx-package turns a DTX file into a standalone 68000 image.
 //
 // It combines rather than assembles: the code does not move with the table's
-// shape, so this executable contains the seventy-nine images built once and
+// shape, so this executable contains the ninety-one images built once and
 // reads the one the table needs. No assembler runs. doc/tools.md defines the
 // tool and doc/abi.md the four calls into the image.
 //
-//	dtx-package [in.dtx...] < in.dtx > out.bin
+//	dtx-package [-pairs] [in.dtx...] < in.dtx > out.bin
 package main
 
 import (
@@ -18,10 +18,10 @@ import (
 	"github.com/odipar/dtx/go/pack"
 )
 
-// What -help prints: the synopsis, the one flag, an example, and the section
+// What -help prints: the synopsis, a line a flag, examples, and the section
 // of doc/tools.md that describes the tool. The Java and C# trees also read
 // -aRMAC and -s, which this tool does not.
-const help = `dtx-package [in.dtx...] < in.dtx > out.bin
+const help = `dtx-package [-pairs] [in.dtx...] < in.dtx > out.bin
 
 Packages one DTX file or several as a 68000 image, on standard output: the
 code for their variant and, under DTX1 to DTX7, their width, then for
@@ -29,6 +29,9 @@ each a file, behind its column table under DTX2. One table comes in on
 standard input, and several are named. doc/abi.md defines the four calls into
 the image.
 
+  -pairs       two rings a page and a smaller state block, where every
+               table is a DTX7 table with a ring of at most 128 bytes
+               (one ring a page)
   -help        this text
 
 Examples
@@ -70,11 +73,16 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		}
 	}
 	var named []string
+	pairs := false
 	for _, arg := range args {
-		if len(arg) > 0 && arg[0] == '-' {
+		switch {
+		case arg == "-pairs":
+			pairs = true
+		case len(arg) > 0 && arg[0] == '-':
 			return misuse("dtx-package does not read " + arg)
+		default:
+			named = append(named, arg)
 		}
-		named = append(named, arg)
 	}
 	// A name is a table, in the order the image lays them out. Where
 	// nothing is named, one table comes in on standard input.
@@ -100,21 +108,30 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	image, at, err := pack.Images(files)
+	images := pack.Images
+	if pairs {
+		images = pack.PairedImages
+	}
+	image, at, err := images(files)
 	if err != nil {
 		return err
 	}
 	if _, err := out.Write(image); err != nil {
 		return misuse("cannot write standard output")
 	}
-	state, err := stateOf(file, header)
+	state, err := pack.StateBytesIn(image, file, header)
 	if err != nil {
 		return err
 	}
+	rings := ""
+	if header.Variant == dtx.DTX7 && dtx.GetLong(image,
+		pack.FormatAt+pack.StrideAt) != dtx.StrideDtx7 {
+		rings = ", two rings a page"
+	}
 	fmt.Fprintf(os.Stderr, "%s -> DTX%d image %d bytes, table %d bytes, %d rows,"+
-		" %d columns, state block %d bytes\n",
+		" %d columns, state block %d bytes%s\n",
 		named[0], header.Variant, len(image), len(file), header.Rows,
-		header.Columns, state)
+		header.Columns, state, rings)
 	// A caller hands init the header of the table to read (abi.md 2), so
 	// the image says where each one is.
 	for i := 1; i < len(named); i++ {
@@ -122,7 +139,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		mine, err := stateOf(files[i], its)
+		mine, err := pack.StateBytesIn(image, files[i], its)
 		if err != nil {
 			return err
 		}
@@ -134,9 +151,4 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		fmt.Fprintf(os.Stderr, "table 1 at image+%d\n", at[0])
 	}
 	return nil
-}
-
-// stateOf returns the state block a table's reader needs, in bytes.
-func stateOf(file []byte, header dtx.Header) (int, error) {
-	return pack.AnyStateBytes(file, header)
 }

@@ -337,6 +337,41 @@ func TestTheMaatFileOfADtx7PayloadIsMaats(t *testing.T) {
 	}
 }
 
+// With Pairs the MAAT file is that of MAAT's option, at the ring of the
+// options and at the ring the packer finds. With a ring above 128 bytes the
+// file is the one without Pairs.
+func TestTheMaatFileOfTwoRingsAPageIsMaats(t *testing.T) {
+	column := columns7(600, 1)
+	for _, ring := range []int{0, 32, 128, 144} {
+		o := DefaultDtx7()
+		o.Ring = ring
+		plain, _, _ := write7(t, 600, 600, 1, column, o)
+		o.Pairs = true
+		file, header, payload := write7(t, 600, 600, 1, column, o)
+		options := maat.DefaultRowOptions()
+		options.Ring, options.Pairs = ring, true
+		var live [][]byte
+		for i := range column {
+			if payload.IsLive(i) {
+				live = append(live, column[i])
+			}
+		}
+		packed, err := maat.PackRows(live, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(packed.File) != string(file[header.Length()+payload.File:]) {
+			t.Errorf("N %d: the two files differ", ring)
+		}
+		if ring > 128 && string(plain) != string(file) {
+			t.Errorf("N %d: the file differs from the one of one ring a page", ring)
+		}
+		if ring == 0 && payload.Rows.Ring > maat.RowPairMost {
+			t.Errorf("the state is in the price, and N is %d", payload.Rows.Ring)
+		}
+	}
+}
+
 // A packer of the options packs the slots of the table once, its file is that
 // of the payload, and its error is that of the writer. With maat.PackRows as
 // the packer the file is the default one, where the table loops, loops in a
@@ -508,8 +543,12 @@ func TestACutInTheEndTokenIsAnError(t *testing.T) {
 func TestTheOptionsOfDtx7AreJson(t *testing.T) {
 	o := DefaultDtx7()
 	o.Groups, o.Pack = pairs7, maat.PackRows
-	const want = `{"Unit":1,"Ring":0,"Refill":0,"Depth":6,"Groups":[[0,1],[3,4,5]]}`
-	if text, err := json.Marshal(o); err != nil || string(text) != want {
+	const want = `{"Unit":1,"Ring":0,"Refill":0,"Depth":6,"Groups":[[0,1],[3,4,5]]`
+	if text, err := json.Marshal(o); err != nil || string(text) != want+"}" {
+		t.Errorf("%s, %v", text, err)
+	}
+	o.Pairs = true
+	if text, err := json.Marshal(o); err != nil || string(text) != want+`,"Pairs":true}` {
 		t.Errorf("%s, %v", text, err)
 	}
 }

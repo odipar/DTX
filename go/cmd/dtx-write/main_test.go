@@ -262,11 +262,46 @@ func TestTheRefillAndTheGroupsReachADtx7Payload(t *testing.T) {
 	}
 }
 
+// -pairs reaches the writer of DTX7 as its option, at a ring of -m and at the
+// ring the writer finds. -pairs opens with -p, the packer's flag, and is read
+// before it.
+func TestPairsReachesTheWriterOfDtx7(t *testing.T) {
+	const columns = 4
+	column := make([][]byte, columns)
+	for i := range column {
+		column[i] = make([]byte, 64)
+		for r := range column[i] {
+			column[i][r] = byte(r * i)
+		}
+	}
+	table, err := dtx.NewTable(64, 64, 1, column)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ring := range []int{0, 64, 160} {
+		o := dtx.DefaultDtx7()
+		o.Ring, o.Pairs = ring, true
+		want, err := dtx.WriteDtx7(table, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		flags := []string{"-v7", "-pairs"}
+		if ring > 0 {
+			flags = append(flags, "-m"+strconv.Itoa(ring))
+		}
+		if file, _, err := ran(t, numbers(64, columns), flags...); err != nil ||
+			string(file) != string(want) {
+			t.Errorf("%v: the file is not that of the writer: %v", flags, err)
+		}
+	}
+}
+
 // A flag of another variant beside -v7, and a flag of DTX7 beside another
 // variant, are each a misuse.
 func TestAFlagOfAnotherVariantIsAMisuse(t *testing.T) {
 	for _, flags := range [][]string{
 		{"-v7", "-t3"}, {"-v7", "-period2"}, {"-v6", "-f16"}, {"-v3", "-g0+1"},
+		{"-v2", "-pairs"}, {"-text", "-pairs"},
 	} {
 		_, _, err := ran(t, numbers(64, 3), flags...)
 		var m misuse

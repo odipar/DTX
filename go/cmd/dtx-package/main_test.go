@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -96,6 +98,87 @@ func TestATableIsPackagedAndTheReportNamesItsFigures(t *testing.T) {
 	at := dtx.GetLong(built, pack.FormatAt+pack.TableAt)
 	if string(built[at:at+3]) != "DTX" {
 		t.Fatalf("no table at %d, where the format block puts it", at)
+	}
+}
+
+// -pairs makes the image of two rings a page where every table fits it, and
+// the report has the state block of each table in the image that is made. A
+// table with an N above 128 has the image of one ring a page.
+func TestPairsIsTheImageOfTwoRingsAPage(t *testing.T) {
+	if image.Embedded() == 0 {
+		t.Skip("this build does not contain images: run mvn process-classes")
+	}
+	column := make([][]byte, 3)
+	for i := range column {
+		column[i] = make([]byte, 64)
+		for r := range column[i] {
+			column[i][r] = byte(r * (i + 1))
+		}
+	}
+	built, err := dtx.NewTable(64, 64, 1, column)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	var files [][]byte
+	for _, ring := range []int{64, 128, 160} {
+		o := dtx.DefaultDtx7()
+		o.Ring, o.Refill = ring, 32
+		file, err := dtx.WriteDtx7(built, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		name := filepath.Join(t.TempDir(), "t.dtx")
+		if err := os.WriteFile(name, file, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		files, names = append(files, file), append(names, name)
+	}
+	// The first table's state block is 16 bytes, 256 for each slot but the
+	// last and a ring, or 128 a slot, and 254.
+	for _, c := range []struct {
+		args   []string
+		tables [][]byte
+		made   func([][]byte) ([]byte, []int, error)
+		report string
+	}{
+		{names[:1], files[:1], pack.Images, "state block 846 bytes\n"},
+		{append([]string{"-pairs"}, names[:1]...), files[:1],
+			pack.PairedImages, "state block 654 bytes, two rings a page\n"},
+		{append([]string{"-pairs"}, names[:2]...), files[:2],
+			pack.PairedImages, "state block 654 bytes, two rings a page\n"},
+		{append([]string{"-pairs"}, names[2]), files[2:], pack.Images,
+			"state block 942 bytes\n"},
+	} {
+		got, said, err := ran(t, nil, c.args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, _, err := c.made(c.tables)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != string(want) {
+			t.Errorf("%v: another image", c.args)
+		}
+		lines := strings.SplitAfter(said, "\n")
+		if !strings.HasSuffix(lines[0], c.report) {
+			t.Errorf("%v reports %q", c.args, said)
+		}
+		for i, file := range c.tables[1:] {
+			head, err := dtx.ReadHeader(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			state, err := pack.StateBytesIn(want, file, head)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.HasSuffix(lines[i+1],
+				fmt.Sprintf("state block %d bytes\n", state)) {
+				t.Errorf("%v reports %q", c.args, said)
+			}
+		}
 	}
 }
 

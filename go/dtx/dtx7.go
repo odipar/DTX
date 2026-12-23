@@ -7,8 +7,9 @@ import (
 	"github.com/odipar/maat/go/maat"
 )
 
-// StrideDtx7 is the stride from one slot's ring to the next, at every N
-// (SPEC.md 2.8).
+// StrideDtx7 is the stride from one slot's ring to the next, at every N, in an
+// image of one ring a page of 256 bytes. One of two rings a page has a stride
+// of maat.RowPairMost, 128 (abi.md 3).
 const StrideDtx7 = 256
 
 // The limits of a group (SPEC.md 2.8).
@@ -40,13 +41,21 @@ const (
 // for, the writer makes several groups of them: in column order, each column
 // joins the first of them it fits, or begins another.
 //
+// Pairs is for a table whose reader has a state block for it alone: a ring of
+// up to 128 bytes is packed for two rings a page, the image of
+// pack.PairedImage, and with a Ring of 0 the bytes of the state block are in
+// the price of each ring length. The image of pack.Image reads the file as
+// well.
+//
 // Pack packs the slots in place of maat.PackRows, or is nil: a caller can
 // divide the work over several programs. It leaves the slots as they are, and
 // WriteDtx7 reads its file back. The JSON form of the options is without it.
 type OptionsDtx7 struct {
 	Unit, Ring, Refill, Depth int
 	Groups                    [][]int
-	Pack                      func(slots [][]byte, o maat.RowOptions) (maat.RowResult, error) `json:"-"`
+	Pairs                     bool `json:",omitempty"`
+
+	Pack func(slots [][]byte, o maat.RowOptions) (maat.RowResult, error) `json:"-"`
 }
 
 // DefaultDtx7 returns k of 1, the ring length and the refill the writer
@@ -104,7 +113,7 @@ func WriteDtx7(t *Table, o OptionsDtx7) ([]byte, error) {
 	}
 	options := maat.DefaultRowOptions()
 	options.Unit, options.Ring, options.Refill = o.Unit, o.Ring, refill
-	options.Depth = o.Depth
+	options.Depth, options.Pairs = o.Depth, o.Pairs
 	if loop >= 0 {
 		options.Loop = loop * o.Unit
 	}
