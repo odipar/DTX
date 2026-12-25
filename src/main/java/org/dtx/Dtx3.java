@@ -11,11 +11,12 @@ import org.st4.St4Format;
  * then the live columns' ST4 streams.
  *
  * <p>A column whose {@code R} values are equal is constant, and the payload
- * has its value once. Every other column is live: its slot is its rank
- * among the live columns, and slot {@code j}'s ring, decoder state and
- * stream record are {@code j} strides past slot 0's (R8.4). A live column is
- * an ST4 data set without its 28-byte header, whose fields the table and
- * the payload define once (R8.6).
+ * has its value once. Every other column is live and has a slot, and slot
+ * {@code j}'s ring, decoder state and stream record are {@code j} strides
+ * past slot 0's (R8.4). The writer numbers the slots in the order of the
+ * columns, and the reader reads them in any order. A live column is an ST4
+ * data set without its 28-byte header, whose fields the table and the
+ * payload define once (R8.6).
  */
 public final class Dtx3 {
 
@@ -370,11 +371,31 @@ public final class Dtx3 {
     }
 
     /**
+     * Records column {@code i} as the column of {@code slot}.
+     *
+     * @param columnOf the column of each of the {@code L} slots plus one, and
+     *     0 before that column is found
+     * @throws IllegalArgumentException for a slot of {@code L} or more, and
+     *     for the slot of another column
+     */
+    static void joinSlot(int[] columnOf, int slot, int i) {
+        if (slot >= columnOf.length) {
+            throw new IllegalArgumentException("column " + i + " maps to slot "
+                    + slot + ", and L is " + columnOf.length);
+        }
+        if (columnOf[slot] != 0) {
+            throw new IllegalArgumentException("columns " + (columnOf[slot] - 1)
+                    + " and " + i + " both map to slot " + slot);
+        }
+        columnOf[slot] = i + 1;
+    }
+
+    /**
      * What a DTX3 payload defines, checked against the rules SPEC.md 2.4
      * lays down for it: a period multiple of 1, 2 or 4, {@code L} at most
-     * {@code C}, the slots of the live columns 0 to {@code L} minus one in
-     * column order, and every stream inside the file, in order, A and D on
-     * a word.
+     * {@code C}, the slots 0 to {@code L} minus one for a live column each,
+     * in any order, and every stream inside the file, in the order of the
+     * slots, A and D on a word.
      *
      * @throws IllegalArgumentException naming the rule the payload breaks
      */
@@ -399,7 +420,8 @@ public final class Dtx3 {
         int[] map = new int[columns];
         long[] constants = new long[columns];
         int value = p + MAP + columns;
-        int slot = 0;
+        int[] columnOf = new int[live];
+        int found = 0;
         for (int i = 0; i < columns; i++) {
             map[i] = file[p + MAP + i] & 0xFF;
             if (map[i] == CONSTANT && live < 256) {
@@ -413,14 +435,13 @@ public final class Dtx3 {
                 }
                 constants[i] = v;
                 value += width;
-            } else if (map[i] != slot++) {
-                throw new IllegalArgumentException("column " + i + " maps to"
-                        + " slot " + map[i] + ", and the live columns'"
-                        + " slots are 0 to L minus one in column order");
+            } else {
+                joinSlot(columnOf, map[i], i);
+                found++;
             }
         }
-        if (slot != live) {
-            throw new IllegalArgumentException("the map has " + slot
+        if (found != live) {
+            throw new IllegalArgumentException("the map has " + found
                     + " live columns, and L is " + live);
         }
         int records = Dtx.align(MAP + columns + width * (columns - live), 4);

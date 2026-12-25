@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
@@ -117,22 +118,63 @@ class ParityTest {
     void everyTreeReadsAWrongInputTheSameWay() throws Exception {
         for (byte[] in : List.of(new byte[0], "xyz".getBytes())) {
             for (String tool : TOOLS.keySet()) {
-                Map<String, Fed> said = new LinkedHashMap<>();
-                for (String tree : List.of("java", "go", "cs")) {
-                    said.put(tree, fed(command(tree, tool), in));
-                }
-                assertEquals(3, said.size(), tool + ": the check read "
-                        + said.size() + " trees");
-                Fed one = said.getOrDefault("java", new Fed("", 0));
-                for (Map.Entry<String, Fed> tree : said.entrySet()) {
-                    assertEquals(one.exit(), tree.getValue().exit(),
-                            tool + " on " + in.length + " bytes: the java tree"
-                            + " exits " + one.exit() + " and the "
-                            + tree.getKey() + " tree " + tree.getValue().exit()
-                            + ": " + tree.getValue().said());
-                    assertEquals(one.said(), tree.getValue().said(),
-                            tool + " on " + in.length + " bytes: the "
-                            + tree.getKey() + " tree reports another line");
+                reported(tool, in);
+            }
+        }
+    }
+
+    /** What {@code tool} reports of {@code in}, the same line and the same
+     *  exit code in every tree. */
+    private static Fed reported(String tool, byte[] in) throws Exception {
+        Map<String, Fed> said = new LinkedHashMap<>();
+        for (String tree : List.of("java", "go", "cs")) {
+            said.put(tree, fed(command(tree, tool), in));
+        }
+        assertEquals(3, said.size(), tool + ": the check read "
+                + said.size() + " trees");
+        Fed one = said.getOrDefault("java", new Fed("", 0));
+        for (Map.Entry<String, Fed> tree : said.entrySet()) {
+            assertEquals(one.exit(), tree.getValue().exit(),
+                    tool + " on " + in.length + " bytes: the java tree"
+                    + " exits " + one.exit() + " and the "
+                    + tree.getKey() + " tree " + tree.getValue().exit()
+                    + ": " + tree.getValue().said());
+            assertEquals(one.said(), tree.getValue().said(),
+                    tool + " on " + in.length + " bytes: the "
+                    + tree.getKey() + " tree reports another line");
+        }
+        return one;
+    }
+
+    /**
+     * A DTX3 to DTX7 file whose slots are in another order than a writer's.
+     * Every tree reads the same table out of it and packages the same image,
+     * and a map that leaves out a slot is one line in every tree.
+     */
+    @Test
+    void everyTreeReadsTheSlotsInAnyOrder() throws Exception {
+        Table table = Dtx7Test.columns(200, 100, 1);
+        Path in = work().resolve("slots.dtx");
+        for (Map.Entry<String, byte[]> one : SlotOrderTest.files(table)
+                .entrySet()) {
+            String name = one.getKey() + ", the slots in another order";
+            Files.write(in, one.getValue());
+            Map<String, byte[]> plain = each("write", in, List.of("-v1"), "r.dtx");
+            same(name, plain);
+            assertArrayEquals(Dtx1.write(table), plain.get("java"), name);
+            same(name + ", packaged", each("package", in, List.of(), "p"));
+        }
+        for (Map.Entry<String, Function<Table, byte[]>> one : SlotOrderTest
+                .writers(960).entrySet()) {
+            byte[] file = one.getValue().apply(table);
+            for (Map.Entry<Integer, String> wrong : SlotOrderTest.wrong(
+                    one.getKey()).entrySet()) {
+                file[Rig.mapIn(file) + 3] = wrong.getKey().byteValue();
+                for (String tool : List.of("write", "package")) {
+                    Fed said = reported(tool, file);
+                    assertEquals(1, said.exit(), one.getKey() + ": the exit code");
+                    assertEquals(wrong.getValue(), said.said(), one.getKey()
+                            + ", column 3 at slot " + wrong.getKey());
                 }
             }
         }

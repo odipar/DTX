@@ -6,10 +6,11 @@ namespace Dtx;
 /// column, then the live columns' ST4 streams.
 ///
 /// <para>A column whose R values are equal is constant, and the payload has
-/// its value once. Every other column is live: its slot is its rank among
-/// the live columns, and slot j's ring, decoder state and stream record are
-/// j strides past slot 0's (R8.4). A live column is an ST4 data set without
-/// its 28-byte header, whose fields the table and the payload define once
+/// its value once. Every other column is live and has a slot, and slot j's
+/// ring, decoder state and stream record are j strides past slot 0's (R8.4).
+/// The writer numbers the slots in the order of the columns, and the reader
+/// reads them in any order. A live column is an ST4 data set without its
+/// 28-byte header, whose fields the table and the payload define once
 /// (R8.6).</para>
 /// </summary>
 public static class Dtx3
@@ -336,10 +337,32 @@ public static class Dtx3
     }
 
     /// <summary>
+    /// Records column i as the column of slot in columnOf, which has the
+    /// column of each of the L slots plus one, and 0 before that column is
+    /// found.
+    /// </summary>
+    /// <exception cref="ArgumentException">for a slot of L or more, and for
+    /// the slot of another column</exception>
+    internal static void JoinSlot(int[] columnOf, int slot, int i)
+    {
+        if (slot >= columnOf.Length)
+        {
+            throw new ArgumentException($"column {i} maps to slot {slot}, and L"
+                    + $" is {columnOf.Length}");
+        }
+        if (columnOf[slot] != 0)
+        {
+            throw new ArgumentException($"columns {columnOf[slot] - 1} and {i}"
+                    + $" both map to slot {slot}");
+        }
+        columnOf[slot] = i + 1;
+    }
+
+    /// <summary>
     /// What a DTX3 payload defines, checked against the rules SPEC.md 2.4
     /// lays down for it: a period multiple of 1, 2 or 4, L at most C, the
-    /// slots of the live columns 0 to L minus one in column order, and every
-    /// stream inside the file, in order, A and D on a word.
+    /// slots 0 to L minus one for a live column each, in any order, and every
+    /// stream inside the file, in the order of the slots, A and D on a word.
     /// </summary>
     /// <exception cref="ArgumentException">naming the rule the payload
     /// breaks</exception>
@@ -366,7 +389,8 @@ public static class Dtx3
         int[] map = new int[columns];
         long[] constants = new long[columns];
         int value = p + MapAt + columns;
-        int slot = 0;
+        int[] columnOf = new int[live];
+        int found = 0;
         for (int i = 0; i < columns; i++)
         {
             map[i] = file[p + MapAt + i];
@@ -385,16 +409,15 @@ public static class Dtx3
                 constants[i] = v;
                 value += width;
             }
-            else if (map[i] != slot++)
+            else
             {
-                throw new ArgumentException($"column {i} maps to slot {map[i]},"
-                        + " and the live columns' slots are 0 to L minus one in"
-                        + " column order");
+                JoinSlot(columnOf, map[i], i);
+                found++;
             }
         }
-        if (slot != live)
+        if (found != live)
         {
-            throw new ArgumentException($"the map has {slot} live columns, and"
+            throw new ArgumentException($"the map has {found} live columns, and"
                     + $" L is {live}");
         }
         int records = Format.Align(MapAt + columns + width * (columns - live), 4);

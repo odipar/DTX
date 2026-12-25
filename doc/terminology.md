@@ -76,8 +76,8 @@ R5.7).
 DTX3 is for size too, and for the memory a reader needs. A column whose
 values are equal is a **constant column**, written once as its value with
 neither ring nor decoder; every other is a **live column**, packed as DTX2
-packs one. A live column's **slot** is its rank among the live columns, and
-the rings are at one stride by slot rather than by column, so a reader
+packs one. Each live column has a **slot**, a number from 0 up, and the
+rings are at one stride by slot rather than by column, so a reader
 reads the **column map** to find a column: a live column's slot, or the
 mark of a constant one (requirements.md, R8).
 

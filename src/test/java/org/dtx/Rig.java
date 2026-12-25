@@ -6,8 +6,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -167,6 +169,46 @@ final class Rig {
             out.append('\n');
         }
         return out.toString();
+    }
+
+    /**
+     * A DTX3 to DTX7 file of {@code table} whose slots are in the order of the
+     * live columns in {@code order}.
+     *
+     * <p>A writer numbers the slots in the order of the columns. So
+     * {@code write} writes the table with its live columns exchanged, and a
+     * column then has the byte of the map at its place in that table. The
+     * constant columns are in their places, and the rest of the file is in the
+     * order of the slots. The columns of a group are in column order in
+     * {@code order} as well, and {@code write} names them by their places.
+     */
+    static byte[] inAnyOrder(Table table, int[] order,
+            Function<Table, byte[]> write) {
+        int columns = table.columns();
+        int[] live = Arrays.stream(order).sorted().toArray();
+        int[] place = new int[columns];
+        byte[][] moved = new byte[columns][];
+        for (int i = 0; i < columns; i++) {
+            place[i] = i;
+            moved[i] = table.column(i);
+        }
+        for (int k = 0; k < order.length; k++) {
+            place[order[k]] = live[k];
+            moved[live[k]] = table.column(order[k]);
+        }
+        byte[] written = write.apply(Table.of(table.rows(), table.repeat(),
+                table.width(), moved));
+        byte[] file = written.clone();
+        for (int i = 0; i < columns; i++) {
+            file[mapIn(file) + i] = written[mapIn(file) + place[i]];
+        }
+        return file;
+    }
+
+    /** Where the column map of a DTX3 to DTX7 file begins. */
+    static int mapIn(byte[] file) {
+        return Dtx.HEADER + (file[3] == Dtx.DTX5 || file[3] == Dtx.DTX6
+                ? Dtx4.MAP5 : Dtx3.MAP);
     }
 
     /** A table repeating a pattern 37 rows long, 512 rows. */

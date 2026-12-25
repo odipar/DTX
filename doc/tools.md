@@ -81,13 +81,15 @@ DTX5 to DTX7 file, and `-f`, `-g` and `-pairs` a DTX7 file: the other variants
 leave every column as it is. Every ST4 column is packed with `-l65535` as well
 (abi.md 5). Under DTX3 to DTX7 the writer finds the constant columns itself,
 a column whose values are equal, and writes each as its value (SPEC.md 2.4
-to 2.8). A DTX4 live column is packed by MAAT with copies of the stream and
-calls of earlier tokens, which its one decoder a unit reads, a DTX5 live
-column the same with calls inside a call, and a DTX6 live column the same in
-MAAT's jump form, at format version 4. The DTX7 live columns are packed as
-one table, at format version 5. A ring other than 256 or a cap under `-v6`
-is a wrong call, and the writer exits 2. So are a cap or a period multiple
-under `-v7`, and `-f`, `-g` or `-pairs` under another variant.
+to 2.8). It numbers the slots in the order of the columns, and those of a
+DTX7 table in the order of their first columns. A DTX4 live column is packed
+by MAAT with copies of the stream and calls of earlier tokens, which its one
+decoder a unit reads, a DTX5 live column the same with calls inside a call,
+and a DTX6 live column the same in MAAT's jump form, at format version 4. The
+DTX7 live columns are packed as one table, at format version 5. A ring other
+than 256 or a cap under `-v6` is a wrong call, and the writer exits 2. So are
+a cap or a period multiple under `-v7`, and `-f`, `-g` or `-pairs` under
+another variant.
 
 ### The slots and the ring of a DTX7 table
 
@@ -209,8 +211,10 @@ Reading a table, in `dtx-write`, `dtx-package` and `dtx-blobs` alike:
 | a DTX3 to DTX6 payload whose flags bits 2 and 3 read 3 | `the period's multiple is 1, 2 or 4: flags bits 2 and 3 read 3` |
 | a DTX6 payload whose `N` is other than 256 or whose cap is other than 0 | `a DTX6 payload has N of 256 and a cap of 0, not N of N and a cap of T` |
 | a DTX7 payload whose `L` is outside 1 to `C` | `L is 1 to C of C, not L` |
-| a DTX7 payload whose map does not number the slots in the order of their first columns | `column i maps to slot S, and the slots are numbered in the order of their first columns: N is the next` |
-| a DTX7 payload whose map has other slots than `L` | `the map has N slots, and L is L` |
+| a DTX3 to DTX7 payload whose map has a slot of `L` or more | `column i maps to slot S, and L is L` |
+| a DTX3 to DTX6 payload whose map has one slot for two columns | `columns i and j both map to slot S` |
+| a DTX3 to DTX6 payload whose map has fewer live columns than `L` | `the map has N live columns, and L is L` |
+| a DTX7 payload whose map has fewer slots than `L` | `the map has N slots, and L is L` |
 | a DTX7 payload whose map has other groups than `G` | `the map has N groups, and G is G` |
 | a DTX7 payload whose MAAT file is off a long or outside the payload | `the MAAT file is at N: it begins on a long, from N to the end of the payload` |
 | a DTX7 payload whose value table is off a long or outside its place | `slot S's value table is at N: it begins on a long, from N, and ends before the MAAT file at N` |
@@ -431,7 +435,9 @@ the first advance. It checks `d6`, `d7` and `a6` across every call and a
 guard band past the row, and watches every access, a word or long at an odd
 address being a fault here as it is on a 68000 and not in the emulator's
 model. A DTX7 table with a ring of at most 128 bytes is packaged and read with
-one ring a page and with two, and so is one at the ring the writer finds.
+one ring a page and with two, and so is one at the ring the writer finds. Some
+tables of DTX3 to DTX7 are read with their slots in another order than the
+writer's.
 
 **The round trip.** The same text through Write, through Package and through
 the 68000 at DTX0 to DTX4, and DTX7's tables at DTX1 and DTX7, compared with
@@ -450,12 +456,13 @@ again and checks every cell against what it read.
 **The three trees.** Every tool run in each over a corpus and the files
 compared byte for byte: text written at each variant, width and unit, a
 plain file rewritten, the ninety-one images built, and a table packaged
-across the variants, the widths and the units, and with two rings a page. It
-needs Go, the .NET SDK and rmac, and is skipped without one of them. The C#
-tree is tested from here alone, so this is its check; its corpus is one table
-of decimal values under a comment, so no hexadecimal value, negative value,
-names line or shape comment is read back in any tree, and no run with `-s`,
-`-a` or `-p` is compared.
+across the variants, the widths and the units, and with two rings a page.
+Files of DTX3 to DTX7 with their slots in another order are read and packaged
+as well. The test needs Go, the .NET SDK and rmac, and is skipped without one
+of them. The C# tree is tested from here alone, so this is its check; its
+corpus is one table of decimal values under a comment, so no hexadecimal
+value, negative value, names line or shape comment is read back in any tree,
+and no run with `-s`, `-a` or `-p` is compared.
 
 **The code a build assembles to.** A corpus a variant at a time, every
 image's code compared with the first one's byte for byte, so `R`, `C` and

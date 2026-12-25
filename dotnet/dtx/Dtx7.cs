@@ -346,10 +346,10 @@ public static class Dtx7
 
     /// <summary>
     /// What a DTX7 payload defines, checked against the rules SPEC.md 2.8
-    /// lays down for it: an L of 1 to C, the slots of the live columns
-    /// numbered in the order of their first columns, 2 to 16 columns a
-    /// group, G the groups of the map, every value table inside the payload,
-    /// in order, on a long and with an entry 0 of zeros, and a MAAT file of
+    /// lays down for it: an L of 1 to C, a live column or a group of 2 to 16
+    /// for each of the slots 0 to L minus one, in any order, G the groups of
+    /// the map, every value table inside the payload, in the order of the
+    /// slots, on a long and with an entry 0 of zeros, and a MAAT file of
     /// format version 5 on a long whose columns, bytes a column and loop are
     /// the table's.
     /// </summary>
@@ -374,7 +374,8 @@ public static class Dtx7
         }
         int[] map = new int[columns];
         long[] constants = new long[columns];
-        List<List<int>> found = new();
+        List<int>[] columnsOf = new List<int>[live];
+        int found = 0;
         int value = p + MapAt + columns;
         for (int i = 0; i < columns; i++)
         {
@@ -394,29 +395,29 @@ public static class Dtx7
                 value += width;
                 continue;
             }
-            if (slot > found.Count)
+            if (slot >= live)
             {
                 throw new ArgumentException($"column {i} maps to slot {slot},"
-                        + " and the slots are numbered in the order of their"
-                        + $" first columns: {found.Count} is the next");
+                        + $" and L is {live}");
             }
-            if (slot == found.Count)
+            if (columnsOf[slot] == null)
             {
-                found.Add(new List<int>());
+                columnsOf[slot] = new List<int>();
+                found++;
             }
-            if (found[slot].Count == GroupMost)
+            if (columnsOf[slot].Count == GroupMost)
             {
                 throw new ArgumentException($"slot {slot} has more than"
                         + $" {GroupMost} columns");
             }
-            found[slot].Add(i);
+            columnsOf[slot].Add(i);
         }
-        if (found.Count != live)
+        if (found != live)
         {
-            throw new ArgumentException($"the map has {found.Count} slots, and L"
+            throw new ArgumentException($"the map has {found} slots, and L"
                     + $" is {live}");
         }
-        int[][] slots = found.Select(slot => slot.ToArray()).ToArray();
+        int[][] slots = columnsOf.Select(slot => slot.ToArray()).ToArray();
         int groups = Format.GetWord(file, p + GroupsAt);
         int grouped = slots.Count(slot => slot.Length > 1);
         if (groups != grouped)

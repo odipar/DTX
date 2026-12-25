@@ -395,11 +395,11 @@ func (p Payload7) IsLive(i int) bool {
 }
 
 // ReadPayload7 reads those out of a DTX7 payload, SPEC.md 2.8, checked
-// against the rules it lays down: an L of 1 to C, the slots of the live
-// columns numbered in the order of their first columns, 2 to 16 columns a
-// group, G the groups of the map, every value table inside the payload, in
-// order, on a long and with an entry 0 of zeros, and a MAAT file of format
-// version 5 on a long whose columns, bytes a column and loop are the table's.
+// against the rules it lays down: an L of 1 to C, a live column or a group of
+// 2 to 16 for each of the slots 0 to L minus one, in any order, G the groups
+// of the map, every value table inside the payload, in the order of the slots,
+// on a long and with an entry 0 of zeros, and a MAAT file of format version 5
+// on a long whose columns, bytes a column and loop are the table's.
 func ReadPayload7(file []byte, header Header) (Payload7, error) {
 	none := Payload7{}
 	p := header.Length()
@@ -416,6 +416,8 @@ func ReadPayload7(file []byte, header Header) (Payload7, error) {
 	if live < 1 || live > columns {
 		return none, fmt.Errorf("L is 1 to C of %d, not %d", columns, live)
 	}
+	out.Slots = make([][]int, live)
+	found := 0
 	value := p + mapAt + columns
 	for i := range out.Map {
 		slot := int(file[p+mapAt+i])
@@ -431,13 +433,12 @@ func ReadPayload7(file []byte, header Header) (Payload7, error) {
 			value += width
 			continue
 		}
-		if slot > len(out.Slots) {
-			return none, fmt.Errorf("column %d maps to slot %d, and the slots"+
-				" are numbered in the order of their first columns: %d is the"+
-				" next", i, slot, len(out.Slots))
+		if slot >= live {
+			return none, fmt.Errorf("column %d maps to slot %d, and L is %d",
+				i, slot, live)
 		}
-		if slot == len(out.Slots) {
-			out.Slots = append(out.Slots, nil)
+		if out.Slots[slot] == nil {
+			found++
 		}
 		out.Slots[slot] = append(out.Slots[slot], i)
 		if len(out.Slots[slot]) > GroupMost {
@@ -445,9 +446,9 @@ func ReadPayload7(file []byte, header Header) (Payload7, error) {
 				GroupMost)
 		}
 	}
-	if len(out.Slots) != live {
-		return none, fmt.Errorf("the map has %d slots, and L is %d",
-			len(out.Slots), live)
+	if found != live {
+		return none, fmt.Errorf("the map has %d slots, and L is %d", found,
+			live)
 	}
 	if groups := GetWord(file, p+groupsAt7); groups != out.Groups() {
 		return none, fmt.Errorf("the map has %d groups, and G is %d",

@@ -37,6 +37,10 @@ TWO RINGS A PAGE. A table of DTX7 with a ring of at most 128 bytes, or with
 the ring the writer finds, is packed again with -pairs and read in the image
 of two rings a page, with every check above.
 
+THE ORDER OF THE SLOTS. A file may number its slots in any order (SPEC.md 2.4
+to 2.8), and the writers number them in the order of the columns. The rig
+makes files of DTX3 to DTX7 with other orders and reads them.
+
     python3 68k/test/emu/test_dtx.py
 
 Needs `mvn process-classes` with rmac on the path or at $RMAC, `pip
@@ -203,12 +207,18 @@ def run(argv, stdin=None):
 
 def write_table(csv, variant, width=None, repeat=None, unit=1, ring=960,
                 copies=False, cap=0, depth=None, multiple=1, refill=0,
-                groups="", pairs=False):
+                groups="", pairs=False, order=()):
     """A .dtx file of `csv`, through the Java writer. Under DTX3 to DTX6
     `multiple` is the period multiple: P is the smallest period of at least
     it times C (abi.md 4). Under DTX7 `pairs` packs for two rings a page,
     `refill` is F, the bytes of a refill, and `groups` are the columns
-    that share a slot, and a refill or a ring of 0 is the writer's."""
+    that share a slot, and a refill or a ring of 0 is the writer's. `order`
+    is the live columns in the order of their slots, and without it the
+    writer numbers them."""
+    if order:
+        return in_order(order, csv, groups, lambda csv, groups: write_table(
+            csv, variant, width, repeat, unit, ring, copies, cap, depth,
+            multiple, refill, groups, pairs))
     argv = ["java", "-cp", CLASSES, "org.dtx.Write", "-v%d" % variant]
     if width:
         argv.append("-w%d" % width)
@@ -236,6 +246,33 @@ def write_table(csv, variant, width=None, repeat=None, unit=1, ring=960,
         if copies:
             argv.append("-copies")
     return run(argv, csv.encode())
+
+
+def in_order(order, csv, groups, write):
+    """The file of `csv` with the slots in the order of the live columns in
+    `order`. The writer numbers the slots in the order of the columns, so it
+    writes the table with the live columns exchanged, and a column has the
+    byte of the map at its place in that table. The constant columns are in
+    their places, and the rest of the file is in the order of the slots. The
+    columns of a group are in column order in `order` as well."""
+    rows = [line.split(",") for line in csv.split()]
+    place = list(range(len(rows[0])))
+    for i, at in zip(order, sorted(order)):
+        place[i] = at
+    moved = [[""] * len(place) for _ in rows]
+    for row, into in zip(rows, moved):
+        for i, at in enumerate(place):
+            into[at] = row[i]
+    blob = bytearray(write(
+        "".join(",".join(row) + "\n" for row in moved),
+        re.sub(r"\d+", lambda i: str(place[int(i.group())]), groups)))
+    at = 16 + (10 if blob[3] in (5, 6) else 8)
+    written = blob[at:at + len(place)]
+    blob[at:at + len(place)] = bytes(written[p] for p in place)
+    slots = dict.fromkeys(blob[at + i] for i in order)
+    assert list(slots) == list(range(len(slots))), \
+        "the slots are in the order of the live columns in `order`"
+    return bytes(blob)
 
 
 def package(blob):
@@ -653,18 +690,20 @@ def again_paired(play, *args, **keywords):
 
 def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
           cap=0, depth=None, nests=False, multiple=1, refill=0, groups="",
-          pairs=False):
+          pairs=False, order=()):
     """Every call of one image against the rows of the text. Under DTX5
     to DTX7 `nests` requires a slot to open two calls at once at least, so
     the table reaches the stacks. A DTX7 table at a ring of at most 128
     bytes, or at the writer's, is packed and read a second time with `pairs`:
-    with two rings a page."""
+    with two rings a page. `order` is the live columns in the order of their
+    slots, where that is not the writer's."""
     if variant == 7 and ring <= 128 and not pairs:
         again_paired(check, name, csv, 7, width, repeat, unit, ring,
-                     depth=depth, nests=nests, refill=refill, groups=groups)
+                     depth=depth, nests=nests, refill=refill, groups=groups,
+                     order=order)
     blob = write_table(csv, variant, width, repeat, unit, ring, cap=cap,
                        depth=depth, multiple=multiple, refill=refill,
-                       groups=groups, pairs=pairs)
+                       groups=groups, pairs=pairs, order=order)
     if variant >= 2:
         # The table is the same under every variant (R1.3), so what a row
         # is, is read out of the plain file, by the reader in this rig.
@@ -2181,6 +2220,43 @@ def performance():
           % cells)
 
 
+def inside(ring):
+    """nested()'s three columns, the first of them a phrase of 32 values in
+    eight tokens, `ring` others, the phrase, 8 others, and all of that once
+    more: at a ring of `ring` bytes the second half is a call with a call in
+    it."""
+    a = []
+    for i in range(4):
+        a += scattered(10 + i, 4) + 4 * [20 + i]
+    b = a + scattered(2, ring) + a + scattered(3, 8)
+    return "".join("%d,%d,%d\n" % (v, v * 3 % 251, r % 5)
+                   for r, v in enumerate(b + b))
+
+
+# Tables whose slots are in another order than the writer's: a name, the text,
+# the width, RR, k, the N of each variant that reads it, the groups of DTX7,
+# the live columns in the order of their slots, and whether a slot opens two
+# calls at once. The first column of the tables with calls inside calls has
+# the deepest stack, here that of the last slot. At 256 slots column 0 has
+# slot 255, the byte $FF.
+ORDERS = [
+    ("constant and live columns", mixed(64, 6, {0, 2, 5}), 1, None, 1,
+     {3: 960, 4: 960, 5: 960, 6: 256, 7: 0}, "", (4, 1, 3), False),
+    ("a pass replayed from row 37", mixed(200, 4, {1}), 2, 37, 1,
+     {3: 64, 4: 64, 5: 64, 6: 256, 7: 64}, "", (3, 0, 2), False),
+    ("calls inside calls", inside(64), 1, None, 1, {5: 64, 7: 64}, "",
+     (2, 1, 0), True),
+    ("calls inside calls", inside(256), 1, None, 1, {6: 256}, "", (2, 1, 0),
+     True),
+    ("two groups, repeating", together(200), 1, 77, 1, {7: 0}, "0+1,3+4+5",
+     (6, 3, 4, 5, 0, 1), False),
+    ("256 slots",
+     "".join(",".join(str((r + i) % 251) for i in range(256)) + "\n"
+             for r in range(32)), 1, None, 1, {7: 64}, "",
+     tuple(range(255, -1, -1)), False),
+]
+
+
 def main():
     if not os.path.isdir(CLASSES):
         raise SystemExit("run `mvn process-classes` first: no " + CLASSES)
@@ -2284,6 +2360,16 @@ def main():
         except AssertionError as wrong:
             bad += 1
             print("  %-40s FAILED: %s" % (name, wrong))
+    print("DTX3 to DTX7, the slots in another order than the writer's")
+    for (name, csv, width, repeat, unit, rings, groups, order,
+         nests) in ORDERS:
+        for variant, ring in rings.items():
+            try:
+                check(name, csv, variant, width, repeat, unit, ring,
+                      nests=nests, groups=groups, order=order)
+            except AssertionError as wrong:
+                bad += 1
+                print("  %-40s FAILED: %s" % (name, wrong))
     print("DTX6 and DTX7 against DTX1 and DTX5, at a ring of 256 bytes")
     for name, csv, width, repeat, unit, ring in at256(ROUND + PACKED[-8:]):
         try:
