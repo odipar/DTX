@@ -32,6 +32,25 @@ build.
 
 ## Published
 
+### 0.19.5, 2026-12-25
+
+<https://github.com/odipar/DTX/releases/tag/v0.19.5>, built from the commit
+tagged `v0.19.5`.
+
+What a caller reads: the files and the images of 0.19.4, to the byte.
+
+- **The slots of a DTX3 to DTX7 table are in any order** (SPEC.md 2.4,
+  2.8). Through 0.19.4 a slot had the number of its column among the live
+  ones, and the three readers had an error for another order. A writer can
+  now number the slots from 0 to `L` minus 1 in any order, and a reader
+  refills them in the order of their numbers. The writers number them as
+  before. The images of 0.19.4 also read such a table.
+  With this rule a later writer can put the long refills of a table in rows
+  that are further apart.
+- **MAAT** is release go/v0.5.5 in the three trees. The packers write the
+  same files, and the decoders have the same code. LICENSE lists the five
+  copies with their release.
+
 ### 0.19.4, 2026-12-23
 
 <https://github.com/odipar/DTX/releases/tag/v0.19.4>, built from the commit
