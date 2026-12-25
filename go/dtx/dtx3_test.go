@@ -126,12 +126,11 @@ func TestADtx3PayloadThatBreaksItsRulesIsAnError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	order := append([]byte{}, file...)
-	order[HeaderLength+10] = 0
-	if _, err := Read(order); err == nil || err.Error() != "column 2 maps to"+
-		" slot 0, and the live columns' slots are 0 to L minus one in column"+
-		" order" {
-		t.Fatalf("a map out of order reads %v", err)
+	twice := append([]byte{}, file...)
+	twice[HeaderLength+10] = 0
+	if _, err := Read(twice); err == nil ||
+		err.Error() != "columns 0 and 2 both map to slot 0" {
+		t.Fatalf("a slot of two columns reads %v", err)
 	}
 	many := append([]byte{}, file...)
 	PutWord(many, HeaderLength+4, 4)

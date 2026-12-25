@@ -332,8 +332,9 @@ func (p Payload4) Bytes(j, payload int) int {
 // 2.7, checked against the rules they lay down: a period multiple of 1, 2
 // or 4, L at most C, under DTX5 and DTX6 a D of 1 to 255 and the deepest of
 // the slots' depths, or 1 where no slot has a call, under DTX6 an N of 256
-// and a cap of 0, the slots of the live columns 0 to L minus one in column
-// order, and every stream inside the file, in order, on a long.
+// and a cap of 0, the slots 0 to L minus one for a live column each, in any
+// order, and every stream inside the file, in the order of the slots, on a
+// long.
 func ReadPayload4(file []byte, header Header) (Payload4, error) {
 	p := header.Length()
 	columns := header.Columns
@@ -382,7 +383,8 @@ func ReadPayload4(file []byte, header Header) (Payload4, error) {
 			out.Cap)
 	}
 	value := p + at0 + columns
-	slot := 0
+	columnOf := make([]int, live)
+	found := 0
 	for i := 0; i < columns; i++ {
 		out.Map[i] = int(file[p+at0+i])
 		if out.Map[i] == Constant && live < 256 {
@@ -397,17 +399,15 @@ func ReadPayload4(file []byte, header Header) (Payload4, error) {
 			out.Constants[i] = v
 			value += width
 		} else {
-			if out.Map[i] != slot {
-				return Payload4{}, fmt.Errorf("column %d maps to slot %d,"+
-					" and the live columns' slots are 0 to L minus one in"+
-					" column order", i, out.Map[i])
+			if err := joinSlot(columnOf, out.Map[i], i); err != nil {
+				return Payload4{}, err
 			}
-			slot++
+			found++
 		}
 	}
-	if slot != live {
+	if found != live {
 		return Payload4{}, fmt.Errorf("the map has %d live columns, and L is"+
-			" %d", slot, live)
+			" %d", found, live)
 	}
 	records := Align(at0+columns+width*(columns-live), 4)
 	last := records + record4*live

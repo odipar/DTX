@@ -366,9 +366,9 @@ public final class Dtx4 {
      * SPEC.md 2.5 to 2.7 lay down for it: a period multiple of 1, 2 or 4,
      * {@code L} at most {@code C}, under DTX5 and DTX6 a {@code D} of 1 to
      * 255 and the deepest of the slots' depths, or 1 where no slot has a
-     * call, under DTX6 an {@code N} of 256 and a cap of 0, the slots of the
-     * live columns 0 to {@code L} minus one in column order, and every
-     * stream inside the file, in order, on a long.
+     * call, under DTX6 an {@code N} of 256 and a cap of 0, the slots 0 to
+     * {@code L} minus one for a live column each, in any order, and every
+     * stream inside the file, in the order of the slots, on a long.
      *
      * @throws IllegalArgumentException naming the rule the payload breaks
      */
@@ -407,7 +407,8 @@ public final class Dtx4 {
         int[] map = new int[columns];
         long[] constants = new long[columns];
         int value = p + map0 + columns;
-        int slot = 0;
+        int[] columnOf = new int[live];
+        int found = 0;
         for (int i = 0; i < columns; i++) {
             map[i] = file[p + map0 + i] & 0xFF;
             if (map[i] == Dtx3.CONSTANT && live < 256) {
@@ -421,14 +422,13 @@ public final class Dtx4 {
                 }
                 constants[i] = v;
                 value += width;
-            } else if (map[i] != slot++) {
-                throw new IllegalArgumentException("column " + i + " maps to"
-                        + " slot " + map[i] + ", and the live columns'"
-                        + " slots are 0 to L minus one in column order");
+            } else {
+                Dtx3.joinSlot(columnOf, map[i], i);
+                found++;
             }
         }
-        if (slot != live) {
-            throw new IllegalArgumentException("the map has " + slot
+        if (found != live) {
+            throw new IllegalArgumentException("the map has " + found
                     + " live columns, and L is " + live);
         }
         int records = Dtx.align(map0 + columns + width * (columns - live), 4);

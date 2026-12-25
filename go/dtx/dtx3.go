@@ -332,10 +332,26 @@ func (p Payload3) Bytes(j, payload int) int {
 	return payload - p.Records[j][0]
 }
 
+// joinSlot records column i as the column of slot in columnOf, which has the
+// column of each of the L slots plus one, and 0 before that column is found.
+// A slot of L or more is an error, and so is the slot of another column.
+func joinSlot(columnOf []int, slot, i int) error {
+	if slot >= len(columnOf) {
+		return fmt.Errorf("column %d maps to slot %d, and L is %d", i, slot,
+			len(columnOf))
+	}
+	if other := columnOf[slot]; other != 0 {
+		return fmt.Errorf("columns %d and %d both map to slot %d", other-1, i,
+			slot)
+	}
+	columnOf[slot] = i + 1
+	return nil
+}
+
 // ReadPayload3 reads those out of a DTX3 payload, SPEC.md 2.4, checked
 // against the rules it lays down: a period multiple of 1, 2 or 4, L at most
-// C, the slots of the live columns 0 to L minus one in column order, and
-// every stream inside the file, in order, A and D on a word.
+// C, the slots 0 to L minus one for a live column each, in any order, and
+// every stream inside the file, in the order of the slots, A and D on a word.
 func ReadPayload3(file []byte, header Header) (Payload3, error) {
 	p := header.Length()
 	columns := header.Columns
@@ -366,7 +382,8 @@ func ReadPayload3(file []byte, header Header) (Payload3, error) {
 		Records:   make([][4]int, live),
 	}
 	value := p + mapAt + columns
-	slot := 0
+	columnOf := make([]int, live)
+	found := 0
 	for i := 0; i < columns; i++ {
 		out.Map[i] = int(file[p+mapAt+i])
 		if out.Map[i] == Constant && live < 256 {
@@ -381,17 +398,15 @@ func ReadPayload3(file []byte, header Header) (Payload3, error) {
 			out.Constants[i] = v
 			value += width
 		} else {
-			if out.Map[i] != slot {
-				return Payload3{}, fmt.Errorf("column %d maps to slot %d,"+
-					" and the live columns' slots are 0 to L minus one in"+
-					" column order", i, out.Map[i])
+			if err := joinSlot(columnOf, out.Map[i], i); err != nil {
+				return Payload3{}, err
 			}
-			slot++
+			found++
 		}
 	}
-	if slot != live {
+	if found != live {
 		return Payload3{}, fmt.Errorf("the map has %d live columns, and L is"+
-			" %d", slot, live)
+			" %d", found, live)
 	}
 	records := Align(mapAt+columns+width*(columns-live), 4)
 	last := records + record*live

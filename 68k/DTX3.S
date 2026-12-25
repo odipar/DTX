@@ -11,8 +11,8 @@
 ; and a packager combines that code with the table (doc/abi.md 5).
 ;
 ; DTX3 has a constant column as its value and packs every other with ST4,
-; and this reader is DTX2.S's for the live columns alone. A live column is a
-; slot, its rank among the live columns: every slot decodes through its
+; and this reader is DTX2.S's for the live columns alone. The live columns
+; have the slots 0 to L minus 1, in any order: every slot decodes through its
 ; ring; init fills every ring with P rows; and after that one slot is
 ; refilled a row, the one whose turn it is. So a read finds one value in
 ; each ring and never enters a decoder. ST4_wrap.S, the copy carried into

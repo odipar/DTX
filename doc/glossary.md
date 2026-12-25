@@ -47,7 +47,7 @@ same change (requirements.md, R0.6 to R0.9).
 | row | One step of a table: `C` values, with nothing in it about what any of them is for. | terminology.md, tables, rows and columns |
 | `RR` | The row a table repeats to once the last row is done. | terminology.md, tables, rows and columns |
 | signature | The first long of an ST4 data set, `$53 $34 $07 k`. | SPEC.md 2.3 |
-| slot | A live column's rank among a DTX3 to DTX6 table's live columns, the first being slot 0: its ring, decoder state and stream record are that many strides past the first, and under DTX5 and DTX6 its stack of open calls that many stacks before the rings. Under DTX7 a column of the MAAT file, which one live column has or a group. | SPEC.md 2.4 to 2.8, abi.md 3 |
+| slot | The number of a live column of a DTX3 to DTX6 table, 0 to `L` minus 1: its ring, decoder state and stream record are that many strides past the first, and under DTX5 and DTX6 its stack of open calls that many stacks before the rings. Under DTX7 a column of the MAAT file, which one live column has or a group. | SPEC.md 2.4 to 2.8, abi.md 3 |
 | ST4 | The packer a DTX2 column and a DTX3 live column are packed with, specified in its repository. | requirements.md R5 and R8, SPEC.md 2.3 and 2.4 |
 | ST4 header | The twenty-eight bytes an ST4 data set opens with, its first long `$53 $34 $07 k`. | SPEC.md 2.3 |
 | state block | What a caller of a packaged reader supplies, and passes back on every call but one. | abi.md 3 |

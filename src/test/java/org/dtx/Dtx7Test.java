@@ -30,7 +30,7 @@ final class Dtx7Test {
      * rows, a constant, three that are 0 together in most rows, a count, and
      * a phrase of scattered values.
      */
-    private static Table columns(int rows, int repeat, int width) {
+    static Table columns(int rows, int repeat, int width) {
         byte[][] column = new byte[8][rows * width];
         int seed = 7;
         for (int r = 0; r < rows; r++) {
@@ -232,8 +232,10 @@ final class Dtx7Test {
                         b -> put(b, p + 5, 5)),
                 new Wrong("the map has 2 groups, and G is 1",
                         b -> put(b, p + 7, 1)),
-                new Wrong("column 0 maps to slot 1, and the slots are numbered",
-                        b -> put(b, p + 8, 1)),
+                new Wrong("column 0 maps to slot 4, and L is 4",
+                        b -> put(b, p + 8, 4)),
+                new Wrong("the map has 3 slots, and L is 4",
+                        b -> put(b, p + 14, 3)),
                 new Wrong("the MAAT file is at", b -> put(b, p + 3, b[p + 3] + 2)),
                 new Wrong("slot 0's value table is at 24",
                         b -> put(b, p + 23, 24)),

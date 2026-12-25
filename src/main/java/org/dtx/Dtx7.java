@@ -393,12 +393,12 @@ public final class Dtx7 {
 
     /**
      * What a DTX7 payload defines, checked against the rules SPEC.md 2.8 lays
-     * down for it: an {@code L} of 1 to {@code C}, the slots of the live
-     * columns numbered in the order of their first columns, 2 to 16 columns a
-     * group, {@code G} the groups of the map, every value table inside the
-     * payload, in order, on a long and with an entry 0 of zeros, and a MAAT
-     * file of format version 5 on a long whose columns, bytes a column and
-     * loop are the table's.
+     * down for it: an {@code L} of 1 to {@code C}, a live column or a group
+     * of 2 to 16 for each of the slots 0 to {@code L} minus one, in any order,
+     * {@code G} the groups of the map, every value table inside the payload,
+     * in the order of the slots, on a long and with an entry 0 of zeros, and a
+     * MAAT file of format version 5 on a long whose columns, bytes a column
+     * and loop are the table's.
      *
      * @throws IllegalArgumentException naming the rule the payload breaks
      */
@@ -419,7 +419,8 @@ public final class Dtx7 {
         }
         int[] map = new int[columns];
         long[] constants = new long[columns];
-        List<int[]> found = new ArrayList<>();
+        int[][] slots = new int[live][0];
+        int found = 0;
         int value = p + MAP + columns;
         for (int i = 0; i < columns; i++) {
             int slot = file[p + MAP + i] & 0xFF;
@@ -435,29 +436,25 @@ public final class Dtx7 {
                 value += width;
                 continue;
             }
-            if (slot > found.size()) {
+            if (slot >= live) {
                 throw new IllegalArgumentException("column " + i + " maps to"
-                        + " slot " + slot + ", and the slots are numbered in"
-                        + " the order of their first columns: " + found.size()
-                        + " is the next");
+                        + " slot " + slot + ", and L is " + live);
             }
-            if (slot == found.size()) {
-                found.add(new int[0]);
+            int[] before = slots[slot];
+            if (before.length == 0) {
+                found++;
             }
-            int[] before = found.get(slot);
             if (before.length == GROUP_MOST) {
                 throw new IllegalArgumentException("slot " + slot + " has more"
                         + " than " + GROUP_MOST + " columns");
             }
-            int[] with = Arrays.copyOf(before, before.length + 1);
-            with[before.length] = i;
-            found.set(slot, with);
+            slots[slot] = Arrays.copyOf(before, before.length + 1);
+            slots[slot][before.length] = i;
         }
-        if (found.size() != live) {
-            throw new IllegalArgumentException("the map has " + found.size()
+        if (found != live) {
+            throw new IllegalArgumentException("the map has " + found
                     + " slots, and L is " + live);
         }
-        int[][] slots = found.toArray(int[][]::new);
         int groups = Dtx.getWord(file, p + GROUPS_AT);
         if (groups != groups(slots)) {
             throw new IllegalArgumentException("the map has " + groups(slots)

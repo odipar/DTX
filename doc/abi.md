@@ -726,16 +726,16 @@ At package time the packager checks what no call checks: the header against
 R6, so an `R` at or above 2147483648 fails R6.1 and no row number reads as
 the $FFFFFFFF an advance ends on; under DTX2 that a column's bytes divide by
 `k`, that every data set opens with `$53 $34 $07 k` for the payload's `k`,
-and the rules of section 4; under DTX3 that the map's slots follow the
-column order and number `L`, and that every stream record lies inside the
-payload, in order, A and D on a word; under DTX4 the same of the map, and
-that every stream lies inside the payload, in order, on a long; under DTX7
-the same of the map, that every value table lies inside the payload, in
-order, on a long, with zeros in entry 0, and that the header of the MAAT
-file has the table's length, its loop point and `L` columns; and that the
-image it combines with reads the table's variant, width and unit, and under
-DTX7 its refill and its `N`, and puts the column table where its code ends. It
-fails the package rather than emitting an image that reads wrong.
+and the rules of section 4; under DTX3 that the map has each slot from 0 to
+`L` minus 1 once, and that every stream record lies inside the payload, in
+order, A and D on a word; under DTX4 the same of the map, and that every
+stream lies inside the payload, in order, on a long; under DTX7 that the map
+has each of these slots at least once, that every value table lies inside the
+payload, in order, on a long, with zeros in entry 0, and that the header of
+the MAAT file has the table's length, its loop point and `L` columns; and that
+the image it combines with reads the table's variant, width and unit, and
+under DTX7 its refill and its `N`, and puts the column table where its code
+ends. It fails the package rather than emitting an image that reads wrong.
 
 ---
 

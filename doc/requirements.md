@@ -167,10 +167,10 @@ to R12 require.
 - **R8.3** One ring size `N` for a payload's live columns, which every one
   of them was packed for (R5.4). Each table defines its `N`, so two tables
   read by one reader differ in their rings.
-- **R8.4** A live column's slot is its rank among the live columns. A
-  reader's rings are one size and at a fixed stride by slot, so one pointer
-  arithmetic runs every live column: slot `j`'s value for a row is `j`
-  rings past slot 0's. A constant column has neither ring nor decoder.
+- **R8.4** The live columns have the slots 0 to `L` minus 1, one each, in
+  any order. A reader's rings are one size and at a fixed stride by slot, so
+  one pointer arithmetic runs every live column: slot `j`'s value for a row
+  is `j` rings past slot 0's. A constant column has neither ring nor decoder.
 - **R8.5** The payload maps each column to its slot or marks it constant,
   and has each constant column's value, so a reader reads a row's constant
   columns out of the payload and its live columns out of the rings.

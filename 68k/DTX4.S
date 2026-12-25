@@ -14,8 +14,8 @@
 ; with the table (doc/abi.md 5).
 ;
 ; DTX4 is DTX3's layout with every live column a MAAT stream, and this
-; reader is DTX3.S's with MAAT_wrap.S for its decoder. A live column is a
-; slot, its rank among the live columns: every slot decodes through its
+; reader is DTX3.S's with MAAT_wrap.S for its decoder. The live columns
+; have the slots 0 to L minus 1, in any order: every slot decodes through its
 ; ring; init fills every ring with P rows; and after that one slot is
 ; refilled a row, the one whose turn it is. So a read finds one value in
 ; each ring and never enters a decoder. MAAT_wrap.S, the copy carried into

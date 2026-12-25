@@ -124,12 +124,11 @@ final class Dtx3Test {
     void aPayloadThatBreaksItsRulesIsAnError() {
         byte[] file = Dtx3.write(mixed(), new St4(), 2, 960);
         int p = Example.HEADER;
-        byte[] order = file.clone();
-        order[p + 10] = 0;
-        assertEquals("column 2 maps to slot 0, and the live columns' slots are"
-                + " 0 to L minus one in column order",
+        byte[] twice = file.clone();
+        twice[p + 10] = 0;
+        assertEquals("columns 0 and 2 both map to slot 0",
                 assertThrows(IllegalArgumentException.class,
-                        () -> Dtx3.read(order)).getMessage());
+                        () -> Dtx3.read(twice)).getMessage());
         byte[] many = file.clone();
         Dtx.putWord(many, p + 4, 4);
         assertEquals("L is 0 to C of 3, not 4", assertThrows(

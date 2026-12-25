@@ -239,9 +239,10 @@ bytes (R5.8).
 
 A column whose `R` values are equal is a **constant column**, and the
 payload has its value once. Every other column is a **live column**, packed
-as DTX2 packs a column (2.3). A live column's **slot** is its rank among
-the live columns, the first being slot 0, and `L` is how many there are,
-0 to `C`.
+as DTX2 packs a column (2.3), and `L` is how many there are, 0 to `C`. The
+live columns have the **slots** 0 to `L` minus 1, one each. A writer can
+number them in any order, and a reader refills them in the order of their
+numbers.
 
 | offset | bytes | contains |
 |---|---|---|
@@ -255,10 +256,8 @@ the live columns, the first being slot 0, and `L` is how many there are,
 | .. | 16`L` | a **stream record** a slot, slot 0 first, beginning on a long |
 | .. | .. | each slot's four streams, slot 0's first, each slot's beginning on a long |
 
-The slots follow the column order: a live column's slot is one more than
-the slot of the live column before it. At an `L` of 256 every column is
-live, the map's last byte is slot 255, and the constant values run to zero
-bytes.
+At an `L` of 256 every column is live, $FF in the map is slot 255, and the
+constant values run to zero bytes.
 
 A stream record is four longs, where streams A, B, C and D of its slot
 begin, counted from the payload's first byte. The four are the streams of
@@ -488,12 +487,12 @@ in the same rows may share a slot, as a group.
 | .. | .. | each group's value table, in the same order, each beginning on a long |
 | .. | .. | the MAAT file, beginning on a long, to the end of the payload |
 
-A slot is a column of the MAAT file, and slot `j` is column `j`. The slots
-are numbered in the order of their first columns: the first live column has
-slot 0, and each live column after it has the slot of a live column before it
-or the next number. Where every column is constant, column 0 is a live column
-all the same, so a payload has one slot at least. At an `L` of 256 every
-column is live and the map's last byte is slot 255.
+A slot is a column of the MAAT file, and slot `j` is column `j`. Each number
+from 0 to `L` minus 1 is the slot of at least one live column. A writer can
+number the slots in any order, and a reader refills them in the order of
+their numbers. Where every column is constant, column 0 is a live column all
+the same, so a payload has one slot at least. At an `L` of 256 every column
+is live and $FF in the map is slot 255.
 
 A slot of one column has that column's values. Two to sixteen live columns
 with one slot are a **group**. Its slot has an **index** a row, `W` bytes

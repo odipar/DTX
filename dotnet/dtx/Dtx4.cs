@@ -332,9 +332,9 @@ public static class Dtx4
     /// What a DTX4 to DTX6 payload defines, checked against the rules
     /// SPEC.md 2.5 to 2.7 lay down for it: a period multiple of 1, 2 or 4,
     /// L at most C, under DTX5 and DTX6 a D of 1 to 255, under DTX6 an N of
-    /// 256 and a cap of 0, the slots of the live columns 0 to L minus one
-    /// in column order, and every stream inside the file, in order, on a
-    /// long.
+    /// 256 and a cap of 0, the slots 0 to L minus one for a live column
+    /// each, in any order, and every stream inside the file, in the order of
+    /// the slots, on a long.
     /// </summary>
     /// <exception cref="ArgumentException">naming the rule the payload
     /// breaks</exception>
@@ -375,7 +375,8 @@ public static class Dtx4
         int[] map = new int[columns];
         long[] constants = new long[columns];
         int value = p + map0 + columns;
-        int slot = 0;
+        int[] columnOf = new int[live];
+        int found = 0;
         for (int i = 0; i < columns; i++)
         {
             map[i] = file[p + map0 + i];
@@ -394,16 +395,15 @@ public static class Dtx4
                 constants[i] = v;
                 value += width;
             }
-            else if (map[i] != slot++)
+            else
             {
-                throw new ArgumentException($"column {i} maps to slot {map[i]},"
-                        + " and the live columns' slots are 0 to L minus one in"
-                        + " column order");
+                Dtx3.JoinSlot(columnOf, map[i], i);
+                found++;
             }
         }
-        if (slot != live)
+        if (found != live)
         {
-            throw new ArgumentException($"the map has {slot} live columns, and"
+            throw new ArgumentException($"the map has {found} live columns, and"
                     + $" L is {live}");
         }
         int records = Format.Align(map0 + columns + width * (columns - live), 4);
