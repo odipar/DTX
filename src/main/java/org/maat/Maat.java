@@ -1,5 +1,9 @@
 package org.maat;
 
+import static org.maat.Dmaat.count;
+import static org.maat.Dmaat.error;
+import static org.maat.Dmaat.usage;
+
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Locale;
@@ -73,9 +77,9 @@ public final class Maat {
                               or 4; the ring of -m is at most 256 bytes
                       -cC     Columns: version 5 for 68k/MAAT_rows.S. The input is
                               C columns of one length, one after another. K is 1 or
-                              2 (default 1), a refill of -f is 16 or 32 bytes
-                              (default 16), and without -m the ring is the best one
-                              from 64 to 256 bytes
+                              2 (default 1), a refill of F units is 16 or 32 bytes
+                              (default 16 bytes), and without -m the ring is the
+                              best one from 64 to 256 bytes
                       -rR     Loop: after the last unit, the output continues
                               from unit R, forever
                       -dD     Depth: at most D calls open at once; a span may
@@ -213,10 +217,6 @@ public final class Maat {
         }
     }
 
-    static String count(long count, String one, String many) {
-        return count + " " + (count == 1 ? one : many);
-    }
-
     private static int number(String text, int least) {
         try {
             int value = Integer.parseInt(text);
@@ -227,16 +227,5 @@ public final class Maat {
         } catch (NumberFormatException e) {
             throw error("Invalid parameter value " + text);
         }
-    }
-
-    static RuntimeException error(String message) {
-        System.err.println("Error: " + message);
-        System.exit(1);
-        throw new AssertionError("unreachable");
-    }
-
-    static void usage(String text) {
-        System.err.println(text);
-        System.exit(1);
     }
 }

@@ -46,18 +46,20 @@ Attribution
   odipar/ST4@02f3cc0, so a packaged DTX2 reader contains a decoder. ST4's
   license permits a decompressor to be used freely, on the one condition
   that your documentation indicates that you have used ZX1, via ST4.
-* MAAT, the coding a DTX4 column is packed with, is a separate format
+* MAAT, the coding of the columns of DTX4 to DTX7, is a separate format
   specified at https://github.com/odipar/MAAT and Copyright (c) 2026
   Robbert van Dalen.
 * src/main/java/org/maat and dotnet/maat are carried copies of that
-  repository's Java and C# trees, at odipar/MAAT@5a39c87 and not edited
-  here, so a DTX4 file is written with no packer beside this one. MAAT's
-  license puts its packer under the BSD 3-Clause License, whose terms are
-  below, and its decoder in free use.
-* 68k/MAAT_wrap.S is a carried copy of that repository's file, at
-  odipar/MAAT@5a39c87, so a packaged DTX4 reader contains a decoder.
-  MAAT's license permits a decoder to be used freely, on the one condition
-  that your documentation indicates that you have used MAAT.
+  repository's Java and C# trees, at odipar/MAAT@5d67afd, release go/v0.5.5,
+  and not edited here, so a DTX4 to DTX7 file is written with no packer
+  beside this one. The Go tools have the Go module of the same release in
+  them. MAAT's license puts its packer under the BSD 3-Clause License, whose
+  terms are below, and its decoder in free use.
+* 68k/MAAT_wrap.S, 68k/MAAT_fast.S and 68k/MAAT_rows.S are carried copies of
+  that repository's files, at the same commit, so a packaged DTX4 to DTX7
+  reader contains a decoder. MAAT's license permits a decoder to be used
+  freely, on the one condition that your documentation indicates that you
+  have used MAAT.
 
 BSD 3-Clause License (the carried ST4 compressor)
 ------------------------------------------------
