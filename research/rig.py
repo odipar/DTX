@@ -325,7 +325,7 @@ dtx.DONE = dtx.STACK + 0x10000
 def machine(image, state):
     """The machine of 68k/test/emu with `image` in it."""
     assert len(image) <= ROOM, "an image of %d bytes" % len(image)
-    made = dtx.Machine(image[:0x10000], state)
+    made = dtx.Machine(image[:0x10000], state, dtx.STATE)
     if len(image) > 0x10000:
         made.mu.mem_map(dtx.IMAGE + 0x10000, ROOM - 0x10000)
         made.mu.mem_write(dtx.IMAGE + 0x10000, image[0x10000:])

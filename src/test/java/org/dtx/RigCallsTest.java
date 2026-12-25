@@ -1,5 +1,6 @@
 package org.dtx;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -8,8 +9,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
@@ -19,8 +26,8 @@ import org.junit.jupiter.api.Test;
  *
  * <p>The rig runs the reader under emulation over every variant and every
  * width, and the misaligned access it watches for proves that a word or a
- * long is never at an odd address. It costs minutes, so no build runs
- * it; that left its calls unread, and when the two tools became filters
+ * long is never at an odd address. It costs minutes, so no build ran it
+ * at first; that left its calls unread, and when the two tools became filters
  * (tools.md) the rig went on naming files and stopped at its first table.
  * The check was in the rig and the rig was not run.
  *
@@ -33,8 +40,8 @@ import org.junit.jupiter.api.Test;
  * <p>It also runs the rig whole: every variant and width against the
  * 68000 reader, the round trip from the text to the 68000 and back, several
  * tables in one image, copies at a small ring, and the cells of
- * performance.md the rig counts. The whole run is about an hour of
- * emulation in one process, close to half of it in the tables of DTX6.
+ * performance.md the rig counts. tools.md has the time of that run and the
+ * number of processes at once.
  */
 final class RigCallsTest {
 
@@ -145,28 +152,155 @@ final class RigCallsTest {
                 () -> RIG + " does not reach the tools it runs:\n" + said);
     }
 
+    /** A table that the rig writes while the JVM of the writer warns. */
+    private static final String WARNED = String.join("\n",
+            "import sys",
+            "sys.path.insert(0, '68k/test/emu')",
+            "import test_dtx as rig",
+            "written, said = rig.ran(rig.JAVA + ['org.dtx.Write', '-v1', '-w2'],",
+            "                        b'1,2,3\\n4,5,6\\n')",
+            "assert '[warning]' in said, 'the JVM printed no warning: ' + said",
+            "assert written[:3] == b'DTX', written[:60]",
+            "print('the warning is outside the file')");
+
     /**
-     * The rig run whole, its every check. It packs with the copy of the
-     * packer in this tree: ST4 names a packer beside it for the rig to pack with,
-     * and St4Test reads ST4 too, so the run here leaves it out.
+     * A warning of the JVM stays out of the file a tool writes. The JVM
+     * prints one on standard output by default. The flags here make one on
+     * every machine, since the serial collector compares these two sizes in
+     * each version; the one of two JVMs that start at the same moment comes
+     * on Linux alone. The rig and bin/dtx-run start the JVM with the same
+     * flags.
+     */
+    @Test
+    void aWarningOfTheJvmStaysOutOfTheFile() throws Exception {
+        Assumptions.assumeTrue(onThePath("python3", "-c", "import unicorn"),
+                "no unicorn for python3");
+        ProcessBuilder built = new ProcessBuilder("python3", "-c", WARNED)
+                .directory(Rig.root().toFile()).redirectErrorStream(true);
+        built.environment().put("JDK_JAVA_OPTIONS",
+                "-XX:+UseSerialGC -Xmx64m -XX:MaxNewSize=1g");
+        Process ran = built.start();
+        String said = new String(ran.getInputStream().readAllBytes(),
+                StandardCharsets.UTF_8);
+        assertTrue(ran.waitFor() == 0
+                && said.contains("the warning is outside the file"), said);
+        String run = Files.readString(Rig.root().resolve("bin/dtx-run"));
+        for (String flag : List.of("-XX:-UsePerfData", "-Xlog:disable",
+                "-Xlog:all=warning:stderr")) {
+            assertTrue(rig().contains('"' + flag + '"'), RIG + " lacks " + flag);
+            assertTrue(run.contains(" " + flag), "bin/dtx-run lacks " + flag);
+        }
+    }
+
+    /** The parts a whole run of the rig is dealt into, a process each. */
+    private static final int PARTS = 16;
+
+    /**
+     * The parts one run of the test makes: every part, or under a shard
+     * {@code k/n} each part whose number is k modulo n. The property
+     * {@code rig.shard} is the shard, which a job of
+     * .github/workflows/test.yml sets.
+     */
+    private static List<Integer> parts(@Nullable String shard) {
+        String[] of = (shard == null ? "0/1" : shard).split("/");
+        int k = Integer.parseInt(of[0]);
+        int n = Integer.parseInt(of[1]);
+        List<Integer> parts = IntStream.range(0, PARTS).filter(i -> i % n == k)
+                .boxed().toList();
+        assertTrue(!parts.isEmpty(), () -> "the shard " + shard + " is empty");
+        return parts;
+    }
+
+    /** One part of the rig run, its line with the time printed, and its
+     *  output where it fails: an empty text is a part that passes. It packs
+     *  with the copy of the packer in this tree: ST4 names a packer beside
+     *  it for the rig to pack with, and St4Test reads ST4 too, so the run
+     *  here leaves it out. */
+    private static String failure(int k) throws IOException, InterruptedException {
+        String part = k + "/" + PARTS;
+        ProcessBuilder build = new ProcessBuilder("python3", RIG.toString(),
+                "-part", part).directory(Rig.root().toFile())
+                .redirectErrorStream(true);
+        build.environment().remove("ST4");
+        Process ran = build.start();
+        String said = new String(ran.getInputStream().readAllBytes(),
+                StandardCharsets.UTF_8);
+        int exit = ran.waitFor();
+        Matcher line = Pattern.compile("(?m)^part " + part + ": .*").matcher(said);
+        boolean whole = line.find();
+        if (whole) {
+            System.out.println("rig: " + line.group());
+        }
+        return exit == 0 && whole && said.contains("every check passed")
+                ? "" : "-part " + part + ", exit " + exit + ":\n" + said;
+    }
+
+    /**
+     * The rig run whole, its every check, in {@link #PARTS} parts: as many
+     * at once as the machine has processors, or as the property
+     * {@code rig.parallel} sets.
      *
      * <p>Skipped where python3, Unicorn or rmac is absent, which bin/suite
      * requires.
      */
     @Test
-    void theRigPassesEveryCheckWhole() throws Exception {
+    void theRigPassesEveryCheckInParts() throws Exception {
         Assumptions.assumeTrue(onThePath("python3", "-c", "import unicorn"),
                 "no unicorn for python3");
         Assumptions.assumeTrue(onThePath(Rig.rmac(), "-v"), "no rmac at " + Rig.rmac());
-        ProcessBuilder build = new ProcessBuilder("python3", RIG.toString())
-                .directory(Rig.root().toFile())
-                .redirectErrorStream(true);
-        build.environment().remove("ST4");
-        Path out = Files.createTempFile("dtx-rig", ".txt");
-        Process ran = build.redirectOutput(out.toFile()).start();
-        int exit = ran.waitFor();
-        String said = Files.readString(out, StandardCharsets.UTF_8);
-        assertTrue(exit == 0 && said.contains("every check passed"),
-                () -> RIG + " fails a check:\n" + said);
+        List<Callable<String>> runs = new ArrayList<>();
+        for (int k : parts(System.getProperty("rig.shard"))) {
+            runs.add(() -> failure(k));
+        }
+        int atOnce = Integer.parseInt(System.getProperty("rig.parallel",
+                "" + Runtime.getRuntime().availableProcessors()));
+        StringBuilder failed = new StringBuilder();
+        try (ExecutorService pool = Executors.newFixedThreadPool(atOnce)) {
+            for (Future<String> run : pool.invokeAll(runs)) {
+                failed.append(run.get());
+            }
+        }
+        assertTrue(failed.isEmpty(), () -> RIG + " fails a check:\n" + failed);
+    }
+
+    /** The deal of the rig's calls into parts: every part has a call, and
+     *  the parts together are every call once. */
+    private static final String DEAL = String.join("\n",
+            "import sys",
+            "sys.path.insert(0, '68k/test/emu')",
+            "import test_dtx as rig",
+            "parts = [rig.part(k, " + PARTS + ") for k in range(" + PARTS + ")]",
+            "assert all(parts), 'an empty part: %s' % parts",
+            "whole = range(len(list(rig.calls())))",
+            "assert sorted(sum(parts, [])) == list(whole), parts",
+            "print('every call is in one part')");
+
+    /** Skipped where python3 or Unicorn is absent, as the calls above. */
+    @Test
+    void thePartsOfTheRigAreEveryCallOnce() throws Exception {
+        Assumptions.assumeTrue(onThePath("python3", "-c", "import unicorn"),
+                "no unicorn for python3");
+        String said = Rig.run(List.of("python3", "-c", DEAL));
+        assertTrue(said.contains("every call is in one part"), said);
+    }
+
+    /** The jobs of the workflow: the shards are every part once, and one job
+     *  runs every other test. */
+    @Test
+    void theJobsOfTheWorkflowRunEveryPartOnce() throws IOException {
+        String workflow = Files.readString(Rig.root()
+                .resolve(".github/workflows/test.yml"));
+        String test = "RigCallsTest#theRigPassesEveryCheckInParts";
+        assertTrue(workflow.contains("- '-Dtest=!" + test + "'\n")
+                && workflow.contains("run: bin/suite ${{ matrix.run }}\n"),
+                "the workflow lacks the job of every test but " + test);
+        Matcher shard = Pattern.compile("- '-Dtest=" + test
+                + " -Drig\\.shard=(\\d+/\\d+)'\n").matcher(workflow);
+        List<Integer> parts = new ArrayList<>();
+        while (shard.find()) {
+            parts.addAll(parts(shard.group(1)));
+        }
+        assertEquals(parts(null), parts.stream().sorted().toList(),
+                "the parts the jobs of the workflow run");
     }
 }
