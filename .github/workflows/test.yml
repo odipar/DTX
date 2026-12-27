@@ -1,5 +1,11 @@
-# The Java suite, run by hand. The Python rig is outside
-# it, since it needs an emulator and unicorn; doc/tools.md has it.
+# The whole test in parallel jobs, run by hand:
+#
+# - suite: the Java suite, without the test that runs the rig whole
+# - rig: the rig 68k/test/emu/test_dtx.py, which runs the 68000 readers
+#   under emulation, in five jobs that share its checks
+#
+# doc/tools.md has both. The rig is most of the work: 43 of the 44 minutes
+# when one job ran everything in one process.
 name: test
 
 # Off by default: no push and no pull request starts it. A caller starts
@@ -8,35 +14,17 @@ on:
   workflow_dispatch:
 
 jobs:
-  maven:
+  suite:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          # the service for Temurin is offline since 24 December 2026
-          distribution: zulu
-          java-version: '23'
-          cache: maven
+      - uses: ./.github/actions/setup
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26'
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      # The build assembles the 68000 sources at process-classes, the one
-      # step rmac is needed for (pom.xml). The version is pinned: Blobs
-      # writes the images under go/image/data and BlobTest reads them
-      # against a fresh assembly, so another rmac is another set of bytes.
-      - name: rmac 2.4.3
-        run: |
-          curl -fsSL -o /tmp/rmac.zip \
-            https://rmac.is-slick.com/static/rmac-2.4.3-lin-x64.zip
-          unzip -j -o /tmp/rmac.zip -d /tmp/rmac
-          sudo install -m 755 /tmp/rmac/rmac /usr/local/bin/rmac
-      # RigCallsTest drives the 68000 reader under emulation and skips
-      # where unicorn is absent.
-      - run: python3 -m pip install --quiet unicorn
       # St4Test reads the copy of the packer in this tree against the
       # real one, and skips where no executable is at $ST4 or on the
       # path. ST4 is built at the release go.mod requires, read from
@@ -59,4 +47,20 @@ jobs:
       # the skipping tests need, runs the suite and ends with 1 where the
       # count is above 0; a caller runs the same script here.
       - name: the suite, and no skip
-        run: bin/suite
+        run: bin/suite '-Dtest=!RigCallsTest#theRigPassesEveryCheckWhole'
+
+  # Part K of 5 has the checks K, K + 5, K + 10 and so on. The five longest
+  # checks are next to one another, so each job has one of them.
+  rig:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: the classes and the images
+        run: mvn -B --no-transfer-progress -q process-classes
+      - name: part ${{ matrix.part }} of 5
+        run: python3 68k/test/emu/test_dtx.py -j4 -part${{ matrix.part }}/5

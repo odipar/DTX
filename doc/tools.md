@@ -403,14 +403,15 @@ which `ParityTest` checks.
 
 ## The rigs
 
-`.github/workflows/test.yml` runs `bin/suite` on a GitHub runner, with
-Go, the .NET SDK, rmac 2.4.3 and ST4's packer on it so that no check
-skips: the parity check of the three trees reads the first three, and
-`St4Test` reads the copy of the packer here against the real one. No
-push starts it: a caller starts it from the Actions tab or by `gh
-workflow run test.yml`. `RigCallsTest` runs the rig below whole within
-that suite, about an hour, with `ST4` left out of its environment
-so that it packs with the carried packer; it runs by hand as well.
+`.github/workflows/test.yml` runs the whole test on GitHub in six jobs at
+the same time. The job `suite` runs `bin/suite` without the test that runs
+the rig whole, with Go, the .NET SDK, rmac 2.4.3 and ST4's packer on the
+runner so that no check skips: the parity check of the three trees reads the
+first three, and `St4Test` reads the copy of the packer here against the
+real one. The five jobs `rig` share the checks of the rig below, with `ST4`
+absent so that it packs with the carried packer. No push starts the
+workflow: a caller starts it from the Actions tab or by `gh workflow run
+test.yml`.
 
 `bin/suite [maven argument ...]` runs that suite on the caller's machine.
 A skipped test is a check that did not run, so the script requires go and
@@ -422,12 +423,15 @@ the message names it: another release of that packer is another set of
 bytes.
 
 ```
-python3 68k/test/emu/test_dtx.py
+python3 68k/test/emu/test_dtx.py [-jN] [-partK/M]
 ```
 
 It needs `mvn compile`, [rmac](http://rmac.is-slick.com) on the path or at
 `$RMAC`, and `pip install unicorn`. `$ST4` names a packer to pack with
-instead of the carried one. Three kinds of check:
+instead of the carried one. The whole rig is about an hour of work for one
+process. With `-jN`, N processes share its checks, and `RigCallsTest` runs it
+with up to four. With `-partK/M` a run makes the checks K, K + M, K + 2M and
+so on, for M computers. Three kinds of check:
 
 **The calls.** Every table of a corpus packaged at each variant and run on
 a plain 68000 under emulation: every row through advance and read, a jump
