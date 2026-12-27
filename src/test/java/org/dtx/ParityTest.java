@@ -302,7 +302,11 @@ class ParityTest {
                 List.of("-v7", "-w1", "-pairs"),
                 List.of("-v7", "-w2", "-k2", "-r100", "-f32", "-pairs"),
                 List.of("-v7", "-w1", "-m96", "-g1+3,2+4", "-pairs"),
-                List.of("-v7", "-w1", "-m160", "-pairs"))) {
+                List.of("-v7", "-w1", "-m160", "-pairs"),
+                List.of("-v7", "-w1", "-extra10"),
+                List.of("-v7", "-w2", "-r100", "-g1+3", "-busy900,0,5,1400"),
+                List.of("-v7", "-w4", "-k2", "-pairs", "-extra50",
+                        "-busy9,2000,31"))) {
             same(argv.toString(), each("write", mixed, argv, "w"));
         }
         same("DTX7, every column constant", each("write", constant,

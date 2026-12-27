@@ -24,7 +24,8 @@ public static class Help
 
     public const string Write =
               "dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]\n"
-            + "          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-text]\n"
+            + "          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-extraN]\n"
+            + "          [-busyN,N,...] [-text]\n"
             + "\n"
             + "Writes the table on standard input to standard output. The input is a DTX\n"
             + "file of any variant, or comma separated text; the output is a DTX file of\n"
@@ -61,6 +62,13 @@ public static class Help
             + "               ring found without -m is the one of the least price\n"
             + "               with the bytes of the state block in it (one ring a\n"
             + "               page, and the least price of the file)\n"
+            + "  -extraN      DTX7: a shorter longest advance, for streams that are\n"
+            + "               at most N thousandths longer, 0 to 1000 (0)\n"
+            + "  -busyN,N,... DTX7: the cycles of the player in each row beside the\n"
+            + "               advance, over again from the first where the table has\n"
+            + "               more rows: the writer selects the order of the slots\n"
+            + "               for the shortest longest row (none, and the slots in\n"
+            + "               the order of the columns)\n"
             + "  -text        writes the table as comma separated text\n"
             + "  -help        this text\n"
             + "\n"

@@ -136,6 +136,44 @@ final class Dtx7Test {
         }
     }
 
+    /**
+     * With {@code extra} and {@code busy} the streams are at most so many
+     * thousandths longer, and the slots are in the order of MAAT's packer, the
+     * value tables with them.
+     */
+    @Test
+    void aSlotIsInTheOrderOfThePlayersCycles() {
+        int[] busy = new int[320];
+        Arrays.setAll(busy, r -> r * 7919 % 13 * 100);
+        int moved = 0;
+        for (int width : new int[] {1, 2, 4}) {
+            for (int repeat : new int[] {320, 300, 0}) {
+                Table table = columns(320, repeat, width);
+                Dtx7.Options o = O.at(1, 128, 0).withGroups(GROUPS);
+                Dtx7.Payload before = written(table, o);
+                Dtx7.Payload after = written(table, o.withExtra(30, busy));
+                int head = 20 + 4 * after.live(); // of a MAAT file
+                String at = "w" + width + " RR " + repeat;
+                assertEquals(before.live(), after.live(), at + ": L");
+                assertTrue((after.rows().bytes().length - head) * 1000
+                        <= (before.rows().bytes().length - head) * 1030, at);
+                int[] first = Arrays.stream(after.slots())
+                        .mapToInt(slot -> slot[0]).toArray();
+                int[] sorted = first.clone();
+                Arrays.sort(sorted);
+                moved += Arrays.equals(first, sorted) ? 0 : 1;
+            }
+        }
+        assertTrue(moved >= 5, moved + " of 9 tables in another order");
+        Table table = columns(320, 320, 1);
+        for (Dtx7.Options wrong : List.of(O.withExtra(-1, null),
+                O.withExtra(1001, null), O.withExtra(0, new int[319]),
+                O.withExtra(0, new int[0]))) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> Dtx7.write(table, wrong));
+        }
+    }
+
     @Test
     void theRefillIs16BytesWhereTheSlotsFitItAnd32Above() {
         for (int[] c : new int[][] {{16, 1, 16}, {17, 1, 32}, {8, 2, 16},

@@ -73,6 +73,14 @@ from unicorn.m68k_const import (
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 CLASSES = os.path.join(ROOT, "target", "classes")
+# The JVM prints a warning on standard output, in front of the file a tool
+# writes there. The two -Xlog flags send it to standard error. One warning
+# comes from the parts of this rig that run at once: on Linux a JVM locks the
+# file of the counters of every other JVM while it starts, and one that has
+# just made its file finds it locked. -XX:-UsePerfData leaves that file out.
+# bin/dtx-run has the same flags.
+JAVA = ["java", "-XX:-UsePerfData", "-Xlog:disable",
+        "-Xlog:all=warning:stderr", "-cp", CLASSES]
 RMAC = os.environ.get("RMAC", "rmac")
 ST4 = os.environ.get("ST4")
 
@@ -186,6 +194,10 @@ def csv_rows(csv, width=None):
 def ran(argv, stdin=None):
     """One tool, and both streams back: the file on standard output and the
     report on standard error."""
+    # A machine and its hooks refer to one another, so a collection alone
+    # frees it. macOS starts a tool as a copy of this process, and the copy
+    # costs 15 ms more for every machine left in it.
+    gc.collect()
     done = subprocess.run(argv, input=stdin, capture_output=True)
     if done.returncode != 0:
         raise SystemExit("%s reported %s%s" % (argv[0],
@@ -201,29 +213,25 @@ def run(argv, stdin=None):
     on standard input and writes the file on standard output, with the report
     on standard error. So the rig hands it bytes and reads bytes.
     """
-    done = subprocess.run(argv, input=stdin, capture_output=True)
-    if done.returncode != 0:
-        raise SystemExit("%s reported %s%s" % (argv[0],
-                                           done.stdout.decode(errors="replace"),
-                                           done.stderr.decode(errors="replace")))
-    return done.stdout
+    return ran(argv, stdin)[0]
 
 
 def write_table(csv, variant, width=None, repeat=None, unit=1, ring=960,
                 copies=False, cap=0, depth=None, multiple=1, refill=0,
-                groups="", pairs=False, order=()):
+                groups="", pairs=False, order=(), extra=0, busy=()):
     """A .dtx file of `csv`, through the Java writer. Under DTX3 to DTX6
     `multiple` is the period multiple: P is the smallest period of at least
     it times C (abi.md 4). Under DTX7 `pairs` packs for two rings a page,
     `refill` is F, the bytes of a refill, and `groups` are the columns
-    that share a slot, and a refill or a ring of 0 is the writer's. `order`
-    is the live columns in the order of their slots, and without it the
-    writer numbers them."""
+    that share a slot, and a refill or a ring of 0 is the writer's. `extra`
+    is the thousandths a shorter longest advance may add, and `busy` the
+    cycles of the player in each row. `order` is the live columns in the
+    order of their slots, and without it the writer numbers them."""
     if order:
         return in_order(order, csv, groups, lambda csv, groups: write_table(
             csv, variant, width, repeat, unit, ring, copies, cap, depth,
             multiple, refill, groups, pairs))
-    argv = ["java", "-cp", CLASSES, "org.dtx.Write", "-v%d" % variant]
+    argv = JAVA + ["org.dtx.Write", "-v%d" % variant]
     if width:
         argv.append("-w%d" % width)
     if repeat is not None:
@@ -240,6 +248,10 @@ def write_table(csv, variant, width=None, repeat=None, unit=1, ring=960,
         argv.append("-g" + groups)
     if pairs:
         argv.append("-pairs")
+    if extra:
+        argv.append("-extra%d" % extra)
+    if busy:
+        argv.append("-busy" + ",".join(map(str, busy)))
     if variant in (3, 4, 5, 6) and multiple != 1:
         argv.append("-period%d" % multiple)
     if variant in (2, 3):
@@ -290,22 +302,24 @@ def package(blob):
     figures, for the listing's symbol table alone: the rig counts the decoder's
     calls at ST4_resume's address in it.
     """
-    work = tempfile.mkdtemp(prefix="dtx68")
-    lst = os.path.join(work, "t.lst")
     # No -copies: the payload defines it (R5.10), so the packager reads
     # which decoder the table needs out of the file. The packager is a
     # filter too, so the image and the figures come back on standard
     # output and the rig writes the figures where rmac includes them from.
-    image = run(["java", "-cp", CLASSES, "org.dtx.Packager"], blob)
-    figures = run(["java", "-cp", CLASSES, "org.dtx.Packager", "-s"], blob)
-    with open(os.path.join(work, "DTX_table.i"), "wb") as f:
-        f.write(figures)
-    run([RMAC, "-m68000", "-fr", "+o3", "-i" + work,
-         "-i" + os.path.join(ROOT, "68k"), "-l*" + lst,
-         "-o", os.path.join(work, "code.bin"),
-         os.path.join(ROOT, "68k", "DTX%d.S" % blob[3])])
+    image = run(JAVA + ["org.dtx.Packager"], blob)
+    figures = run(JAVA + ["org.dtx.Packager", "-s"], blob)
+    with tempfile.TemporaryDirectory(prefix="dtx68") as work:
+        with open(os.path.join(work, "DTX_table.i"), "wb") as f:
+            f.write(figures)
+        run([RMAC, "-m68000", "-fr", "+o3", "-i" + work,
+             "-i" + os.path.join(ROOT, "68k"),
+             "-l*" + os.path.join(work, "t.lst"),
+             "-o", os.path.join(work, "code.bin"),
+             os.path.join(ROOT, "68k", "DTX%d.S" % blob[3])])
+        with open(os.path.join(work, "t.lst")) as f:
+            listing = f.readlines()
     at = {}
-    for line in open(lst):
+    for line in listing:
         # rmac lays its symbol table in as many columns as the page fits,
         # so a line has one name, address and kind or several.
         cell = line.split()
@@ -327,7 +341,7 @@ def paired(*blobs):
         for name, blob in zip(names, blobs):
             with open(name, "wb") as f:
                 f.write(blob)
-        return run(["java", "-cp", CLASSES, "org.dtx.Packager", "-pairs"]
+        return run(JAVA + ["org.dtx.Packager", "-pairs"]
                    + names)
 
 
@@ -427,14 +441,18 @@ class Machine:
         # A write into the state block's region outside the bytes the format
         # block records is a reader that runs past its state block.
         self.outside = []
-        self.mu.hook_add(UC_HOOK_MEM_WRITE, self._inside, begin=STATE,
-                         end=STACK - 1)
+        # The guard of the variant's stacks reads the writes into that region
+        # too, where guard_stacks or guard_parts set one.
+        self.stacks = None
         # A 68000 raises an address error on a word or long at an odd
         # address, and Unicorn's model does not: it reads and writes the
         # bytes. So the rig watches every access itself, and a misaligned one
         # is a fault here as it is on the hardware.
         self.misaligned = []
-        self.mu.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, self._aligned)
+        # A hook costs as much as twenty instructions, so an access runs one,
+        # and _written makes the three checks of a write.
+        self.mu.hook_add(UC_HOOK_MEM_READ, self._aligned)
+        self.mu.hook_add(UC_HOOK_MEM_WRITE, self._written)
         # every call runs until the pc reaches DONE, the return address the
         # rig pushes
         self.seed()
@@ -443,9 +461,14 @@ class Machine:
         if size > 1 and address & 1:
             self.misaligned.append((mu.reg_read(UC_M68K_REG_PC), address, size))
 
-    def _inside(self, mu, access, address, size, value, data):
+    def _written(self, mu, access, address, size, value, data):
+        self._aligned(mu, access, address, size, value, data)
+        if not STATE <= address < STACK:
+            return
         if address < self.base or address + size > self.base + self.state_bytes:
             self.outside.append((mu.reg_read(UC_M68K_REG_PC), address, size))
+        if self.stacks:
+            self.stacks(mu, address, size)
 
     def seed(self):
         self.mu.mem_write(STATE, b"\x00" * max(0x1000, self.state_bytes + 0x100))
@@ -525,10 +548,10 @@ class Machine:
             for at, past in rings[j], (states[j][1] - 8 * depth, states[j][1]):
                 slot_of[at - base:past - base] = [j] * (past - at)
 
-        def write(mu, access, address, length, value, data):
+        def write(mu, address, length):
             at = address - base
             if not 0 <= at <= self.state_bytes - length:
-                return                  # _inside has it
+                return                  # _written has it
             if not part_of[at] or part_of[at] != part_of[at + length - 1]:
                 stray.append((mu.reg_read(UC_M68K_REG_PC), address,
                               "outside the parts of the state block"))
@@ -542,8 +565,7 @@ class Machine:
             if states[slot][0] <= address < states[slot][1]:
                 deepest[0] = max(deepest[0],
                                  (states[slot][1] - address + 7) // 8)
-        self.mu.hook_add(UC_HOOK_MEM_WRITE, write, begin=STATE,
-                         end=STACK - 1)
+        self.stacks = write
         return deepest, stray
 
     def guard(self, image, header_at):
@@ -566,19 +588,30 @@ class Machine:
         the rings begin at the next boundary of 256, from the block's +24.
         What comes back is the most calls a slot had open, and every write
         outside the slot's stack, a slot of depth 0 included."""
-        deepest, stray = [0], []
+        deepest, stray, laid = [0], [], []
         base = self.base
 
-        def write(mu, access, address, size, value, data):
-            def long(at):
-                return struct.unpack(">I", mu.mem_read(base + at, 4))[0]
-            live = struct.unpack(">H", mu.mem_read(base + 22, 2))[0]
-            depths = mu.mem_read(long(16) + 4 * live, live)
+        def long(at):
+            return struct.unpack(">I", self.mu.mem_read(base + at, 4))[0]
+
+        def layout():
+            live = struct.unpack(">H", self.mu.mem_read(base + 22, 2))[0]
+            depths = self.mu.mem_read(long(16) + 4 * live, live)
             below = [0]
             for d in depths:
                 below.append(below[-1] + 4 * d)
-            rings = base + (long(24) if variant == 6
-                            else 72 + 48 * (live + 1) + below[-1])
+            return below, base + (long(24) if variant == 6
+                                  else 72 + 48 * (live + 1) + below[-1])
+
+        def write(mu, address, size):
+            # The layout comes out of the block's +16 to +27 and of the image,
+            # which init alone writes (abi.md 7, item 6). So it is read again
+            # after a write to those bytes of the block.
+            if not laid:
+                laid.extend(layout())
+            below, rings = laid
+            if address < base + 28 and address + size > base + 16:
+                laid.clear()
             if not rings - below[-1] <= address < rings:
                 return
             slot = (long(56) - (base + 72)) // 48
@@ -588,8 +621,7 @@ class Machine:
                 stray.append((mu.reg_read(UC_M68K_REG_PC), address,
                               "outside the stack of slot %d" % slot))
             deepest[0] = max(deepest[0], (end - address + 3) // 4)
-        self.mu.hook_add(UC_HOOK_MEM_WRITE, write, begin=STATE,
-                         end=STACK - 1)
+        self.stacks = write
         return deepest, stray
 
     def count(self, at):
@@ -694,20 +726,22 @@ def again_paired(play, *args, **keywords):
 
 def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
           cap=0, depth=None, nests=False, multiple=1, refill=0, groups="",
-          pairs=False, order=()):
+          pairs=False, order=(), extra=0, busy=()):
     """Every call of one image against the rows of the text. Under DTX5
     to DTX7 `nests` requires a slot to open two calls at once at least, so
     the table reaches the stacks. A DTX7 table at a ring of at most 128
     bytes, or at the writer's, is packed and read a second time with `pairs`:
     with two rings a page. `order` is the live columns in the order of their
-    slots, where that is not the writer's."""
+    slots, where that is not the writer's. `extra` and `busy` are those of
+    write_table."""
     if variant == 7 and ring <= 128 and not pairs:
         again_paired(check, name, csv, 7, width, repeat, unit, ring,
                      depth=depth, nests=nests, refill=refill, groups=groups,
-                     order=order)
+                     order=order, extra=extra, busy=busy)
     blob = write_table(csv, variant, width, repeat, unit, ring, cap=cap,
                        depth=depth, multiple=multiple, refill=refill,
-                       groups=groups, pairs=pairs, order=order)
+                       groups=groups, pairs=pairs, order=order, extra=extra,
+                       busy=busy)
     if variant >= 2:
         # The table is the same under every variant (R1.3), so what a row
         # is, is read out of the plain file, by the reader in this rig.
@@ -900,16 +934,16 @@ def package_many(blobs):
     """One image of several tables, and where each table's header is in
     it. The packager prints a line a table past the first, and the offsets
     come off those lines: a caller of DTX_init reads them the same way."""
-    work = tempfile.mkdtemp(prefix="dtx68")
-    names = []
-    for i, blob in enumerate(blobs):
-        src = os.path.join(work, "t%d.dtx" % i)
-        with open(src, "wb") as f:
-            f.write(blob)
-        names.append(src)
-    # Several tables are named, one is standard input (doc/tools.md), and
-    # the image comes back on standard output with the report beside it.
-    image, said = ran(["java", "-cp", CLASSES, "org.dtx.Packager"] + names)
+    with tempfile.TemporaryDirectory(prefix="dtx68") as work:
+        names = []
+        for i, blob in enumerate(blobs):
+            src = os.path.join(work, "t%d.dtx" % i)
+            with open(src, "wb") as f:
+                f.write(blob)
+            names.append(src)
+        # Several tables are named, one is standard input (doc/tools.md), and
+        # the image comes back on standard output with the report beside it.
+        image, said = ran(JAVA + ["org.dtx.Packager"] + names)
     at = [None] * len(blobs)
     for line in said.splitlines():
         m = re.search(r"table (\d+) at image\+(\d+)", line)
@@ -1462,6 +1496,39 @@ ROWS7 = [
     ("k of 1, W of 4, a refill of 32", numbers(96, 10), 4, 40, 1, 64, 32, "",
      None, False),
 ]
+
+
+# Tables of DTX7 packed for a short longest row: a name, the text, the width,
+# RR, k, N, F and the groups, then the thousandths of -extra and the cycles of
+# -busy. All but the last two have their slots in another order for it.
+SHORT7 = [
+    ("seventeen slots, in another order", numbers(64, 17), 1, None, 1, 0, 16,
+     "", 0, (100, 1500, 0, 700)),
+    ("forty slots, repeating", numbers(64, 40), 1, 10, 1, 0, 32, "", 50,
+     (100, 1500, 0, 700, 20)),
+    ("k of 2, W of 2, a refill of 32", numbers(96, 20), 2, 40, 2, 96, 32, "",
+     50, (100, 1500, 0, 700, 20)),
+    ("two groups, repeating", together(200), 1, 72, 1, 0, 0, "0+1,3+4+5", 0,
+     (100, 1500, 0, 700)),
+    ("calls inside calls, repeating", nested(True), 1, 100, 1, 64, 0, "", 30,
+     ()),
+    ("W of 4, a refill of 32", numbers(96, 10), 4, 40, 1, 64, 32, "", 30, ()),
+]
+
+
+def shorter(name, csv, width, repeat, unit, ring, refill, groups, extra,
+            busy):
+    """check() of a table packed with -extra and -busy: another file than the
+    one without them, and at most `extra` thousandths longer."""
+    plain = write_table(csv, 7, width, repeat, unit, ring, refill=refill,
+                        groups=groups)
+    short = write_table(csv, 7, width, repeat, unit, ring, refill=refill,
+                        groups=groups, extra=extra, busy=busy)
+    assert short != plain, "the file is the one without -extra and -busy"
+    assert len(short) * 1000 <= len(plain) * (1000 + extra), \
+        "%d bytes, and %d without -extra%d" % (len(short), len(plain), extra)
+    check(name, csv, 7, width, repeat, unit, ring, refill=refill,
+          groups=groups, extra=extra, busy=busy)
 
 
 # Tables of DTX7 read with the state block at 64 addresses: a name, the text,
@@ -2312,6 +2379,9 @@ def checks():
                partial(check, name, csv, 7, width, repeat, unit, ring,
                        depth=depth, nests=nests, refill=refill,
                        groups=groups))
+    for one in SHORT7:
+        yield ("DTX7, packed for a short longest row", one[0],
+               partial(shorter, *one))
     for name, csv, unit, ring, refill in PLACES7:
         yield ("DTX7, the state block at 64 addresses, 4 bytes apart", name,
                partial(at_64_addresses, name, csv, unit, ring, refill))

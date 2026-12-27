@@ -5,7 +5,8 @@
 // doc/tools.md defines the tool.
 //
 //	dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-//	          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-text]
+//	          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-extraN]
+//	          [-busyN,N,...] [-text]
 package main
 
 import (
@@ -26,7 +27,8 @@ import (
 // parentheses, examples, and the section of doc/tools.md that describes the
 // tool. The Java and C# trees print the same text.
 const help = `dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-text]
+          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-extraN]
+          [-busyN,N,...] [-text]
 
 Writes the table on standard input to standard output. The input is a DTX
 file of any variant, or comma separated text; the output is a DTX file of
@@ -63,6 +65,13 @@ variant V, or comma separated text under -text.
                ring found without -m is the one of the least price
                with the bytes of the state block in it (one ring a
                page, and the least price of the file)
+  -extraN      DTX7: a shorter longest advance, for streams that are
+               at most N thousandths longer, 0 to 1000 (0)
+  -busyN,N,... DTX7: the cycles of the player in each row beside the
+               advance, over again from the first where the table has
+               more rows: the writer selects the order of the slots
+               for the shortest longest row (none, and the slots in
+               the order of the columns)
   -text        writes the table as comma separated text
   -help        this text
 
@@ -147,6 +156,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	cap, depth, multiple, refill := 0, dtx.DepthDtx5, 1, 0
 	var groups [][]int
 	pairs, toText := false, false
+	extra, busy := 0, []int(nil)
 	for _, arg := range args {
 		var err error
 		switch {
@@ -185,6 +195,12 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		case strings.HasPrefix(arg, "-f"):
 			// DTX7: the bytes of a refill
 			refill, err = strconv.Atoi(arg[2:])
+		case strings.HasPrefix(arg, "-extra"):
+			// DTX7: the thousandths a shorter longest advance may add
+			extra, err = strconv.Atoi(arg[6:])
+		case strings.HasPrefix(arg, "-busy"):
+			// DTX7: the cycles of the player in each row
+			busy, err = readBusy(arg[5:])
 		case strings.HasPrefix(arg, "-g"):
 			// DTX7: the columns that share a slot
 			groups, err = readGroups(arg[2:])
@@ -284,6 +300,18 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		return misuse("-g: groups go with DTX7")
 	} else if pairs {
 		return misuse("-pairs: two rings a page go with DTX7")
+	} else if extra != 0 {
+		return misuse(fmt.Sprintf("-extra%d: a shorter longest advance goes"+
+			" with DTX7", extra))
+	} else if busy != nil {
+		return misuse("-busy: the cycles of the player go with DTX7")
+	}
+	if busy != nil {
+		rows := make([]int, table.Rows())
+		for r := range rows {
+			rows[r] = busy[r%len(busy)]
+		}
+		busy = rows
 	}
 	var written []byte
 	if toText {
@@ -328,7 +356,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		case dtx.DTX7:
 			written, err = dtx.WriteDtx7(table, dtx.OptionsDtx7{Unit: unit,
 				Ring: ring, Refill: refill, Depth: depth, Groups: groups,
-				Pairs: pairs})
+				Pairs: pairs, Extra: extra, Busy: busy})
 		default:
 			return fmt.Errorf("the variant is 0 to 7, not %d", variant)
 		}
@@ -380,6 +408,19 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		" RR=%d%s\n", kind, len(written), table.Rows(),
 		table.Columns(), table.Width(), table.Repeat(), packing)
 	return nil
+}
+
+// readBusy returns the numbers -busy lists, joined by a comma.
+func readBusy(given string) ([]int, error) {
+	var out []int
+	for _, one := range strings.Split(given, ",") {
+		cycles, err := strconv.Atoi(one)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, cycles)
+	}
+	return out, nil
 }
 
 // readGroups returns the groups -g lists: the columns of each joined by +,

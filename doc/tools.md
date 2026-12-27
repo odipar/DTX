@@ -48,6 +48,7 @@ bin/dtx-write -v3 -m240 -copies < in.csv > out.dtx
 bin/dtx-write -v4 -m240 -t3 < in.csv > out.dtx
 bin/dtx-write -v7 -g0+1,2+3 < in.csv > out.dtx
 bin/dtx-write -v7 -pairs < in.csv > out.dtx
+bin/dtx-write -v7 -extra10 < in.csv > out.dtx
 bin/dtx-write -k2 -copies < in.dtx > out.dtx
 bin/dtx-write -text < in.dtx > out.csv
 ```
@@ -72,24 +73,26 @@ file with the copy of MAAT.
 | `-fF` | under DTX7, the bytes of a refill: 16 or 32 (R12.4). The default is 16 where `L` times the width is at most 16, and 32 above |
 | `-gGROUPS` | under DTX7, the groups of columns behind one slot (R12.2): the columns of a group joined by `+`, and the groups by a comma, as `-g0+1,2+3+4`. The default is a slot a live column |
 | `-pairs` | under DTX7, pack for two rings in a page of 256 bytes, the image of `dtx-package -pairs`. The default is one ring a page |
+| `-extraN` | under DTX7, a shorter longest advance: the streams are at most N thousandths longer than without the flag, 0 to 1000. The default is 0 |
+| `-busyN,N,...` | under DTX7, the cycles of the player in each row beside the advance to it, 0 to 1,000,000 each, and over again from the first where the table has more rows: the writer selects the order of the slots for the shortest longest row. The default is the order of the columns |
 | `-pPACKER` | an ST4 executable to pack with, instead of the copy in this repository. Nothing needs one: name it to pack with a build newer than the copy |
 | `-copies[S]` | a match beyond the ring copies from the column's literal stream, and `-copiesS` searches `S` seconds for a better parse. It reaches the packer as `-c`. Under DTX2 every column is packed with it; under DTX3 each live column is packed with it and without, and the smaller kept. YMX spells it the same way |
 
 `-k` and `-m` reach a DTX2 to DTX7 file alone, `-p` and `-copies` a DTX2 or
 DTX3 file, `-period` a DTX3 to DTX6 file, `-t` a DTX4 or DTX5 file, `-d` a
-DTX5 to DTX7 file, and `-f`, `-g` and `-pairs` a DTX7 file: the other variants
-leave every column as it is. Every ST4 column is packed with `-l65535` as well
-(abi.md 5). Under DTX3 to DTX7 the writer finds the constant columns itself,
-a column whose values are equal, and writes each as its value (SPEC.md 2.4
-to 2.8). It numbers the slots in the order of the columns, and those of a
-DTX7 table in the order of their first columns. A DTX4 live column is packed
-by MAAT with copies of the stream and calls of earlier tokens, which its one
-decoder a unit reads, a DTX5 live column the same with calls inside a call,
-and a DTX6 live column the same in MAAT's jump form, at format version 4. The
-DTX7 live columns are packed as one table, at format version 5. A ring other
-than 256 or a cap under `-v6` is a wrong call, and the writer exits 2. So are
-a cap or a period multiple under `-v7`, and `-f`, `-g` or `-pairs` under
-another variant.
+DTX5 to DTX7 file, and `-f`, `-g`, `-pairs`, `-extra` and `-busy` a DTX7 file:
+the other variants leave every column as it is. Every ST4 column is packed
+with `-l65535` as well (abi.md 5). Under DTX3 to DTX7 the writer finds the
+constant columns itself, a column whose values are equal, and writes each as
+its value (SPEC.md 2.4 to 2.8). It numbers the slots in the order of the
+columns, and those of a DTX7 table in the order of their first columns, or as
+`-busy` needs them. A DTX4 live column is packed by MAAT with copies of the
+stream and calls of earlier tokens, which its one decoder a unit reads, a DTX5
+live column the same with calls inside a call, and a DTX6 live column the same
+in MAAT's jump form, at format version 4. The DTX7 live columns are packed as
+one table, at format version 5. A ring other than 256 or a cap under `-v6` is
+a wrong call, and the writer exits 2. So are a cap or a period multiple under
+`-v7`, and `-f`, `-g`, `-pairs`, `-extra` or `-busy` under another variant.
 
 ### The slots and the ring of a DTX7 table
 
@@ -122,6 +125,15 @@ too.
 Tables of one player share a state block with room for the largest of them, so
 they are written without the flag. So is a table of one slot, whose block is
 not smaller with two rings a page (abi.md 3).
+
+`-extra` and `-busy` are for a player whose longest call has to be short. The
+writer first packs the file it writes without them. Then it looks for one
+whose longest row is shorter, an advance and the cycles of the player, and
+whose streams are at most `-extra` thousandths longer. With `-busy` alone they
+are at most as long. In a table that repeats the rows of every pass count,
+until the refills come at the same rows again. A player that reads row r and
+then advances has the advance to row r + 1 in the same call, so the cycles of
+that call are those of row r + 1 in `-busy`.
 
 Without `-f` a period has a turn for every slot up to 16 bytes a row at a
 refill of 16 bytes and up to 32 at a refill of 32. A table of more slots is
@@ -396,7 +408,7 @@ Writing DTX4 to DTX7 needs a MAAT packer, in the same three shapes. The Java
 and C# trees contain one, `src/main/java/org/maat` and `dotnet/maat`,
 `68k/MAAT_wrap.S` and `68k/MAAT_fast.S` are MAAT's decoders, and
 `68k/MAAT_rows.S` its reader of format version 5; the five are copied from
-odipar/MAAT@7bac896, release go/v0.5.6, the C# tree from its
+odipar/MAAT@cc79ca3, release go/v0.5.7, the C# tree from its
 `csharp/src/Maat`, and edited nowhere here. The Go tree requires the module
 of that release, `github.com/odipar/maat/go`. The three pack the same bytes,
 which `ParityTest` checks.
@@ -442,7 +454,7 @@ address being a fault here as it is on a 68000 and not in the emulator's
 model. A DTX7 table with a ring of at most 128 bytes is packaged and read with
 one ring a page and with two, and so is one at the ring the writer finds. Some
 tables of DTX3 to DTX7 are read with their slots in another order than the
-writer's.
+writer's, and some of DTX7 are written with `-extra` and `-busy`.
 
 **The round trip.** The same text through Write, through Package and through
 the 68000 at DTX0 to DTX4, and DTX7's tables at DTX1 and DTX7, compared with

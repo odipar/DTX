@@ -239,9 +239,11 @@ ring of 64 bytes, and at the ring the writer finds for each tune, there with a
 slot a column and with five groups: the two registers of each tone's period,
 the noise with the mixer, and the three of the envelope,
 `-g0+1,2+3,4+5,6+7,11+12+13`. A build with `-pairs` in its name is written and
-packaged with that flag, for two rings a page (tools.md, Write). `dtx-write`
-writes each with its defaults, no cap and a `D` of 6, and the rig reads it
-whole, an advance a row, each row against the dump: 135964 rows in all.
+packaged with that flag, for two rings a page, and one with `-extra10` is
+written with that one, for streams that are at most 1 per cent longer and a
+shorter costliest row (tools.md, Write). `dtx-write` writes each with its
+defaults, no cap and a `D` of 6, and the rig reads it whole, an advance a row,
+each row against the dump: 135964 rows in all.
 
 | build | k | files, bytes | state block, bytes | code, bytes | cycles a row, mean | costliest row, mean of the tunes | costliest row |
 |---|---|---|---|---|---|---|---|
@@ -260,10 +262,14 @@ whole, an advance a row, each row against the dump: 135964 rows in all.
 | DTX7, ring 64, `-pairs` | 2 | 86698 | 1550-2062 | 1616 | 337 | 1510 | 1816 |
 | DTX7 | 1 | 53688 | 2766-4388 | 1916 | 256 | 1612 | 1884 |
 | DTX7 | 2 | 71980 | 2766-4388 | 1560 | 233 | 1341 | 1576 |
+| DTX7, `-extra10` | 1 | 54140 | 2766-4388 | 1916 | 255 | 1351 | 1466 |
+| DTX7, `-extra10` | 2 | 72510 | 2766-4388 | 1560 | 232 | 1108 | 1274 |
 | DTX7, `-pairs` | 1 | 54237 | 1590-4388 | 1916-1976 | 259 | 1626 | 1884 |
 | DTX7, `-pairs` | 2 | 72798 | 1674-4388 | 1560-1616 | 235 | 1354 | 1576 |
 | DTX7, five groups | 1 | 55446 | 1950-3164 | 1916 | 223 | 1584 | 1884 |
 | DTX7, five groups | 2 | 73034 | 1950-3252 | 1560 | 203 | 1314 | 1582 |
+| DTX7, five groups, `-extra10` | 1 | 55808 | 1950-3164 | 1916 | 223 | 1347 | 1584 |
+| DTX7, five groups, `-extra10` | 2 | 73598 | 1950-3252 | 1560 | 203 | 1075 | 1204 |
 | DTX7, five groups, `-pairs` | 1 | 55942 | 1166-3164 | 1916-1976 | 227 | 1639 | 1884 |
 | DTX7, five groups, `-pairs` | 2 | 73760 | 1368-3252 | 1560-1616 | 206 | 1359 | 1582 |
 
@@ -305,6 +311,14 @@ the mean, from 3.3 per cent more bytes of file, with state blocks 28.7 per
 cent smaller. The cycles are those of the advance. The registers of a dump
 have their values in every row, so reading each of them through the groups
 costs more cycles than the advance saves (DTX7, above).
+
+With `-extra10` and a slot a column the costliest rows of a tune are read in
+16.2 per cent fewer cycles on the mean at a `k` of 1, from 0.8 per cent more
+bytes of file, and in 17.4 per cent fewer at a `k` of 2, from 0.7 per cent
+more. With the five groups they are read in 15.0 per cent fewer cycles at a
+`k` of 1, from 0.7 per cent more bytes, and in 18.2 per cent fewer at a `k` of
+2, from 0.8 per cent more. The mean over every row changes by less than 1
+cycle.
 
 At a ring of 64 bytes and a `k` of 1 two rings a page read a row in 1.5 per
 cent more cycles than one on the mean, from 0.3 per cent more bytes of file,

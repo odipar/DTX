@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -47,6 +48,8 @@ public final class Write {
         int refill = 0;
         List<int[]> groups = List.of();
         boolean pairs = false;
+        int extra = 0;
+        int[] busy = null;
         boolean toText = false;
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
@@ -85,6 +88,12 @@ public final class Write {
             } else if (arg.startsWith("-f")) {
                 // DTX7: the bytes of a refill
                 refill = number(arg);
+            } else if (arg.startsWith("-extra")) {
+                // DTX7: the thousandths a shorter longest advance may add
+                extra = number(arg, 6);
+            } else if (arg.startsWith("-busy")) {
+                // DTX7: the cycles of the player in each row
+                busy = busy(arg);
             } else if (arg.startsWith("-g")) {
                 // DTX7: the columns that share a slot
                 groups = groups(arg);
@@ -173,6 +182,20 @@ public final class Write {
             System.err.println("-pairs: two rings a page go with DTX7");
             System.exit(2);
             return;
+        } else if (extra != 0) {
+            System.err.println("-extra" + extra + ": a shorter longest advance"
+                    + " goes with DTX7");
+            System.exit(2);
+            return;
+        } else if (busy != null) {
+            System.err.println("-busy: the cycles of the player go with DTX7");
+            System.exit(2);
+            return;
+        }
+        if (busy != null) {
+            int[] listed = busy;
+            busy = new int[table.rows()];
+            Arrays.setAll(busy, r -> listed[r % listed.length]);
         }
         byte[] out;
         if (toText) {
@@ -194,7 +217,7 @@ public final class Write {
                         multiple);
                 case Dtx.DTX6 -> Dtx4.write6(table, unit, depth, multiple);
                 case Dtx.DTX7 -> Dtx7.write(table, new Dtx7.Options(unit,
-                        ring, refill, depth, groups, pairs));
+                        ring, refill, depth, groups, pairs, extra, busy));
                 default -> throw new IllegalArgumentException(
                         "the variant is 0 to 7, not " + variant);
             };
@@ -248,6 +271,20 @@ public final class Write {
                 }
             }
             out.add(columns);
+        }
+        return out;
+    }
+
+    /** The numbers {@code -busy} lists, joined by a comma. */
+    private static int[] busy(String arg) {
+        String[] one = arg.substring(5).split(",", -1);
+        int[] out = new int[one.length];
+        for (int i = 0; i < one.length; i++) {
+            try {
+                out[i] = Integer.parseInt(one[i]);
+            } catch (NumberFormatException notANumber) {
+                notRead(arg);
+            }
         }
         return out;
     }

@@ -55,10 +55,16 @@ public static class Dtx7
     /// image of Pack.PairedImage, and with a Ring of 0 the bytes of the state
     /// block are in the price of each ring length. The image of Pack.Image
     /// reads the file as well.</para>
+    ///
+    /// <para>Extra is the most bytes, in thousandths of the streams, that a
+    /// shorter longest advance may add, 0 to 1000. Busy is the cycles of the
+    /// player in each row beside the advance to it, or null. With it the
+    /// packer selects the order of the slots too, so that a long refill is in
+    /// a row with few other cycles.</para>
     /// </summary>
     public sealed record Options(int Unit = 1, int Ring = 0, int Refill = 0,
             int Depth = Dtx4.Depth, IReadOnlyList<int[]>? Groups = null,
-            bool Pairs = false);
+            bool Pairs = false, int Extra = 0, int[]? Busy = null);
 
     /// <summary>A slot of a table: its columns, the values its stream has,
     /// and a group's value table.</summary>
@@ -106,10 +112,14 @@ public static class Dtx7
             throw new ArgumentException($"N is a multiple of {refill} from"
                     + $" {2 * refill} to {RowFile.RingMost}, not {o.Ring}");
         }
-        byte[] file = RowPacker.Pack(slots.Select(slot => slot.Values).ToArray(),
+        RowPacker.Result packed = RowPacker.Pack(
+                slots.Select(slot => slot.Values).ToArray(),
                 new RowPacker.Options(Unit: unit, Ring: o.Ring, Refill: refill,
                         Loop: loop < 0 ? -1 : loop * unit, Depth: o.Depth,
-                        Pairs: o.Pairs)).File;
+                        Pairs: o.Pairs, Extra: o.Extra, Busy: o.Busy,
+                        Width: width));
+        byte[] file = packed.File;
+        slots = packed.Order.Select(j => slots[j]).ToList();
 
         // SPEC.md 2.8: where the MAAT file begins, L, G, the map, the
         // constant values up to a long, a long a group, the value tables and
