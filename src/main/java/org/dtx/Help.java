@@ -39,7 +39,8 @@ final class Help {
 
     static final String WRITE = """
             dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-                      [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-text]
+                      [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-extraN]
+                      [-busyN,N,...] [-text]
 
             Writes the table on standard input to standard output. The input is a DTX
             file of any variant, or comma separated text; the output is a DTX file of
@@ -76,6 +77,13 @@ final class Help {
                            ring found without -m is the one of the least price
                            with the bytes of the state block in it (one ring a
                            page, and the least price of the file)
+              -extraN      DTX7: a shorter longest advance, for streams that are
+                           at most N thousandths longer, 0 to 1000 (0)
+              -busyN,N,... DTX7: the cycles of the player in each row beside the
+                           advance, over again from the first where the table has
+                           more rows: the writer selects the order of the slots
+                           for the shortest longest row (none, and the slots in
+                           the order of the columns)
               -text        writes the table as comma separated text
               -help        this text
 

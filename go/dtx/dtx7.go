@@ -47,13 +47,22 @@ const (
 // the price of each ring length. The image of pack.Image reads the file as
 // well.
 //
+// Extra and Busy are for a player whose longest call has to be short. Extra is
+// the most bytes, in thousandths of the streams, that a shorter longest
+// advance may add, 0 to 1000. Busy is the cycles of the player in each row
+// beside the advance to it, or nil. With it the packer selects the order of the
+// slots too, so that a long refill is in a row with few other cycles.
+//
 // Pack packs the slots in place of maat.PackRows, or is nil: a caller can
 // divide the work over several programs. It leaves the slots as they are, and
-// WriteDtx7 reads its file back. The JSON form of the options is without it.
+// WriteDtx7 reads its file back. A result without an Order has the slots in
+// the order of its argument. The JSON form of the options is without Pack.
 type OptionsDtx7 struct {
 	Unit, Ring, Refill, Depth int
 	Groups                    [][]int
-	Pairs                     bool `json:",omitempty"`
+	Pairs                     bool  `json:",omitempty"`
+	Extra                     int   `json:",omitempty"`
+	Busy                      []int `json:",omitempty"`
 
 	Pack func(slots [][]byte, o maat.RowOptions) (maat.RowResult, error) `json:"-"`
 }
@@ -114,6 +123,7 @@ func WriteDtx7(t *Table, o OptionsDtx7) ([]byte, error) {
 	options := maat.DefaultRowOptions()
 	options.Unit, options.Ring, options.Refill = o.Unit, o.Ring, refill
 	options.Depth, options.Pairs = o.Depth, o.Pairs
+	options.Extra, options.Busy, options.Width = o.Extra, o.Busy, width
 	if loop >= 0 {
 		options.Loop = loop * o.Unit
 	}
@@ -125,8 +135,18 @@ func WriteDtx7(t *Table, o OptionsDtx7) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if o.Pack == nil || packed.Order != nil {
+		if slots, err = inOrder(slots, packed.Order); err != nil {
+			return nil, err
+		}
+	}
 	if o.Pack != nil {
-		if err := checkPacked(columns, options, packed.File); err != nil {
+		// Pack may have kept columns, so these are in another list
+		inFile := make([][]byte, len(slots))
+		for j, slot := range slots {
+			inFile[j] = slot.values
+		}
+		if err := checkPacked(inFile, options, packed.File); err != nil {
 			return nil, err
 		}
 	}
@@ -182,6 +202,23 @@ func WriteDtx7(t *Table, o OptionsDtx7) ([]byte, error) {
 		}
 	}
 	return append(out, packed.File...), nil
+}
+
+// inOrder returns the slots in the order of a packer's result: the slot at
+// each column of its file.
+func inOrder(slots []slot7, order []int) ([]slot7, error) {
+	out, in := make([]slot7, 0, len(slots)), make([]bool, len(slots))
+	for _, j := range order {
+		if j < 0 || j >= len(slots) || in[j] {
+			break
+		}
+		out, in[j] = append(out, slots[j]), true
+	}
+	if len(out) != len(slots) || len(order) != len(slots) {
+		return nil, fmt.Errorf("the order of Pack is not one of the %d slots: %v",
+			len(slots), order)
+	}
+	return out, nil
 }
 
 // checkPacked returns an error where the file of Pack is not one of the slots

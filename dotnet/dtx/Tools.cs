@@ -106,6 +106,8 @@ public static class Tools
         var groups = new List<int[]>();
         string width = "", packer = "", copies = "";
         bool pairs = false, toText = false;
+        int extra = 0;
+        int[]? busy = null;
         foreach (string arg in args)
         {
             if (arg == "-text") toText = true;
@@ -131,6 +133,10 @@ public static class Tools
             // DTX7: the bytes of a refill, and the columns that share a slot
             else if (arg.StartsWith("-f", StringComparison.Ordinal)) refill = Number(arg);
             else if (arg.StartsWith("-g", StringComparison.Ordinal)) groups = Groups(arg);
+            // DTX7: the thousandths a shorter longest advance may add, and the
+            // cycles of the player in each row
+            else if (arg.StartsWith("-extra", StringComparison.Ordinal)) extra = Number(arg, 6);
+            else if (arg.StartsWith("-busy", StringComparison.Ordinal)) busy = Busy(arg);
             else
             {
                 Console.Error.WriteLine($"dtx-write does not read {arg}");
@@ -233,6 +239,20 @@ public static class Tools
             Console.Error.WriteLine("-pairs: two rings a page go with DTX7");
             return 2;
         }
+        else if (extra != 0)
+        {
+            Console.Error.WriteLine($"-extra{extra}: a shorter longest advance"
+                    + " goes with DTX7");
+            return 2;
+        }
+        else if (busy != null)
+        {
+            Console.Error.WriteLine("-busy: the cycles of the player go with"
+                    + " DTX7");
+            return 2;
+        }
+        int[]? rows = busy == null ? null : Enumerable.Range(0, table.Rows)
+                .Select(r => busy[r % busy.Length]).ToArray();
         byte[] out_ = toText ? Encoding.UTF8.GetBytes(Csv.Text(table)) : variant switch
         {
             Format.Dtx0 => Variants.WriteDtx0(table),
@@ -249,7 +269,7 @@ public static class Tools
             Format.Dtx5 => Dtx4.Write5(table, unit, ring, cap, depth, multiple),
             Format.Dtx6 => Dtx4.Write6(table, unit, depth, multiple),
             Format.Dtx7 => Dtx7.Write(table, new Dtx7.Options(unit, ring, refill,
-                    depth, groups, pairs)),
+                    depth, groups, pairs, extra, rows)),
             _ => throw new ArgumentException(
                     $"the variant is 0 to 7, not {variant}"),
         };
@@ -293,6 +313,11 @@ public static class Tools
         }
         return out_;
     }
+
+    /// <summary>The numbers -busy lists, joined by a comma.</summary>
+    private static int[] Busy(string arg) => arg[5..].Split(',').Select(one =>
+            int.TryParse(one, out int cycles) ? cycles
+                    : throw new NotRead(arg)).ToArray();
 
     /// <summary>Everything on standard input.</summary>
     private static byte[] Read()

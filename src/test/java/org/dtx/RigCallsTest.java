@@ -64,6 +64,8 @@ final class RigCallsTest {
             "assert written[3] == 7, 'DTX7 has another variant'",
             "written = rig.write_table(csv, 7, 2, ring=0, pairs=True)",
             "assert rig.stride_in(rig.paired(written)) == 128, 'one ring a page'",
+            "written = rig.write_table(csv, 7, 2, ring=0, extra=9, busy=(9, 0))",
+            "assert written[3] == 7, 'DTX7 has another variant'",
             "blobs = [rig.write_table(csv, 1, 2) for _ in range(2)]",
             "image, at = rig.package_many(blobs)",
             "assert len(image) > 0, 'the packager wrote an empty image'",
@@ -145,6 +147,46 @@ final class RigCallsTest {
                 StandardCharsets.UTF_8);
         assertTrue(ran.waitFor() == 0 && said.contains("the rig reaches the tools"),
                 () -> RIG + " does not reach the tools it runs:\n" + said);
+    }
+
+    /** A table that the rig writes while the JVM of the writer warns. */
+    private static final String WARNED = String.join("\n",
+            "import sys",
+            "sys.path.insert(0, '68k/test/emu')",
+            "import test_dtx as rig",
+            "written, said = rig.ran(rig.JAVA + ['org.dtx.Write', '-v1', '-w2'],",
+            "                        b'1,2,3\\n4,5,6\\n')",
+            "assert '[warning]' in said, 'the JVM printed no warning: ' + said",
+            "assert written[:3] == b'DTX', written[:60]",
+            "print('the warning is outside the file')");
+
+    /**
+     * A warning of the JVM stays out of the file a tool writes. The JVM
+     * prints one on standard output by default. The flags here make one on
+     * every machine, since the serial collector compares these two sizes in
+     * each version; the one of two JVMs that start at the same moment comes
+     * on Linux alone. The rig and bin/dtx-run start the JVM with the same
+     * flags.
+     */
+    @Test
+    void aWarningOfTheJvmStaysOutOfTheFile() throws Exception {
+        Assumptions.assumeTrue(onThePath("python3", "-c", "import unicorn"),
+                "no unicorn for python3");
+        ProcessBuilder built = new ProcessBuilder("python3", "-c", WARNED)
+                .directory(Rig.root().toFile()).redirectErrorStream(true);
+        built.environment().put("JDK_JAVA_OPTIONS",
+                "-XX:+UseSerialGC -Xmx64m -XX:MaxNewSize=1g");
+        Process ran = built.start();
+        String said = new String(ran.getInputStream().readAllBytes(),
+                StandardCharsets.UTF_8);
+        assertTrue(ran.waitFor() == 0
+                && said.contains("the warning is outside the file"), said);
+        String run = Files.readString(Rig.root().resolve("bin/dtx-run"));
+        for (String flag : List.of("-XX:-UsePerfData", "-Xlog:disable",
+                "-Xlog:all=warning:stderr")) {
+            assertTrue(rig().contains('"' + flag + '"'), RIG + " lacks " + flag);
+            assertTrue(run.contains(" " + flag), "bin/dtx-run lacks " + flag);
+        }
     }
 
     /**

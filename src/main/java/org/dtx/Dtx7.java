@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.maat.MaatFormat;
 import org.maat.RowDecoder;
 import org.maat.RowFile;
@@ -72,35 +73,53 @@ public final class Dtx7 {
      *     of {@link Packager#pairedImage}, and with a ring of 0 the bytes of
      *     the state block are in the price of each ring length. The image of
      *     {@link Packager#image(byte[])} reads the file as well
+     * @param extra the most bytes, in thousandths of the streams, that a
+     *     shorter longest advance may add, 0 to 1000
+     * @param busy the cycles of the player in each row beside the advance to
+     *     it, or null. With it the packer selects the order of the slots too,
+     *     so that a long refill is in a row with few other cycles
      */
     public record Options(int unit, int ring, int refill, int depth,
-            List<int[]> groups, boolean pairs) {
+            List<int[]> groups, boolean pairs, int extra,
+            int @Nullable [] busy) {
 
         /** {@code k} of 1, the ring length and the refill the writer finds,
          *  calls inside calls as deep as DTX5's, and an empty list of
          *  groups. */
         public static final Options DEFAULT =
-                new Options(1, 0, 0, Dtx4.DEPTH, List.of(), false);
+                new Options(1, 0, 0, Dtx4.DEPTH, List.of(), false, 0, null);
 
         /** These options at a unit, a ring and a refill. */
         public Options at(int unit, int ring, int refill) {
-            return new Options(unit, ring, refill, depth, groups, pairs);
+            return new Options(unit, ring, refill, depth, groups, pairs,
+                    extra, busy);
         }
 
         /** These options with at most {@code value} calls open at once. */
         public Options withDepth(int value) {
-            return new Options(unit, ring, refill, value, groups, pairs);
+            return new Options(unit, ring, refill, value, groups, pairs,
+                    extra, busy);
         }
 
         /** These options with these groups. */
         public Options withGroups(List<int[]> value) {
-            return new Options(unit, ring, refill, depth, value, pairs);
+            return new Options(unit, ring, refill, depth, value, pairs,
+                    extra, busy);
         }
 
         /** These options with two rings a page, where {@code value} is
          *  true. */
         public Options withPairs(boolean value) {
-            return new Options(unit, ring, refill, depth, groups, value);
+            return new Options(unit, ring, refill, depth, groups, value,
+                    extra, busy);
+        }
+
+        /** These options for a shorter longest advance: at most so many
+         *  thousandths more bytes, with the cycles of the player in each row,
+         *  or null. */
+        public Options withExtra(int value, int @Nullable [] cycles) {
+            return new Options(unit, ring, refill, depth, groups, pairs,
+                    value, cycles);
         }
     }
 
@@ -154,11 +173,14 @@ public final class Dtx7 {
                     + " from " + 2 * refill + " to " + RowFile.RING_MOST
                     + ", not " + ring);
         }
-        byte[] file = RowPacker.pack(
+        RowPacker.Result packed = RowPacker.pack(
                 slots.stream().map(Slot::values).toArray(byte[][]::new),
                 RowPacker.Options.DEFAULT
                         .at(unit, ring, refill, loop < 0 ? -1 : loop * unit)
-                        .withDepth(o.depth()).withPairs(o.pairs())).file();
+                        .withDepth(o.depth()).withPairs(o.pairs())
+                        .withExtra(o.extra(), o.busy()).withWidth(width));
+        byte[] file = packed.file();
+        slots = Arrays.stream(packed.order()).mapToObj(slots::get).toList();
 
         // SPEC.md 2.8: where the MAAT file begins, L, G, the map, the
         // constant values up to a long, a long a group, the value tables and

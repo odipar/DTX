@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -416,6 +417,72 @@ func TestThePackerOfADtx7TableIsThatOfItsOptions(t *testing.T) {
 	}
 }
 
+// With Extra and Busy the streams are at most so many thousandths longer, and
+// the slots are in the order of MAAT's packer, the value tables with them. The
+// writer has the same file from a packer of the options, and leaves the columns
+// that it passed to it as they were. Numbers of a caller that are not one a
+// row, or out of range, are an error.
+func TestASlotIsInTheOrderOfTheCallersCycles(t *testing.T) {
+	const rows = 320
+	moved := 0
+	for _, width := range []int{1, 2, 4} {
+		column := columns7(rows, width)
+		busy := make([]int, rows)
+		for r := range busy {
+			busy[r] = r * 7919 % 13 * 100
+		}
+		for _, repeat := range []int{rows, 300, 0} {
+			o := DefaultDtx7()
+			o.Ring, o.Groups = 128, pairs7
+			_, _, plain := write7(t, rows, repeat, width, column, o)
+			o.Extra, o.Busy = 30, busy
+			file, _, payload := write7(t, rows, repeat, width, column, o)
+			head := 20 + 4*payload.Live() // of a MAAT file, before its streams
+			before, after := len(plain.Rows.Bytes())-head, len(payload.Rows.Bytes())-head
+			if payload.Live() != plain.Live() || after*1000 > before*1030 {
+				t.Errorf("w%d RR %d: L of %d, and %d bytes for %d", width, repeat, payload.Live(),
+					after, before)
+			}
+			for j, slot := range payload.Slots {
+				if j > 0 && slot[0] < payload.Slots[j-1][0] {
+					moved++
+					break
+				}
+			}
+			var kept, was [][]byte
+			o.Pack = func(columns [][]byte, o maat.RowOptions) (maat.RowResult, error) {
+				kept, was = columns, slices.Clone(columns)
+				return maat.PackRows(columns, o)
+			}
+			if again, _, _ := write7(t, rows, repeat, width, column, o); string(again) != string(file) {
+				t.Errorf("w%d RR %d: another file", width, repeat)
+			}
+			if !slices.EqualFunc(kept, was, slices.Equal[[]byte]) {
+				t.Errorf("w%d RR %d: the writer changed the columns that it passed", width, repeat)
+			}
+		}
+		table, err := NewTable(rows, rows, width, column)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, change := range []func(o *OptionsDtx7){
+			func(o *OptionsDtx7) { o.Extra = -1 }, func(o *OptionsDtx7) { o.Extra = 1001 },
+			func(o *OptionsDtx7) { o.Busy = busy[1:] }, func(o *OptionsDtx7) { o.Busy = []int{} },
+			func(o *OptionsDtx7) { o.Busy = append([]int{-1}, busy[1:]...) },
+		} {
+			o := DefaultDtx7()
+			change(&o)
+			if _, err := WriteDtx7(table, o); err == nil {
+				t.Errorf("w%d: an extra of %d and %d numbers are not an error", width, o.Extra,
+					len(o.Busy))
+			}
+		}
+	}
+	if moved < 5 {
+		t.Errorf("%d of 9 tables have the slots in another order", moved)
+	}
+}
+
 // WriteDtx7 reads the file of another packer back: a file that is empty, cut
 // off, of another table or at other options is an error.
 func TestAPackersFileIsReadBack(t *testing.T) {
@@ -473,8 +540,20 @@ func TestAPackersFileIsReadBack(t *testing.T) {
 			}, nil), "column 1 of the file of Pack is not slot 1 of the table"},
 		{"a slot less", 0,
 			packs(func(slots [][]byte, o *options) [][]byte { return slots[1:] }, nil),
-			"the file of Pack has 3 columns of 600 bytes and a loop point of 0, and" +
+			"the order of Pack is not one of the 4 slots: [0 1 2]"},
+		{"a slot less, without an order", 0,
+			func(slots [][]byte, o options) (maat.RowResult, error) {
+				packed, err := maat.PackRows(slots[1:], o)
+				packed.Order = nil
+				return packed, err
+			}, "the file of Pack has 3 columns of 600 bytes and a loop point of 0, and" +
 				" the table 4 slots of 600 bytes and 0"},
+		{"a slot twice in the order", 0,
+			func(slots [][]byte, o options) (maat.RowResult, error) {
+				packed, err := maat.PackRows(slots, o)
+				packed.Order = []int{0, 1, 1, 3}
+				return packed, err
+			}, "the order of Pack is not one of the 4 slots: [0 1 1 3]"},
 		{"fewer rows", 0,
 			packs(func(slots [][]byte, o *options) [][]byte {
 				for j := range slots {

@@ -33,6 +33,32 @@ build.
 
 ## Published
 
+### 0.19.7, 2026-12-27
+
+<https://github.com/odipar/DTX/releases/tag/v0.19.7>, built from the commit
+tagged `v0.19.7`.
+
+What a caller reads: without a new flag the files of 0.19.6, and the images
+of 0.19.6, to the byte.
+
+- **`dtx-write -v7 -extraN`** writes a DTX7 table with a shorter longest
+  advance, from streams that are at most N thousandths longer. On twelve
+  tunes of sixteen registers `-extra10` makes the costliest advance 16.2 per
+  cent shorter on the mean, for 0.8 per cent more bytes (performance.md).
+- **`dtx-write -v7 -busyN,N,...`** has the cycles of the player in each row.
+  The writer then makes the longest sum of an advance and those cycles
+  shorter, and selects the order of the slots for it: a long refill is in a
+  row with few other cycles. With this flag alone the streams are at most as
+  long as without it.
+- **A Go, Java or C# program** has both as `Extra` and `Busy` of the options
+  of DTX7. Where they are not set, the slots are in the order of the columns.
+- **MAAT** is release go/v0.5.7 in the three trees. The decoders on the 68000
+  have the same code. A DTX7 file whose streams have a loop of another length
+  than the table is read in less time: MAAT's tool needed 23 seconds for a
+  file of 36 bytes, and 0.08 now.
+- **The JVM's warnings** are on standard error, where a Java tool of `bin/`
+  runs. Some of them were in front of the file on standard output.
+
 ### 0.19.6, 2026-12-27
 
 <https://github.com/odipar/DTX/releases/tag/v0.19.6>, built from the commit
