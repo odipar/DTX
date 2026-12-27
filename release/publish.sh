@@ -77,8 +77,10 @@ for target in $TARGETS; do
     for tool in $TOOLS; do
         # CGO off makes the binary static and the cross-build runs; -s
         # -w drop the symbol and debug tables, which nothing here reads.
+        # -trimpath leaves out the folders of this computer, so the same
+        # sources make the same bytes in another folder.
         (cd go && CGO_ENABLED=0 GOOS=$os GOARCH=$arch \
-            go build -ldflags="-s -w" -o "$OUT/$target/$tool$ext" \
+            go build -trimpath -ldflags="-s -w" -o "$OUT/$target/$tool$ext" \
             ./cmd/"$tool")
     done
     zip="dtx-tools-$target-v$VERSION.zip"
