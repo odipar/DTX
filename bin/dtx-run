@@ -54,4 +54,6 @@ if owed; then
     trap - EXIT INT TERM
 fi
 
-exec java -cp "$classes" "$class" "$@"
+# The ST4 decoder reports a damaged stream by an assertion, and Java checks
+# an assertion only with -ea.
+exec java -ea -cp "$classes" "$class" "$@"

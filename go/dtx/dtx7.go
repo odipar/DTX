@@ -520,7 +520,8 @@ func (p Payload7) EntriesAt(j, width int) int {
 // group out of its value table, at the index of each row.
 //
 // It is an error where the file is not DTX7, breaks a rule of its payload, a
-// stream does not decode, or an index is past its value table.
+// stream does not decode or does not repeat at row RR, or an index is past
+// its value table.
 func ReadDtx7(file []byte) (*Table, error) {
 	header, err := ReadHeader(file)
 	if err != nil {
@@ -535,6 +536,7 @@ func ReadDtx7(file []byte) (*Table, error) {
 	}
 	width := header.Width
 	bytes := header.Rows * width
+	// it also verifies that every later pass has the rows from RR on
 	slots, err := maat.DecodeRows(payload.Rows, 1)
 	if err != nil {
 		return nil, fmt.Errorf("the MAAT file does not decode: %v", err)

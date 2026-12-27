@@ -461,8 +461,9 @@ public static class Dtx3
     /// to the end of the file.
     /// </summary>
     /// <exception cref="ArgumentException">where the file is not DTX3,
-    /// breaks a rule of its payload, or a column unpacks to other than R
-    /// times its width</exception>
+    /// breaks a rule of its payload, or a column does not unpack, unpacks
+    /// to other than R times its width, has an offset that is not a
+    /// multiple of k, or does not repeat as the table does</exception>
     public static Table Read(byte[] file)
     {
         Header header = Format.ReadHeader(file);
@@ -479,6 +480,12 @@ public static class Dtx3
         {
             throw new ArgumentException($"k is 1, 2 or 4, not {unit}");
         }
+        if (bytes % unit != 0)
+        {
+            throw new ArgumentException($"a column is {header.Rows} times"
+                    + $" {width} bytes, which does not divide by k of {unit}");
+        }
+        int loop = Variants.Loop(header.Rows, header.Repeat, width, unit);
         byte[][] column = new byte[header.Columns][];
         for (int i = 0; i < column.Length; i++)
         {
@@ -499,19 +506,74 @@ public static class Dtx3
             int[] r = payload.Records[slot];
             int end = slot + 1 < payload.Live
                     ? payload.Records[slot + 1][0] : file.Length - p;
-            byte[] out_ = Nt4.Decompressor.Decode(file[(p + r[0])..(p + r[1])],
+            Nt4.Decompressor.Decoded decoded = Unpacked(i,
+                    file[(p + r[0])..(p + r[1])],
                     file[(p + r[1])..(p + r[2])], file[(p + r[2])..(p + r[3])],
                     file[(p + r[3])..(p + end)], unit, bytes, payload.Ring / unit,
-                    payload.Replayed ? header.Repeat * width : Nt4.Format.NoRewind)
-                    .Output;
+                    payload.Replayed ? header.Repeat * width : Nt4.Format.NoRewind);
+            byte[] out_ = decoded.Output;
             if (out_.Length != bytes)
             {
                 throw new ArgumentException($"column {i} unpacks to"
                         + $" {out_.Length} bytes, not the {bytes} of R rows at"
                         + " its width");
             }
+            if (payload.Replayed || loop < 0)
+            {
+                if (decoded.RepeatIndex >= 0)
+                {
+                    throw new ArgumentException($"column {i} repeats, and its"
+                            + " stream must end");
+                }
+            }
+            else if (decoded.RepeatIndex != loop)
+            {
+                throw new ArgumentException($"column {i} does not repeat at"
+                        + $" row {header.Repeat}");
+            }
             column[i] = out_;
         }
         return Table.Of(header.Rows, header.Repeat, width, column);
+    }
+
+    /// <summary>
+    /// Column i unpacked, with a test of the offsets in stream D. The
+    /// decoder of ST4 divides an offset by k and drops the remainder, and a
+    /// decoder on the 68000 uses the bytes as they are in the stream.
+    ///
+    /// <para>The stream D of the last slot ends at the end of the file, and a
+    /// file can have other bytes after the payload. The first word that is
+    /// not a multiple of k is therefore an error only if the decoder needs
+    /// it.</para>
+    /// </summary>
+    private static Nt4.Decompressor.Decoded Unpacked(int i, byte[] control,
+            byte[] literal, byte[] byteOffsets, byte[] wordOffsets, int unit,
+            int bytes, int window, int rewind)
+    {
+        int wrong = 0;
+        while (wrong + 2 <= wordOffsets.Length
+                && Format.GetWord(wordOffsets, wrong) % unit == 0)
+        {
+            wrong += 2;
+        }
+        if (wrong + 2 > wordOffsets.Length)
+        {
+            return Variants.Unpacked(i, control, literal, byteOffsets,
+                    wordOffsets, unit, bytes, window, rewind);
+        }
+        try
+        {
+            return Variants.Unpacked(i, control, literal, byteOffsets,
+                    wordOffsets[..wrong], unit, bytes, window, rewind);
+        }
+        catch (ArgumentException shorter)
+        {
+            // an error here is another damage, with its message
+            Variants.Unpacked(i, control, literal, byteOffsets, wordOffsets,
+                    unit, bytes, window, rewind);
+            throw new ArgumentException($"column {i} has an offset of"
+                    + $" {0x10000 - Format.GetWord(wordOffsets, wrong)} bytes,"
+                    + $" not a multiple of k of {unit}", shorter);
+        }
     }
 }

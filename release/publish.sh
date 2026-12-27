@@ -74,11 +74,15 @@ for target in $TARGETS; do
     # starts from an empty one.
     rm -rf "$OUT/$target"
     mkdir -p "$OUT/$target"
+    # the notices of the packers and of the Go runtime, which are in the tools
+    cp LICENSE "$OUT/$target/LICENSE.txt"
     for tool in $TOOLS; do
         # CGO off makes the binary static and the cross-build runs; -s
         # -w drop the symbol and debug tables, which nothing here reads.
+        # -trimpath leaves out the folders of this computer, so the same
+        # sources make the same bytes in another folder.
         (cd go && CGO_ENABLED=0 GOOS=$os GOARCH=$arch \
-            go build -ldflags="-s -w" -o "$OUT/$target/$tool$ext" \
+            go build -trimpath -ldflags="-s -w" -o "$OUT/$target/$tool$ext" \
             ./cmd/"$tool")
     done
     zip="dtx-tools-$target-v$VERSION.zip"
@@ -93,7 +97,9 @@ for image in "$OUT"/release/*.bin; do
     mv "$image" "${image%.bin}-v$VERSION.bin"
 done
 IMAGES_ZIP="dtx-images-v$VERSION.zip"
-(cd "$OUT/release" && zip -q -X "$IMAGES_ZIP" ./*.bin && rm -f ./*.bin)
+cp LICENSE "$OUT/release/LICENSE.txt"
+(cd "$OUT/release" && zip -q -X "$IMAGES_ZIP" ./*.bin LICENSE.txt \
+    && rm -f ./*.bin LICENSE.txt)
 echo "$OUT/release/$IMAGES_ZIP: $(wc -c < "$OUT/release/$IMAGES_ZIP" | tr -d ' ') bytes"
 
 # What the release contains, by name, size and hash: release/manifest.sh.

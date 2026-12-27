@@ -42,7 +42,7 @@ public static class Variants
         }
         int width = header.Width;
         int row = header.RowBytes;
-        int payload = header.Rows * row;
+        long payload = (long)header.Rows * row;
         if (file.Length - header.Length < payload)
         {
             throw new ArgumentException($"a payload of"
@@ -68,9 +68,13 @@ public static class Variants
     public static int Stride(int rows, int width) =>
             Format.Align(rows * width, 2);
 
-    /// <summary>What a DTX1 payload runs to, for rows of this width.</summary>
-    public static int PayloadLengthDtx1(int rows, int columns, int width) =>
-            (columns - 1) * Stride(rows, width) + rows * width;
+    /// <summary>What a DTX1 payload runs to, for rows of this width. It is
+    /// a long, because a damaged header can have any number of rows.</summary>
+    public static long PayloadLengthDtx1(int rows, int columns, int width)
+    {
+        long bytes = (long)rows * width;
+        return (columns - 1) * (bytes + 1 & ~1L) + bytes;
+    }
 
     /// <summary>
     /// table as a DTX1 file: C columns, each its R values in row order.
@@ -105,7 +109,7 @@ public static class Variants
             throw new ArgumentException($"variant {header.Variant} is not DTX1");
         }
         int width = header.Width;
-        int payload = PayloadLengthDtx1(header.Rows, header.Columns, width);
+        long payload = PayloadLengthDtx1(header.Rows, header.Columns, width);
         if (file.Length - header.Length < payload)
         {
             throw new ArgumentException($"a payload of"
@@ -209,21 +213,65 @@ public static class Variants
     /// </summary>
     /// <exception cref="ArgumentException">where row RR does not begin a
     /// unit of the column</exception>
-    public static int Loop(Table table, int unit)
+    public static int Loop(Table table, int unit) =>
+            Loop(table.Rows, table.Repeat, table.Width, unit);
+
+    /// <summary>The same for the fields of a header.</summary>
+    /// <exception cref="ArgumentException">where row RR does not begin a
+    /// unit of the column</exception>
+    public static int Loop(int rows, int repeat, int width, int unit)
     {
-        if (table.Repeat >= table.Rows)
+        if (repeat >= rows)
         {
             return -1;
         }
-        int at = table.Repeat * table.Width;
+        long at = (long)repeat * width;
         if (at % unit != 0)
         {
             throw new ArgumentException($"the table repeats at row"
-                    + $" {table.Repeat}, which is byte {at} of a column and"
+                    + $" {repeat}, which is byte {at} of a column and"
                     + $" not a unit of one at k of {unit}: RR times the width"
                     + " divides by k (R5.11)");
         }
-        return at / unit;
+        return (int)(at / unit);
+    }
+
+    /// <summary>The parts of data set i, whose number is in the message of an
+    /// error.</summary>
+    private static Nt4.Format.Container Set(int i, byte[] file)
+    {
+        try
+        {
+            return Nt4.Format.Read(file);
+        }
+        catch (InvalidDataException broken)
+        {
+            throw new ArgumentException($"column {i}: {broken.Message}", broken);
+        }
+    }
+
+    /// <summary>Column i, unpacked with the copy of ST4 in this
+    /// repository.</summary>
+    /// <exception cref="ArgumentException">where the streams do not unpack,
+    /// with the column and the reason</exception>
+    public static Nt4.Decompressor.Decoded Unpacked(int i, byte[] control,
+            byte[] literal, byte[] byteOffsets, byte[] wordOffsets, int unit,
+            int bytes, int window, int rewind)
+    {
+        try
+        {
+            return Nt4.Decompressor.Decode(control, literal, byteOffsets,
+                    wordOffsets, unit, bytes, window, rewind);
+        }
+        catch (InvalidDataException broken)
+        {
+            throw new ArgumentException($"column {i}: {broken.Message}", broken);
+        }
+        catch (IndexOutOfRangeException broken)
+        {
+            throw new ArgumentException($"column {i}: the streams end too"
+                    + " early, or run past the end of the column", broken);
+        }
     }
 
     /// <summary>
@@ -232,8 +280,9 @@ public static class Variants
     /// offset above it, or to the end of the file.
     /// </summary>
     /// <exception cref="ArgumentException">where the file is not DTX2, a
-    /// data set does not open with the payload's unit (R5.2), or a
-    /// column unpacks to other than R times the width</exception>
+    /// data set does not open with the payload's unit (R5.2), or a column
+    /// does not unpack, or unpacks to other than R times the
+    /// width</exception>
     public static Table ReadDtx2(byte[] file)
     {
         Header header = Format.ReadHeader(file);
@@ -255,8 +304,8 @@ public static class Variants
                     to = begins;
                 }
             }
-            Nt4.Format.Container set = Nt4.Format.Read(file[from..to]);
-            byte[] out_ = Nt4.Decompressor.Decode(set.Control, set.Literal,
+            Nt4.Format.Container set = Set(i, file[from..to]);
+            byte[] out_ = Unpacked(i, set.Control, set.Literal,
                     set.ByteOffsets, set.WordOffsets, set.Unit, set.Size,
                     set.Window, set.Rewind).Output;
             int bytes = header.Rows * header.Width;

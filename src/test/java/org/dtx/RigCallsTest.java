@@ -33,8 +33,9 @@ import org.junit.jupiter.api.Test;
  * <p>It also runs the rig whole: every variant and width against the
  * 68000 reader, the round trip from the text to the 68000 and back, several
  * tables in one image, copies at a small ring, and the cells of
- * performance.md the rig counts. The whole run is about an hour of
- * emulation in one process, close to half of it in the tables of DTX6.
+ * performance.md the rig counts. That is about an hour of emulation, close
+ * to half of it in the tables of DTX6, so up to four processes share it.
+ * The workflow leaves this test out and runs the rig in five jobs.
  */
 final class RigCallsTest {
 
@@ -92,9 +93,10 @@ final class RigCallsTest {
     }
 
     /** The flags in the rig that belong to another program: the JVM's
-     *  classpath, and the assembler's, which rmac reads. */
+     *  classpath, the assembler's, which rmac reads, that of Python, and
+     *  those of the rig. */
     private static final List<String> ANOTHER_PROGRAMS =
-            List.of("-cp", "-fr", "-i", "-o");
+            List.of("-cp", "-fr", "-i", "-o", "-u", "-j", "-part", "-folder");
 
     /**
      * Every flag the rig passes to a tool is one that tool reads.
@@ -146,9 +148,10 @@ final class RigCallsTest {
     }
 
     /**
-     * The rig run whole, its every check. It packs with the copy of the
-     * packer in this tree: ST4 names a packer beside it for the rig to pack with,
-     * and St4Test reads ST4 too, so the run here leaves it out.
+     * The rig run whole, its every check, in a process for each processor
+     * and in four at the most. It packs with the copy of the packer in this
+     * tree: ST4 names a packer beside it for the rig to pack with, and
+     * St4Test reads ST4 too, so the run here leaves it out.
      *
      * <p>Skipped where python3, Unicorn or rmac is absent, which bin/suite
      * requires.
@@ -158,7 +161,8 @@ final class RigCallsTest {
         Assumptions.assumeTrue(onThePath("python3", "-c", "import unicorn"),
                 "no unicorn for python3");
         Assumptions.assumeTrue(onThePath(Rig.rmac(), "-v"), "no rmac at " + Rig.rmac());
-        ProcessBuilder build = new ProcessBuilder("python3", RIG.toString())
+        ProcessBuilder build = new ProcessBuilder("python3", RIG.toString(),
+                "-j" + Math.min(4, Runtime.getRuntime().availableProcessors()))
                 .directory(Rig.root().toFile())
                 .redirectErrorStream(true);
         build.environment().remove("ST4");

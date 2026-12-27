@@ -374,12 +374,13 @@ and `go build` cross-compiles to any target from any host.
 It writes `dist/release`: one zip a platform, one zip of the ninety-one
 images, and `MANIFEST.txt` from `release/manifest.sh`, which lists every
 file's size and sha256 beside what identifies it, so one release's file is
-distinguished from another's without opening it. It builds `dtx-blobs`
-first, from a tree with no image, that being the one command that makes them
-rather than containing them; it fails where fewer than ninety-one come
-out; and it ends by writing and packaging a table with the host's
-executables from outside this repository, so an executable with no image
-fails there rather than in a release.
+distinguished from another's without opening it. Each zip has LICENSE in
+it, as `LICENSE.txt`. It builds `dtx-blobs` first, from a tree with no
+image, that being the one command that makes them rather than containing
+them; it fails where fewer than ninety-one come out; and it ends by writing
+and packaging a table with the host's executables from outside this
+repository, so an executable with no image fails there rather than in a
+release.
 
 Writing DTX2 or DTX3 needs an ST4 packer. The Java and C# trees contain one,
 `src/main/java/org/st4` and `dotnet/nt4`, and `68k/ST4_wrap.S` is ST4's
@@ -395,21 +396,22 @@ Writing DTX4 to DTX7 needs a MAAT packer, in the same three shapes. The Java
 and C# trees contain one, `src/main/java/org/maat` and `dotnet/maat`,
 `68k/MAAT_wrap.S` and `68k/MAAT_fast.S` are MAAT's decoders, and
 `68k/MAAT_rows.S` its reader of format version 5; the five are copied from
-odipar/MAAT@5d67afd, release go/v0.5.5, the C# tree from its
+odipar/MAAT@7bac896, release go/v0.5.6, the C# tree from its
 `csharp/src/Maat`, and edited nowhere here. The Go tree requires the module
 of that release, `github.com/odipar/maat/go`. The three pack the same bytes,
 which `ParityTest` checks.
 
 ## The rigs
 
-`.github/workflows/test.yml` runs `bin/suite` on a GitHub runner, with
-Go, the .NET SDK, rmac 2.4.3 and ST4's packer on it so that no check
-skips: the parity check of the three trees reads the first three, and
-`St4Test` reads the copy of the packer here against the real one. No
-push starts it: a caller starts it from the Actions tab or by `gh
-workflow run test.yml`. `RigCallsTest` runs the rig below whole within
-that suite, about an hour, with `ST4` left out of its environment
-so that it packs with the carried packer; it runs by hand as well.
+`.github/workflows/test.yml` runs the whole test on GitHub in six jobs at
+the same time. The job `suite` runs `bin/suite` without the test that runs
+the rig whole, with Go, the .NET SDK, rmac 2.4.3 and ST4's packer on the
+runner so that no check skips: the parity check of the three trees reads the
+first three, and `St4Test` reads the copy of the packer here against the
+real one. The five jobs `rig` share the checks of the rig below, with `ST4`
+absent so that it packs with the carried packer. No push starts the
+workflow: a caller starts it from the Actions tab or by `gh workflow run
+test.yml`.
 
 `bin/suite [maven argument ...]` runs that suite on the caller's machine.
 A skipped test is a check that did not run, so the script requires go and
@@ -421,12 +423,15 @@ the message names it: another release of that packer is another set of
 bytes.
 
 ```
-python3 68k/test/emu/test_dtx.py
+python3 68k/test/emu/test_dtx.py [-jN] [-partK/M]
 ```
 
 It needs `mvn compile`, [rmac](http://rmac.is-slick.com) on the path or at
 `$RMAC`, and `pip install unicorn`. `$ST4` names a packer to pack with
-instead of the carried one. Three kinds of check:
+instead of the carried one. The whole rig is about an hour of work for one
+process. With `-jN`, N processes share its checks, and `RigCallsTest` runs it
+with up to four. With `-partK/M` a run makes the checks K, K + M, K + 2M and
+so on, for M computers. Three kinds of check:
 
 **The calls.** Every table of a corpus packaged at each variant and run on
 a plain 68000 under emulation: every row through advance and read, a jump

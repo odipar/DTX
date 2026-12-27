@@ -455,7 +455,7 @@ public final class Dtx3 {
                             + " record is past the file's end");
                 }
                 record[j][s] = Dtx.getLong(file, at);
-                if (record[j][s] < last || p + record[j][s] > file.length) {
+                if (record[j][s] < last || record[j][s] > file.length - p) {
                     throw new IllegalArgumentException("slot " + j + "'s"
                             + " stream " + (char) ('A' + s) + " is at "
                             + record[j][s] + ", out of order or outside the"
@@ -480,8 +480,9 @@ public final class Dtx3 {
      * the end of the file.
      *
      * @throws IllegalArgumentException where the file is not DTX3, breaks
-     *     a rule of its payload, or a column unpacks to other than {@code R}
-     *     times its width
+     *     a rule of its payload, or a column does not unpack, unpacks to
+     *     other than {@code R} times its width, has an offset that is not a
+     *     multiple of {@code k}, or does not repeat as the table does
      */
     public static Table read(byte[] file) {
         Dtx.Header header = Dtx.header(file);
@@ -497,6 +498,12 @@ public final class Dtx3 {
         if (unit != 1 && unit != 2 && unit != 4) {
             throw new IllegalArgumentException("k is 1, 2 or 4, not " + unit);
         }
+        if (bytes % unit != 0) {
+            throw new IllegalArgumentException("a column is " + header.rows()
+                    + " times " + width + " bytes, which does not divide by k"
+                    + " of " + unit);
+        }
+        int loop = Dtx2.loop(header.rows(), header.repeat(), width, unit);
         byte[][] column = new byte[header.columns()][];
         for (int i = 0; i < column.length; i++) {
             column[i] = new byte[bytes];
@@ -512,21 +519,68 @@ public final class Dtx3 {
             int[] r = payload.records()[payload.map()[i]];
             int end = payload.map()[i] + 1 < payload.live()
                     ? payload.records()[payload.map()[i] + 1][0] : file.length - p;
-            byte[] out = St4Decompressor.decode(
+            St4Decompressor.Decoded decoded = unpacked(i,
                     Arrays.copyOfRange(file, p + r[0], p + r[1]),
                     Arrays.copyOfRange(file, p + r[1], p + r[2]),
                     Arrays.copyOfRange(file, p + r[2], p + r[3]),
                     Arrays.copyOfRange(file, p + r[3], p + end),
                     unit, bytes, payload.ring() / unit,
                     payload.replayed() ? header.repeat() * width
-                            : St4Format.NO_REWIND).output();
+                            : St4Format.NO_REWIND);
+            byte[] out = decoded.output();
             if (out.length != bytes) {
                 throw new IllegalArgumentException("column " + i
                         + " unpacks to " + out.length + " bytes, not the "
                         + bytes + " of R rows at its width");
             }
+            if (payload.replayed() || loop < 0) {
+                if (decoded.repeatIndex() >= 0) {
+                    throw new IllegalArgumentException("column " + i
+                            + " repeats, and its stream must end");
+                }
+            } else if (decoded.repeatIndex() != loop) {
+                throw new IllegalArgumentException("column " + i
+                        + " does not repeat at row " + header.repeat());
+            }
             column[i] = out;
         }
         return Table.of(header.rows(), header.repeat(), width, column);
+    }
+
+    /**
+     * Column {@code i} unpacked, with a test of the offsets in stream D. The
+     * decoder of ST4 divides an offset by {@code k} and drops the remainder,
+     * and a decoder on the 68000 uses the bytes as they are in the stream.
+     *
+     * <p>The stream D of the last slot ends at the end of the file, and a
+     * file can have other bytes after the payload. The first word that is
+     * not a multiple of {@code k} is therefore an error only if the decoder
+     * needs it.
+     */
+    private static St4Decompressor.Decoded unpacked(int i, byte[] control,
+            byte[] literal, byte[] byteOffsets, byte[] wordOffsets, int unit,
+            int bytes, int window, int rewind) {
+        int wrong = 0;
+        while (wrong + 2 <= wordOffsets.length
+                && Dtx.getWord(wordOffsets, wrong) % unit == 0) {
+            wrong += 2;
+        }
+        if (wrong + 2 > wordOffsets.length) {
+            return Dtx2.unpacked(i, control, literal, byteOffsets, wordOffsets,
+                    unit, bytes, window, rewind);
+        }
+        try {
+            return Dtx2.unpacked(i, control, literal, byteOffsets,
+                    Arrays.copyOf(wordOffsets, wrong), unit, bytes, window,
+                    rewind);
+        } catch (IllegalArgumentException shorter) {
+            // an error here is another damage, with its message
+            Dtx2.unpacked(i, control, literal, byteOffsets, wordOffsets, unit,
+                    bytes, window, rewind);
+            throw new IllegalArgumentException("column " + i
+                    + " has an offset of "
+                    + (0x10000 - Dtx.getWord(wordOffsets, wrong))
+                    + " bytes, not a multiple of k of " + unit, shorter);
+        }
     }
 }

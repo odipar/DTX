@@ -19,6 +19,8 @@ type (
 	Block = upstream.Block
 	// Container is the parts of one ST4 file.
 	Container = upstream.Container
+	// Decoded is the output of a stream, and the unit it repeats at.
+	Decoded = upstream.Decoded
 	// Result is the four streams and their figures.
 	Result = upstream.Result
 )

@@ -21,17 +21,19 @@ public final class Dtx1 {
         return Dtx.align(rows * width, 2);
     }
 
-    /** What a DTX1 payload runs to, for {@code rows} of this width. */
-    static int payloadLength(int rows, int columns, int width) {
-        return (columns - 1) * stride(rows, width) + rows * width;
+    /** What a DTX1 payload runs to, for {@code rows} of this width. It is a
+     *  long, because a damaged header can have any number of rows. */
+    static long payloadLength(int rows, int columns, int width) {
+        long bytes = (long) rows * width;
+        return (columns - 1) * (bytes + 1 & ~1L) + bytes;
     }
 
     /** {@code table} as a DTX1 file. */
     public static byte[] write(Table table) {
         byte[] head = Dtx.header(Dtx.DTX1, table);
         int stride = stride(table.rows(), table.width());
-        byte[] out = new byte[head.length
-                + payloadLength(table.rows(), table.columns(), table.width())];
+        byte[] out = new byte[Math.toIntExact(head.length
+                + payloadLength(table.rows(), table.columns(), table.width()))];
         System.arraycopy(head, 0, out, 0, head.length);
         for (int i = 0; i < table.columns(); i++) {
             byte[] column = table.column(i);
@@ -54,7 +56,7 @@ public final class Dtx1 {
                     "variant " + header.variant() + " is not DTX1");
         }
         int width = header.width();
-        int payload = payloadLength(header.rows(), header.columns(), width);
+        long payload = payloadLength(header.rows(), header.columns(), width);
         if (file.length - header.length() < payload) {
             throw new IllegalArgumentException("a payload of "
                     + (file.length - header.length()) + " bytes is short of "

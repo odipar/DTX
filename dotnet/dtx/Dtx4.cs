@@ -499,6 +499,8 @@ public static class Dtx4
             throw new ArgumentException($"a column is {header.Rows} times"
                     + $" {width} bytes, which does not divide by k of {unit}");
         }
+        bool loops = Variants.Loop(header.Rows, header.Repeat, width, unit) >= 0
+                && !payload.Replayed;
         byte[][] column = new byte[header.Columns][];
         for (int i = 0; i < column.Length; i++)
         {
@@ -525,21 +527,40 @@ public static class Dtx4
             byte[] out_;
             try
             {
-                out_ = MaatDecoder.Decode(set, 1);
+                out_ = MaatDecoder.Decode(set, loops ? 2 : 1);
             }
             catch (InvalidDataException broken)
             {
                 throw new ArgumentException($"column {i}'s stream does not"
                         + $" decode: {broken.Message}", broken);
             }
-            if (out_.Length != bytes)
+            // the second pass has the rows from RR on
+            if (loops && !out_.AsSpan(bytes).SequenceEqual(out_.AsSpan(
+                    header.Repeat * width, bytes - header.Repeat * width)))
             {
-                throw new ArgumentException($"column {i} decodes to"
-                        + $" {out_.Length} bytes, not the {bytes} of R rows at"
-                        + " its width");
+                throw new ArgumentException($"column {i} does not repeat at"
+                        + $" row {header.Repeat}");
             }
-            column[i] = out_;
+            if (!loops && Repeats(set))
+            {
+                throw new ArgumentException($"column {i} repeats, and its"
+                        + " stream must end");
+            }
+            column[i] = out_[..bytes];
         }
         return Table.Of(header.Rows, header.Repeat, width, column);
+    }
+
+    /// <summary>Whether the stream of a set, which decodes, has more units
+    /// after its first pass. Otherwise it ends there.</summary>
+    private static bool Repeats(MaatFormat.File set)
+    {
+        MaatDecoder decoder = new(set.Stream, set.Unit, set.Reach * set.Unit,
+                set.Depth, set.Version);
+        for (int left = set.Size / set.Unit; left > 0; left -= 65535)
+        {
+            decoder.Refill(Math.Min(left, 65535));
+        }
+        return decoder.Refill(1).Length > 0;
     }
 }

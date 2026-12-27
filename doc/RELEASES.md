@@ -14,6 +14,7 @@ below it.
   whole of what packaging needs
 - one zip of the ninety-one images, one file a build inside it, for a caller
   who needs an image and no tool (BINARIES.md)
+- the licence, `LICENSE.txt`, in each of these zips
 - `MANIFEST.txt`: every file's size and sha256 beside what identifies it - a
   variant, a width, a unit, copies, a refill and `pairs` for an image, what it
   contains for a zip - and the source commit the release was built from
@@ -31,6 +32,32 @@ assembly, so an image that does not match what rmac writes today fails the
 build.
 
 ## Published
+
+### 0.19.6, 2026-12-27
+
+<https://github.com/odipar/DTX/releases/tag/v0.19.6>, built from the commit
+tagged `v0.19.6`.
+
+What a caller reads: the files and the images of 0.19.5, to the byte.
+
+- **A reader verifies where each stream repeats** (requirements.md, R5.11).
+  Through 0.19.5 it compared only the rows of the first pass, so a file with
+  a stream that repeats at another row read without an error, and a reader on
+  a 68000 has other rows after the last one. In DTX3 an offset that is not a
+  multiple of `k` is an error too. The writers of DTX make the right loop.
+- **A damaged file is an error in one line**, with the column and the reason,
+  in the three trees. Some of them ended the Java and C# readers with a stack
+  trace.
+- **Reading a table that repeats needs more time.** For a tune of 9,721 rows
+  and 30 columns the Go tree needs 1 ms in DTX4 to DTX6, where it needed 0.6,
+  because it decodes each stream twice. In DTX7 it needs 4.5 ms, where it
+  needed 0.8: MAAT's decoder follows each stream until the loop comes back
+  to the same byte of the file. These are times of an Apple M5.
+- **MAAT** is release go/v0.5.6 in the three trees. The packers write the
+  same files for DTX, and the decoders on the 68000 have the same code.
+- **Each zip has the licence**, `LICENSE.txt`, with the notice of the Go
+  runtime. Its list of the ST4 files is that of release go/v0.1.11.
+- **The tools** no longer have the folders of the build computer in them.
 
 ### 0.19.5, 2026-12-25
 

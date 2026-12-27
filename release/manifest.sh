@@ -77,11 +77,11 @@ MANIFEST="$DIR/MANIFEST.txt"
     echo
     echo "the zips"
     echo "name  bytes  sha256  contents"
-    echo "$IMAGES  $(size "$DIR/$IMAGES")  $(sha "$DIR/$IMAGES")  the $count images"
+    echo "$IMAGES  $(size "$DIR/$IMAGES")  $(sha "$DIR/$IMAGES")  the $count images, and LICENSE.txt"
     for zip in "$DIR"/dtx-tools-*.zip; do
         name=$(basename "$zip")
         platform=$(echo "$name" | sed "s/^dtx-tools-//; s/-v$VERSION\.zip$//")
-        echo "$name  $(size "$zip")  $(sha "$zip")  the tools for $platform"
+        echo "$name  $(size "$zip")  $(sha "$zip")  the tools and LICENSE.txt for $platform"
     done
 } > "$MANIFEST"
 rm -rf "$unpacked"

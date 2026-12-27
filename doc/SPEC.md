@@ -550,7 +550,7 @@ Where a table defines its length, or whether it defines one.
 
 What a reader reports of a table it will not read: a variant not among
 those it reads, an `R` below 1, a `C` outside 1 to 256, a width other than
-1, 2 or 4, an `RR` over `R`, or a DTX2 whose column is not a whole number
-of units.
+1, 2 or 4, an `RR` over `R`, a DTX2 whose column is not a whole number of
+units, or a stream that does not repeat as the table does (R5.11).
 
 Whether a variant may leave some columns plain beside packed ones.

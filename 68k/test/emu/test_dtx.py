@@ -41,7 +41,10 @@ THE ORDER OF THE SLOTS. A file may number its slots in any order (SPEC.md 2.4
 to 2.8), and the writers number them in the order of the columns. The rig
 makes files of DTX3 to DTX7 with other orders and reads them.
 
-    python3 68k/test/emu/test_dtx.py
+    python3 68k/test/emu/test_dtx.py [-jN] [-partK/M]
+
+With -jN, N processes share the checks. With -partK/M, a run makes the checks
+K, K + M, K + 2M and so on, so that M computers can share them.
 
 Needs `mvn process-classes` with rmac on the path or at $RMAC, `pip
 install unicorn`, and $ST4 to pack with a packer other than the carried
@@ -55,6 +58,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+from functools import partial
 
 from unicorn import (Uc, UC_ARCH_M68K, UC_HOOK_CODE, UC_HOOK_MEM_READ,
                      UC_HOOK_MEM_WRITE, UC_MODE_BIG_ENDIAN, UcError)
@@ -2257,198 +2261,190 @@ ORDERS = [
 ]
 
 
-def main():
-    if not os.path.isdir(CLASSES):
-        raise SystemExit("run `mvn process-classes` first: no " + CLASSES)
-    bad = 0
+def several():
+    """The images with several tables in them, and what each saves."""
+    for tag, both, alone in one_image_several_tables():
+        print("  %-34s two tables in %d bytes against %d apart, %d saved"
+              % (tag, both, alone, alone - both))
+
+
+def checks():
+    """Every check in order: the heading above it, its name and its call."""
     for variant in (0, 1):
-        print("DTX%d" % variant)
         for name, csv, width, repeat in TABLES:
-            try:
-                check(name, csv, variant, width, repeat)
-            except AssertionError as wrong:
-                bad += 1
-                print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX2")
-    for name, csv, width, repeat, unit, ring in PACKED:
-        try:
-            check(name, csv, 2, width, repeat, unit, ring)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX3")
-    for name, csv, width, repeat, unit, ring in PACKED + MIXED:
-        try:
-            check(name, csv, 3, width, repeat, unit, ring)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX4")
-    for name, csv, width, repeat, unit, ring in PACKED + MIXED + MAAT:
-        try:
-            check(name, csv, 4, width, repeat, unit, ring)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX5")
-    for name, csv, width, repeat, unit, ring in PACKED + MIXED + MAAT:
-        try:
-            check(name, csv, 5, width, repeat, unit, ring)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX5, calls inside calls")
+            yield ("DTX%d" % variant, name,
+                   partial(check, name, csv, variant, width, repeat))
+    for variant, tables in ((2, PACKED), (3, PACKED + MIXED),
+                            (4, PACKED + MIXED + MAAT),
+                            (5, PACKED + MIXED + MAAT)):
+        for name, csv, width, repeat, unit, ring in tables:
+            yield ("DTX%d" % variant, name,
+                   partial(check, name, csv, variant, width, repeat, unit,
+                           ring))
     for name, csv, width, repeat, unit, ring, cap, depth in NESTED:
-        try:
-            # at a D of 2 the calls inside calls are tail calls, which
-            # go on in the frame of the call around them
-            check(name, csv, 5, width, repeat, unit, ring, cap, depth,
-                  nests=depth is None)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX4 and DTX5 under a cap: the tokens a refill reads, counted")
+        # at a D of 2 the calls inside calls are tail calls, which go on in
+        # the frame of the call around them
+        yield ("DTX5, calls inside calls", name,
+               partial(check, name, csv, 5, width, repeat, unit, ring, cap,
+                       depth, nests=depth is None))
     for name, csv, width, repeat, unit, ring, cap in CAPPED:
-        try:
-            roundtrip(name, csv, width, repeat, unit, ring, cap=cap)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-34s FAILED: %s" % (name, wrong))
-    print("DTX5, calls inside calls: the tokens a refill reads, counted")
+        yield ("DTX4 and DTX5 under a cap: the tokens a refill reads, counted",
+               name, partial(roundtrip, name, csv, width, repeat, unit, ring,
+                             cap=cap))
     for name, csv, width, repeat, unit, ring, cap, depth in NESTED:
-        try:
-            roundtrip(name, csv, width, repeat, unit, ring, cap=cap,
-                      variants=(1, 5), nests=depth is None, depth=depth)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-34s FAILED: %s" % (name, wrong))
-    print("DTX6, at a ring of 256 bytes")
+        yield ("DTX5, calls inside calls: the tokens a refill reads, counted",
+               name, partial(roundtrip, name, csv, width, repeat, unit, ring,
+                             cap=cap, variants=(1, 5), nests=depth is None,
+                             depth=depth))
     for name, csv, width, repeat, unit, ring in at256(PACKED + MIXED + MAAT):
-        try:
-            check(name, csv, 6, width, repeat, unit, ring)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX6, calls inside calls")
+        yield ("DTX6, at a ring of 256 bytes", name,
+               partial(check, name, csv, 6, width, repeat, unit, ring))
     for name, csv, width, repeat, unit, ring, cap, depth in NESTED6:
-        try:
-            check(name, csv, 6, width, repeat, unit, ring, cap, depth,
-                  nests=depth is None)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX7, at a ring the writer finds and at 64 bytes")
+        yield ("DTX6, calls inside calls", name,
+               partial(check, name, csv, 6, width, repeat, unit, ring, cap,
+                       depth, nests=depth is None))
     for name, csv, width, repeat, unit, ring in at_rows(PACKED + MIXED):
-        try:
-            check(name, csv, 7, width, repeat, unit, ring)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX7, its refills, its groups and its calls")
+        yield ("DTX7, at a ring the writer finds and at 64 bytes", name,
+               partial(check, name, csv, 7, width, repeat, unit, ring))
     for (name, csv, width, repeat, unit, ring, refill, groups, depth,
          nests) in ROWS7:
-        try:
-            check(name, csv, 7, width, repeat, unit, ring, depth=depth,
-                  nests=nests, refill=refill, groups=groups)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX7, the state block at 64 addresses, 4 bytes apart")
+        yield ("DTX7, its refills, its groups and its calls", name,
+               partial(check, name, csv, 7, width, repeat, unit, ring,
+                       depth=depth, nests=nests, refill=refill,
+                       groups=groups))
     for name, csv, unit, ring, refill in PLACES7:
-        try:
-            at_64_addresses(name, csv, unit, ring, refill)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX3 to DTX7, the slots in another order than the writer's")
+        yield ("DTX7, the state block at 64 addresses, 4 bytes apart", name,
+               partial(at_64_addresses, name, csv, unit, ring, refill))
     for (name, csv, width, repeat, unit, rings, groups, order,
          nests) in ORDERS:
         for variant, ring in rings.items():
-            try:
-                check(name, csv, variant, width, repeat, unit, ring,
-                      nests=nests, groups=groups, order=order)
-            except AssertionError as wrong:
-                bad += 1
-                print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX6 and DTX7 against DTX1 and DTX5, at a ring of 256 bytes")
+            yield ("DTX3 to DTX7, the slots in another order than the"
+                   " writer's", name,
+                   partial(check, name, csv, variant, width, repeat, unit,
+                           ring, nests=nests, groups=groups, order=order))
     for name, csv, width, repeat, unit, ring in at256(ROUND + PACKED[-8:]):
-        try:
-            roundtrip(name, csv, width, repeat, unit, ring,
-                      variants=(1, 5, 6) if unit == 4 else (1, 5, 6, 7))
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-34s FAILED: %s" % (name, wrong))
-    print("DTX3 to DTX6 at a period multiple of 2 and 4")
+        yield ("DTX6 and DTX7 against DTX1 and DTX5, at a ring of 256 bytes",
+               name, partial(roundtrip, name, csv, width, repeat, unit, ring,
+                             variants=(1, 5, 6) if unit == 4
+                             else (1, 5, 6, 7)))
     for name, csv, width, repeat, unit, ring in PERIODS:
         for variant in (3, 4, 5, 6):
-            if variant == 6:
-                ring = 256
             for multiple in (2, 4):
-                try:
-                    check("%s, Q=%d" % (name, multiple), csv, variant, width,
-                          repeat, unit, ring, multiple=multiple)
-                except AssertionError as wrong:
-                    bad += 1
-                    print("  %-40s FAILED: %s" % (name, wrong))
-    print("DTX3 to DTX6 at a period multiple, the tokens a refill reads")
+                named = "%s, Q=%d" % (name, multiple)
+                yield ("DTX3 to DTX6 at a period multiple of 2 and 4", named,
+                       partial(check, named, csv, variant, width, repeat,
+                               unit, 256 if variant == 6 else ring,
+                               multiple=multiple))
     for name, csv, width, repeat, unit, ring, cap in CAPPED[:2]:
         for multiple in (2, 4):
-            try:
-                roundtrip("%s, Q=%d" % (name, multiple), csv, width, repeat,
-                          unit, ring, cap=cap, variants=(1, 3, 4, 5),
-                          multiple=multiple)
-            except AssertionError as wrong:
-                bad += 1
-                print("  %-34s FAILED: %s" % (name, wrong))
-    print("the round trip: text, writer, packager, 68000, back to the text")
+            named = "%s, Q=%d" % (name, multiple)
+            yield ("DTX3 to DTX6 at a period multiple, the tokens a refill"
+                   " reads", named,
+                   partial(roundtrip, named, csv, width, repeat, unit, ring,
+                           cap=cap, variants=(1, 3, 4, 5), multiple=multiple))
     for name, csv, width, repeat, unit, ring in ROUND + [
             ("constant and live columns", mixed(64, 6, {0, 2, 5}), 1, None,
              1, 960),
             ("every column constant", mixed(64, 3, {0, 1, 2}), 2, None, 1,
              960)]:
-        try:
-            roundtrip(name, csv, width, repeat, unit, ring)
-        except AssertionError as wrong:
-            bad += 1
-            print("  %-34s FAILED: %s" % (name, wrong))
-    print("one image, several tables")
-    try:
-        for tag, together, alone in one_image_several_tables():
-            print("  %-34s two tables in %d bytes against %d apart, %d saved"
-                  % (tag, together, alone, alone - together))
-    except AssertionError as wrong:
-        bad += 1
-        print("  FAILED: %s" % wrong)
-    print("copies from the literal stream, at a small ring")
+        yield ("the round trip: text, writer, packager, 68000, back to the"
+               " text", name,
+               partial(roundtrip, name, csv, width, repeat, unit, ring))
+    yield "one image, several tables", "", several
     for name, width, ring, copies in (("a small ring, plain", 2, 64, False),
                                       ("a small ring, copies", 2, 64, True),
                                       ("a ring the pattern fits, copies", 2, 128, True),
                                       ("copies at a width of 4", 4, 128, True)):
+        yield ("copies from the literal stream, at a small ring", name,
+               partial(roundtrip, name, REPEATING, width, None, 1, ring,
+                       copies))
+    yield "68000 cycles", "", cycle_tables
+    yield "doc/performance.md, read back", "", performance
+
+
+def claimed(folder, number):
+    """Whether this process is the first with the check of this number: the
+    first one makes its file in the folder."""
+    try:
+        os.close(os.open(os.path.join(folder, "%d" % number),
+                         os.O_CREAT | os.O_EXCL))
+        return True
+    except FileExistsError:
+        return False
+
+
+def main(part, parts, folder):
+    """The checks `part`, `part` + `parts` and so on, or those of them that no
+    other process with the same folder has made."""
+    if not os.path.isdir(CLASSES):
+        raise SystemExit("run `mvn process-classes` first: no " + CLASSES)
+    under, made, bad = None, 0, 0
+    for number, (heading, name, call) in enumerate(checks(), 1):
+        if (number - part) % parts or folder and not claimed(folder, number):
+            continue
+        if heading != under:
+            under = heading
+            print(heading)
+        made += 1
         try:
-            roundtrip(name, REPEATING, width, None, 1, ring, copies)
+            call()
         except AssertionError as wrong:
             bad += 1
-            print("  %-32s FAILED: %s" % (name, wrong))
-    print("68000 cycles")
-    try:
-        cycle_tables()
-    except AssertionError as wrong:
-        bad += 1
-        print("  FAILED: %s" % wrong)
-    print("doc/performance.md, read back")
-    try:
-        performance()
-    except AssertionError as wrong:
-        bad += 1
-        print("  FAILED: %s" % wrong)
-    if bad:
-        raise SystemExit("%d checks failed" % bad)
-    print("every check passed")
+            print("  %-40s FAILED: %s" % (name, wrong))
+    print("%d checks made, %d failed" % (made, bad))
+    return made, bad
+
+
+def together_in(processes, part, parts):
+    """main() in several processes that share the checks of one part. The
+    output of each comes in one piece."""
+    with tempfile.TemporaryDirectory() as folder:
+        out = [open(os.path.join(folder, "out%d" % i), "w+")
+               for i in range(processes)]
+        ran = [subprocess.Popen(
+            [sys.executable, "-u", os.path.abspath(__file__),
+             "-part%d/%d" % (part, parts), "-folder" + folder],
+            stdout=one, stderr=subprocess.STDOUT) for one in out]
+        made = bad = 0
+        for process, one in zip(ran, out):
+            code = process.wait()
+            one.seek(0)
+            text = one.read()
+            one.close()
+            print(text, end="", flush=True)
+            last = re.search(r"^(\d+) checks made, (\d+) failed\n\Z", text,
+                             re.M)
+            if code not in (0, 1) or not last:
+                raise SystemExit("a process ended with exit code %d and"
+                                 " without its count of checks" % code)
+            made += int(last[1])
+            bad += int(last[2])
+    return made, bad
 
 
 if __name__ == "__main__":
+    given = {"-j": "1", "-part": "1/1", "-folder": ""}
+    for argument in sys.argv[1:]:
+        flag = re.match("-j|-part|-folder", argument)
+        if argument != "performance" and not flag:
+            raise SystemExit("test_dtx.py [-jN] [-partK/M] or test_dtx.py"
+                             " performance, not " + argument)
+        if flag:
+            given[flag[0]] = argument[flag.end():]
+    part, parts = (int(n) for n in given["-part"].split("/"))
+    if not 1 <= part <= parts:
+        raise SystemExit("-part%d/%d: K is 1 to M" % (part, parts))
     if sys.argv[1:] == ["performance"]:
         # the tables doc/performance.md lists, to paste in after a change
         print(performance_tables()[0])
+    elif given["-folder"]:
+        # one of the processes of -jN, which reads the count
+        sys.exit(main(part, parts, given["-folder"])[1] > 0)
     else:
-        main()
+        made, bad = together_in(int(given["-j"]), part, parts)
+        total = len(range(part, sum(1 for _ in checks()) + 1, parts))
+        if made != total:
+            raise SystemExit("%d of %d checks were made" % (made, total))
+        if bad:
+            raise SystemExit("%d of %d checks failed" % (bad, made))
+        print("every check passed, %d of them" % made)

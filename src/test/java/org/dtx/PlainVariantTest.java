@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -99,5 +100,17 @@ final class PlainVariantTest {
         assertEquals("a payload of 17 bytes is short of 18", assertThrows(
                 IllegalArgumentException.class,
                 () -> Dtx0.read(cut)).getMessage());
+    }
+
+    /** The size of the payload does not fit in 32 bits here. */
+    @Test
+    void aFileShortOfTheMostRowsIsRejected() {
+        for (byte[] file : List.of(Dtx0.write(Example.table()),
+                Dtx1.write(Example.table()))) {
+            Dtx.putLong(file, 4, 0x40000000);
+            assertEquals("a payload of 18 bytes is short of 6442450944",
+                    assertThrows(IllegalArgumentException.class,
+                            () -> Dtx.read(file)).getMessage());
+        }
     }
 }

@@ -225,14 +225,19 @@ func WriteDtx2(t *Table, packer Packer, unit, ring int) ([]byte, error) {
 //
 // It is an error where row RR does not begin a unit of the column.
 func Loop(t *Table, unit int) (int, error) {
-	if t.Repeat() >= t.Rows() {
+	return loopAt(t.Rows(), t.Repeat(), t.Width(), unit)
+}
+
+// loopAt is Loop for the fields of a header.
+func loopAt(rows, repeat, width, unit int) (int, error) {
+	if repeat >= rows {
 		return -1, nil
 	}
-	at := t.Repeat() * t.Width()
+	at := repeat * width
 	if at%unit != 0 {
 		return 0, fmt.Errorf("the table repeats at row %d, which is byte %d"+
 			" of a column and not a unit of one at k of %d: RR times the"+
-			" width divides by k (R5.11)", t.Repeat(), at, unit)
+			" width divides by k (R5.11)", repeat, at, unit)
 	}
 	return at / unit, nil
 }

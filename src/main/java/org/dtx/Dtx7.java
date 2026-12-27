@@ -512,8 +512,8 @@ public final class Dtx7 {
      * index of each row.
      *
      * @throws IllegalArgumentException where the file is not DTX7, breaks a
-     *     rule of its payload, a stream does not decode, or an index is past
-     *     its value table
+     *     rule of its payload, a stream does not decode or does not repeat
+     *     at row {@code RR}, or an index is past its value table
      */
     public static Table read(byte[] file) {
         Dtx.Header header = Dtx.header(file);
@@ -522,6 +522,7 @@ public final class Dtx7 {
         int bytes = header.rows() * width;
         byte[][] slot;
         try {
+            // it also verifies that every later pass has the rows from RR on
             slot = RowDecoder.decode(payload.rows(), 1);
         } catch (IllegalStateException | IndexOutOfBoundsException broken) {
             throw new IllegalArgumentException("the MAAT file does not"

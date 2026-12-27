@@ -1,0 +1,28 @@
+# What each job of test.yml needs: Java, rmac and Unicorn.
+name: setup
+description: Java 23, rmac 2.4.3, and Unicorn for Python
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        # the service for Temurin is offline since 24 December 2026
+        distribution: zulu
+        java-version: '23'
+        cache: maven
+    # The build assembles the 68000 sources at process-classes (pom.xml), the
+    # one step that needs rmac. The version is pinned: BlobTest compares the
+    # images under go/image/data with a fresh assembly, and another rmac
+    # makes other bytes.
+    - name: rmac 2.4.3
+      shell: bash
+      run: |
+        curl -fsSL -o /tmp/rmac.zip \
+          https://rmac.is-slick.com/static/rmac-2.4.3-lin-x64.zip
+        unzip -j -o /tmp/rmac.zip -d /tmp/rmac
+        sudo install -m 755 /tmp/rmac/rmac /usr/local/bin/rmac
+    # The rig runs the 68000 readers under emulation.
+    - name: Unicorn
+      shell: bash
+      run: python3 -m pip install --quiet unicorn
