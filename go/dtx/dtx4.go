@@ -533,7 +533,7 @@ func ReadDtx4(file []byte) (*Table, error) {
 			return nil, fmt.Errorf("column %d does not repeat at row %d", i,
 				header.Repeat)
 		}
-		if !loops && tail(set) != 0 {
+		if !loops && repeats(set) {
 			return nil, fmt.Errorf("column %d repeats, and its stream must"+
 				" end", i)
 		}
@@ -542,21 +542,18 @@ func ReadDtx4(file []byte) (*Table, error) {
 	return NewTable(header.Rows, header.Repeat, width, column)
 }
 
-// tail returns the units that the stream of set, which decodes, goes back
-// after its first pass, or 0 where it ends there.
-func tail(set maat.File) int {
+// repeats reports whether the stream of set, which decodes, has more units
+// after its first pass. Otherwise it ends there.
+func repeats(set maat.File) bool {
 	d := maat.NewDecoderVersion(set.Stream, set.Unit, set.Reach*set.Unit,
 		set.D(), set.FormatVersion())
 	for left := set.Size / set.Unit; left > 0; left -= 65535 {
 		if _, err := d.Refill(min(left, 65535)); err != nil {
-			return -1
+			return true
 		}
 	}
-	back, err := d.PeekTail()
-	if err != nil {
-		return -1
-	}
-	return back
+	more, err := d.Refill(1)
+	return err != nil || len(more) > 0
 }
 
 // PeriodOf returns the period a table of these figures needs at a period

@@ -499,24 +499,13 @@ public static class Dtx7
         byte[][] slot;
         try
         {
-            slot = RowDecoder.Decode(payload.Rows,
-                    header.Repeat < header.Rows ? 2 : 1);
+            // it also verifies that every later pass has the rows from RR on
+            slot = RowDecoder.Decode(payload.Rows, 1);
         }
         catch (InvalidDataException broken)
         {
             throw new ArgumentException("the MAAT file does not decode:"
                     + $" {broken.Message}", broken);
-        }
-        for (int j = 0; j < slot.Length; j++)
-        {
-            // the second pass has the rows from RR on
-            if (!slot[j].AsSpan(bytes).SequenceEqual(slot[j].AsSpan(
-                    header.Repeat * width, bytes - header.Repeat * width)))
-            {
-                throw new ArgumentException($"slot {j} does not repeat at row"
-                        + $" {header.Repeat}");
-            }
-            slot[j] = slot[j][..bytes];
         }
         byte[][] column = new byte[header.Columns][];
         for (int i = 0; i < column.Length; i++)

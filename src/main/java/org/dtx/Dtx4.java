@@ -552,7 +552,7 @@ public final class Dtx4 {
                 throw new IllegalArgumentException("column " + i
                         + " does not repeat at row " + header.repeat());
             }
-            if (!loops && tail(set) != 0) {
+            if (!loops && repeats(set)) {
                 throw new IllegalArgumentException("column " + i
                         + " repeats, and its stream must end");
             }
@@ -562,15 +562,15 @@ public final class Dtx4 {
     }
 
     /**
-     * The units that the stream of {@code set} goes back after its first
-     * pass, or 0 where it ends there.
+     * Whether the stream of {@code set}, which decodes, has more units after
+     * its first pass. Otherwise it ends there.
      */
-    private static int tail(MaatFormat.File set) {
+    private static boolean repeats(MaatFormat.File set) {
         MaatDecoder decoder = new MaatDecoder(set.stream(), set.unit(),
                 set.reach() * set.unit(), set.depth(), set.version());
         for (int left = set.size() / set.unit(); left > 0; left -= 65535) {
             decoder.refill(Math.min(left, 65535));
         }
-        return decoder.peekTail();
+        return decoder.refill(1).length > 0;
     }
 }

@@ -522,20 +522,11 @@ public final class Dtx7 {
         int bytes = header.rows() * width;
         byte[][] slot;
         try {
-            slot = RowDecoder.decode(payload.rows(),
-                    header.repeat() < header.rows() ? 2 : 1);
+            // it also verifies that every later pass has the rows from RR on
+            slot = RowDecoder.decode(payload.rows(), 1);
         } catch (IllegalStateException | IndexOutOfBoundsException broken) {
             throw new IllegalArgumentException("the MAAT file does not"
                     + " decode: " + broken.getMessage(), broken);
-        }
-        for (int j = 0; j < slot.length; j++) {
-            // the second pass has the rows from RR on
-            if (!Arrays.equals(slot[j], bytes, slot[j].length, slot[j],
-                    Math.min(header.repeat() * width, bytes), bytes)) {
-                throw new IllegalArgumentException("slot " + j
-                        + " does not repeat at row " + header.repeat());
-            }
-            slot[j] = Arrays.copyOf(slot[j], bytes);
         }
         byte[][] column = new byte[header.columns()][];
         for (int i = 0; i < column.length; i++) {

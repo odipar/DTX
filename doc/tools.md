@@ -374,12 +374,13 @@ and `go build` cross-compiles to any target from any host.
 It writes `dist/release`: one zip a platform, one zip of the ninety-one
 images, and `MANIFEST.txt` from `release/manifest.sh`, which lists every
 file's size and sha256 beside what identifies it, so one release's file is
-distinguished from another's without opening it. It builds `dtx-blobs`
-first, from a tree with no image, that being the one command that makes them
-rather than containing them; it fails where fewer than ninety-one come
-out; and it ends by writing and packaging a table with the host's
-executables from outside this repository, so an executable with no image
-fails there rather than in a release.
+distinguished from another's without opening it. Each zip has LICENSE in
+it, as `LICENSE.txt`. It builds `dtx-blobs` first, from a tree with no
+image, that being the one command that makes them rather than containing
+them; it fails where fewer than ninety-one come out; and it ends by writing
+and packaging a table with the host's executables from outside this
+repository, so an executable with no image fails there rather than in a
+release.
 
 Writing DTX2 or DTX3 needs an ST4 packer. The Java and C# trees contain one,
 `src/main/java/org/st4` and `dotnet/nt4`, and `68k/ST4_wrap.S` is ST4's
@@ -395,7 +396,7 @@ Writing DTX4 to DTX7 needs a MAAT packer, in the same three shapes. The Java
 and C# trees contain one, `src/main/java/org/maat` and `dotnet/maat`,
 `68k/MAAT_wrap.S` and `68k/MAAT_fast.S` are MAAT's decoders, and
 `68k/MAAT_rows.S` its reader of format version 5; the five are copied from
-odipar/MAAT@5d67afd, release go/v0.5.5, the C# tree from its
+odipar/MAAT@7bac896, release go/v0.5.6, the C# tree from its
 `csharp/src/Maat`, and edited nowhere here. The Go tree requires the module
 of that release, `github.com/odipar/maat/go`. The three pack the same bytes,
 which `ParityTest` checks.

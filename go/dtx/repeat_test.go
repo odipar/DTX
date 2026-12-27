@@ -95,7 +95,8 @@ func TestAStreamThatDoesNotRepeatAsTheTableDoesIsAnError(t *testing.T) {
 	}
 	PutLong(seven, loop, 501)
 	wrong("DTX7, the loop a row longer", repeat(seven, 501),
-		"slot 0 does not repeat at row 501")
+		"the MAAT file does not decode: column 0: byte 611 of the output is"+
+			" not the byte 99 before it")
 }
 
 // A table reads back with its loop in the ring, with a replayed loop and
