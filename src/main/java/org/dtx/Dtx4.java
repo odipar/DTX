@@ -483,7 +483,7 @@ public final class Dtx4 {
      *
      * @throws IllegalArgumentException where the file is not DTX4 to DTX6,
      *     breaks a rule of its payload, or a stream does not decode to
-     *     {@code R} times the width
+     *     {@code R} times the width, or does not repeat as the table does
      */
     public static Table read(byte[] file) {
         Dtx.Header header = Dtx.header(file);
@@ -514,6 +514,8 @@ public final class Dtx4 {
                     + " times " + width + " bytes, which does not divide by k"
                     + " of " + unit);
         }
+        boolean loops = Dtx2.loop(header.rows(), header.repeat(), width, unit)
+                >= 0 && !payload.replayed();
         byte[][] column = new byte[header.columns()][];
         for (int i = 0; i < column.length; i++) {
             column[i] = new byte[bytes];
@@ -537,19 +539,38 @@ public final class Dtx4 {
                     stream);
             byte[] out;
             try {
-                out = MaatDecoder.decode(set, 1);
-            } catch (IllegalStateException | IndexOutOfBoundsException broken) {
+                out = MaatDecoder.decode(set, loops ? 2 : 1);
+            } catch (IllegalArgumentException | IllegalStateException
+                    | IndexOutOfBoundsException broken) {
                 throw new IllegalArgumentException("column " + i + "'s"
                         + " stream does not decode: " + broken.getMessage(),
                         broken);
             }
-            if (out.length != bytes) {
+            // the second pass has the rows from RR on
+            if (loops && !Arrays.equals(out, bytes, out.length, out,
+                    header.repeat() * width, bytes)) {
                 throw new IllegalArgumentException("column " + i
-                        + " decodes to " + out.length + " bytes, not the "
-                        + bytes + " of R rows at its width");
+                        + " does not repeat at row " + header.repeat());
             }
-            column[i] = out;
+            if (!loops && tail(set) != 0) {
+                throw new IllegalArgumentException("column " + i
+                        + " repeats, and its stream must end");
+            }
+            column[i] = Arrays.copyOf(out, bytes);
         }
         return Table.of(header.rows(), header.repeat(), width, column);
+    }
+
+    /**
+     * The units that the stream of {@code set} goes back after its first
+     * pass, or 0 where it ends there.
+     */
+    private static int tail(MaatFormat.File set) {
+        MaatDecoder decoder = new MaatDecoder(set.stream(), set.unit(),
+                set.reach() * set.unit(), set.depth(), set.version());
+        for (int left = set.size() / set.unit(); left > 0; left -= 65535) {
+            decoder.refill(Math.min(left, 65535));
+        }
+        return decoder.peekTail();
     }
 }

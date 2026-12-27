@@ -1,6 +1,7 @@
 package dtx
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 
@@ -520,7 +521,8 @@ func (p Payload7) EntriesAt(j, width int) int {
 // group out of its value table, at the index of each row.
 //
 // It is an error where the file is not DTX7, breaks a rule of its payload, a
-// stream does not decode, or an index is past its value table.
+// stream does not decode or does not repeat at row RR, or an index is past
+// its value table.
 func ReadDtx7(file []byte) (*Table, error) {
 	header, err := ReadHeader(file)
 	if err != nil {
@@ -534,17 +536,29 @@ func ReadDtx7(file []byte) (*Table, error) {
 		return nil, err
 	}
 	width := header.Width
-	bytes := header.Rows * width
-	slots, err := maat.DecodeRows(payload.Rows, 1)
+	size := header.Rows * width
+	passes := 1
+	if header.Repeat < header.Rows {
+		passes = 2
+	}
+	slots, err := maat.DecodeRows(payload.Rows, passes)
 	if err != nil {
 		return nil, fmt.Errorf("the MAAT file does not decode: %v", err)
+	}
+	for j, slot := range slots {
+		// the second pass has the rows from RR on
+		if !bytes.Equal(slot[size:], slot[header.Repeat*width:size]) {
+			return nil, fmt.Errorf("slot %d does not repeat at row %d", j,
+				header.Repeat)
+		}
+		slots[j] = slot[:size:size]
 	}
 	column := make([][]byte, header.Columns)
 	for i := range column {
 		if payload.IsLive(i) {
 			continue
 		}
-		column[i] = make([]byte, bytes)
+		column[i] = make([]byte, size)
 		for at := range column[i] {
 			column[i][at] = byte(payload.Constants[i] >>
 				(8 * (width - 1 - at%width)))
@@ -559,7 +573,7 @@ func ReadDtx7(file []byte) (*Table, error) {
 		entries := payload.EntriesAt(j, width)
 		table := file[header.Length()+payload.Tables[j]:]
 		for _, i := range slot {
-			column[i] = make([]byte, bytes)
+			column[i] = make([]byte, size)
 		}
 		for r := 0; r < header.Rows; r++ {
 			index := 0

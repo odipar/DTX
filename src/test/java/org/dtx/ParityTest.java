@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -82,7 +83,7 @@ class ParityTest {
     private static List<String> command(String tree, String tool) {
         Path work = work();
         return new ArrayList<>(switch (tree) {
-            case "java" -> List.of("java", "-cp",
+            case "java" -> List.of("java", "-ea", "-cp",
                     Rig.root().resolve("target/classes").toString(),
                     TOOLS.get(tool));
             case "go" -> List.of(work.resolve("dtx-" + tool).toString());
@@ -177,6 +178,32 @@ class ParityTest {
                             + ", column 3 at slot " + wrong.getKey());
                 }
             }
+        }
+    }
+
+    /**
+     * Damaged tables, which every tree reports in one line: streams that do
+     * not repeat as the table does, a stream that is cut, and more rows than
+     * the file has.
+     */
+    @Test
+    void everyTreeReportsADamagedTableTheSameWay() throws Exception {
+        List<RepeatTest.Wrong> damaged = new ArrayList<>(RepeatTest.wrong());
+        byte[] three = Dtx3.write(Dtx7Test.columns(600, 500, 1), new St4(), 1,
+                128);
+        damaged.add(new RepeatTest.Wrong("DTX3, a stream D without its end",
+                Arrays.copyOf(three, three.length - 2),
+                "column 7: truncated word offsets"));
+        for (byte[] file : List.of(Dtx0.write(Example.table()),
+                Dtx1.write(Example.table()))) {
+            Dtx.putLong(file, 4, 0x40000000);
+            damaged.add(new RepeatTest.Wrong("DTX" + file[3] + " of 2^30 rows",
+                    file, "a payload of 18 bytes is short of 6442450944"));
+        }
+        for (RepeatTest.Wrong one : damaged) {
+            Fed said = reported("write", one.file());
+            assertEquals(1, said.exit(), one.name() + ": the exit code");
+            assertEquals(one.said(), said.said(), one.name());
         }
     }
 
@@ -410,7 +437,7 @@ class ParityTest {
         for (String tree : List.of("java", "go", "cs")) {
             Path at = work.resolve("blobs." + tree);
             List<String> command = new ArrayList<>(switch (tree) {
-                case "java" -> List.of("java", "-cp",
+                case "java" -> List.of("java", "-ea", "-cp",
                         Rig.root().resolve("target/classes").toString(),
                         "org.dtx.Blobs");
                 case "go" -> List.of(work.resolve("dtx-blobs").toString());

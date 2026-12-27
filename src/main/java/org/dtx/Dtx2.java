@@ -93,17 +93,59 @@ public final class Dtx2 {
      *     unit of the column
      */
     static int loop(Table table, int unit) {
-        if (table.repeat() >= table.rows()) {
+        return loop(table.rows(), table.repeat(), table.width(), unit);
+    }
+
+    /** The same for the fields of a header. */
+    static int loop(int rows, int repeat, int width, int unit) {
+        if (repeat >= rows) {
             return -1;
         }
-        int at = table.repeat() * table.width();
+        long at = (long) repeat * width;
         if (at % unit != 0) {
             throw new IllegalArgumentException("the table repeats at row "
-                    + table.repeat() + ", which is byte " + at
+                    + repeat + ", which is byte " + at
                     + " of a column and not a unit of one at k of " + unit
                     + ": RR times the width divides by k (R5.11)");
         }
-        return at / unit;
+        return (int) (at / unit);
+    }
+
+    /** The parts of data set {@code i}, whose number is in the message of an
+     *  error. */
+    private static St4Format.Container set(int i, byte[] file) {
+        try {
+            return St4Format.read(file);
+        } catch (IllegalArgumentException broken) {
+            throw new IllegalArgumentException("column " + i + ": "
+                    + broken.getMessage(), broken);
+        }
+    }
+
+    /**
+     * Column {@code i}, unpacked with the copy of ST4 in this repository.
+     * The decoder reports damage by an assertion or by an exception of its
+     * state. A stream that ends too early, or that runs past the end of the
+     * column, is an index outside an array.
+     *
+     * @throws IllegalArgumentException where the streams do not unpack, with
+     *     the column and the reason
+     */
+    static St4Decompressor.Decoded unpacked(int i, byte[] control,
+                                            byte[] literal, byte[] byteOffsets,
+                                            byte[] wordOffsets, int unit,
+                                            int bytes, int window, int rewind) {
+        try {
+            return St4Decompressor.decode(control, literal, byteOffsets,
+                    wordOffsets, unit, bytes, window, rewind);
+        } catch (AssertionError | IllegalStateException broken) {
+            throw new IllegalArgumentException("column " + i + ": "
+                    + broken.getMessage(), broken);
+        } catch (IndexOutOfBoundsException broken) {
+            throw new IllegalArgumentException("column " + i + ": the streams"
+                    + " end too early, or run past the end of the column",
+                    broken);
+        }
     }
 
     /**
@@ -122,8 +164,8 @@ public final class Dtx2 {
      * above it, or to the end of the file.
      *
      * @throws IllegalArgumentException where the file is not DTX2, a data set
-     *     does not open with the payload's unit (R5.2), or a column
-     *     unpacks to other than {@code R} times its width
+     *     does not open with the payload's unit (R5.2), or a column does not
+     *     unpack, or unpacks to other than {@code R} times its width
      */
     public static Table read(byte[] file) {
         Dtx.Header header = Dtx.header(file);
@@ -143,9 +185,9 @@ public final class Dtx2 {
                     to = begins;
                 }
             }
-            St4Format.Container set = St4Format.read(
-                    Arrays.copyOfRange(file, from, to));
-            byte[] out = St4Decompressor.decode(set.control(), set.literal(),
+            St4Format.Container set = set(i, Arrays.copyOfRange(file, from,
+                    to));
+            byte[] out = unpacked(i, set.control(), set.literal(),
                     set.byteOffsets(), set.wordOffsets(), set.unit(),
                     set.size(), set.window(), set.rewind()).output();
             int bytes = header.rows() * header.width();

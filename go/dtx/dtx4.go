@@ -1,6 +1,7 @@
 package dtx
 
 import (
+	"bytes"
 	"fmt"
 	"runtime"
 	"sync"
@@ -454,7 +455,8 @@ func ReadPayload4(file []byte, header Header) (Payload4, error) {
 // stream runs to the next slot's, or to the end of the file.
 //
 // It is an error where the file is not DTX4 to DTX6, breaks a rule of its
-// payload, or a stream does not decode to R times the width.
+// payload, or a stream does not decode to R times the width, or does not
+// repeat as the table does.
 func ReadDtx4(file []byte) (*Table, error) {
 	header, err := ReadHeader(file)
 	if err != nil {
@@ -470,7 +472,7 @@ func ReadDtx4(file []byte) (*Table, error) {
 	}
 	p := header.Length()
 	width := header.Width
-	bytes := header.Rows * width
+	size := header.Rows * width
 	unit := payload.Unit
 	if unit != 1 && unit != 2 && unit != 4 {
 		return nil, fmt.Errorf("k is 1, 2 or 4, not %d", unit)
@@ -480,9 +482,18 @@ func ReadDtx4(file []byte) (*Table, error) {
 		return nil, fmt.Errorf("N is a multiple of k from %d to %d, not %d",
 			unit, MaxRingDtx4, ring)
 	}
-	if bytes%unit != 0 {
+	if size%unit != 0 {
 		return nil, fmt.Errorf("a column is %d times %d bytes, which does"+
 			" not divide by k of %d", header.Rows, width, unit)
+	}
+	loop, err := loopAt(header.Rows, header.Repeat, width, unit)
+	if err != nil {
+		return nil, err
+	}
+	loops := loop >= 0 && !payload.Replayed
+	passes := 1
+	if loops {
+		passes = 2
 	}
 	version := maat.FlatVersion
 	switch header.Variant {
@@ -497,9 +508,9 @@ func ReadDtx4(file []byte) (*Table, error) {
 	}
 	column := make([][]byte, header.Columns)
 	for i := range column {
-		column[i] = make([]byte, bytes)
+		column[i] = make([]byte, size)
 		if !payload.IsLive(i) {
-			for at := 0; at < bytes; at += width {
+			for at := 0; at < size; at += width {
 				for b := 0; b < width; b++ {
 					column[i][at+b] = byte(payload.Constants[i] >>
 						(8 * (width - 1 - b)))
@@ -509,21 +520,43 @@ func ReadDtx4(file []byte) (*Table, error) {
 		}
 		j := payload.Map[i]
 		from := p + payload.Records[j]
-		set := maat.File{Unit: unit, Size: bytes, Rewind: rewind,
+		set := maat.File{Unit: unit, Size: size, Rewind: rewind,
 			Reach: ring / unit, Depth: max(1, payload.SlotDepth(j)),
 			Version: version, Stream: file[from : from+payload.Bytes(j, len(file)-p)]}
-		out, err := maat.Decode(set, 1)
+		out, err := maat.Decode(set, passes)
 		if err != nil {
 			return nil, fmt.Errorf("column %d's stream does not decode: %v",
 				i, err)
 		}
-		if len(out) != bytes {
-			return nil, fmt.Errorf("column %d decodes to %d bytes, not the %d"+
-				" of R rows at its width", i, len(out), bytes)
+		// the second pass has the rows from RR on
+		if loops && !bytes.Equal(out[size:], out[header.Repeat*width:size]) {
+			return nil, fmt.Errorf("column %d does not repeat at row %d", i,
+				header.Repeat)
 		}
-		column[i] = out
+		if !loops && tail(set) != 0 {
+			return nil, fmt.Errorf("column %d repeats, and its stream must"+
+				" end", i)
+		}
+		column[i] = out[:size:size]
 	}
 	return NewTable(header.Rows, header.Repeat, width, column)
+}
+
+// tail returns the units that the stream of set, which decodes, goes back
+// after its first pass, or 0 where it ends there.
+func tail(set maat.File) int {
+	d := maat.NewDecoderVersion(set.Stream, set.Unit, set.Reach*set.Unit,
+		set.D(), set.FormatVersion())
+	for left := set.Size / set.Unit; left > 0; left -= 65535 {
+		if _, err := d.Refill(min(left, 65535)); err != nil {
+			return -1
+		}
+	}
+	back, err := d.PeekTail()
+	if err != nil {
+		return -1
+	}
+	return back
 }
 
 // PeriodOf returns the period a table of these figures needs at a period

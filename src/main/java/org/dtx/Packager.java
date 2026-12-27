@@ -151,11 +151,18 @@ public final class Packager {
      * {@code $53 $34 $07 k}, so one compare against the payload's
      * {@code k} checks ST4's signature, its format version and R5.2 at once.
      *
-     * @throws IllegalArgumentException where a data set defines another
-     *     version or another unit than the payload does
+     * @throws IllegalArgumentException where a data set is outside the
+     *     payload, or defines another version or another unit than the
+     *     payload does
      */
     static Packed packed(byte[] file, Dtx.Header header) {
         int payload = header.length();
+        int prefix = 4 + 4 * header.columns();
+        if (file.length < payload + prefix) {
+            throw new IllegalArgumentException("a payload of "
+                    + (file.length - payload) + " bytes is short of the "
+                    + prefix + " of N, k, the flags and an offset a column");
+        }
         int ring = Dtx.getWord(file, payload);
         int unit = file[payload + 2] & 0xFF;
         boolean copies = (file[payload + 3] & Dtx2.COPIES) != 0;
@@ -164,6 +171,11 @@ public final class Packager {
         boolean replayed = false;
         for (int i = 0; i < at.length; i++) {
             at[i] = Dtx.getLong(file, payload + 4 + 4 * i);
+            if (at[i] < prefix || at[i] > file.length - payload - 24) {
+                throw new IllegalArgumentException("column " + i
+                        + "'s data set begins at " + (at[i] & 0xFFFFFFFFL)
+                        + ", outside the payload");
+            }
             // Byte 20 of a data set records the byte its loop begins at, or
             // $FFFFFFFF where its end code loops it. A set that records
             // one is replayed by the reader (abi.md 4), and every set of a

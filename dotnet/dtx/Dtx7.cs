@@ -488,8 +488,8 @@ public static class Dtx7
     /// index of each row.
     /// </summary>
     /// <exception cref="ArgumentException">where the file is not DTX7,
-    /// breaks a rule of its payload, a stream does not decode, or an index
-    /// is past its value table</exception>
+    /// breaks a rule of its payload, a stream does not decode or does not
+    /// repeat at row RR, or an index is past its value table</exception>
     public static Table Read(byte[] file)
     {
         Header header = Format.ReadHeader(file);
@@ -499,12 +499,24 @@ public static class Dtx7
         byte[][] slot;
         try
         {
-            slot = RowDecoder.Decode(payload.Rows, 1);
+            slot = RowDecoder.Decode(payload.Rows,
+                    header.Repeat < header.Rows ? 2 : 1);
         }
         catch (InvalidDataException broken)
         {
             throw new ArgumentException("the MAAT file does not decode:"
                     + $" {broken.Message}", broken);
+        }
+        for (int j = 0; j < slot.Length; j++)
+        {
+            // the second pass has the rows from RR on
+            if (!slot[j].AsSpan(bytes).SequenceEqual(slot[j].AsSpan(
+                    header.Repeat * width, bytes - header.Repeat * width)))
+            {
+                throw new ArgumentException($"slot {j} does not repeat at row"
+                        + $" {header.Repeat}");
+            }
+            slot[j] = slot[j][..bytes];
         }
         byte[][] column = new byte[header.Columns][];
         for (int i = 0; i < column.Length; i++)

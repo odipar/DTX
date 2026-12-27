@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -141,6 +142,35 @@ final class Dtx3Test {
                 .getMessage());
         assertTrue(said.startsWith("slot 0's streams A and D begin on a word"),
                 said);
+    }
+
+    @Test
+    void aDamagedStreamIsAnErrorWithItsColumn() {
+        byte[] file = Dtx3.write(Dtx7Test.columns(600, 500, 1), new St4(), 1,
+                128);
+        // the last word of stream D is the length of the loop
+        assertEquals("column 7: truncated word offsets", assertThrows(
+                IllegalArgumentException.class, () -> Dtx3.read(
+                        Arrays.copyOf(file, file.length - 2))).getMessage());
+        // slot 0's stream C at the start of its stream B, which is then empty
+        byte[] empty = file.clone();
+        int record = Example.HEADER + 20;
+        assertEquals(Dtx3.payload(file).records()[0][1],
+                Dtx.getLong(file, record + 4), "slot 0's stream B");
+        Dtx.putLong(empty, record + 8, Dtx.getLong(file, record + 4));
+        assertEquals("column 0: the streams end too early, or run past the end"
+                + " of the column", assertThrows(IllegalArgumentException.class,
+                        () -> Dtx3.read(empty)).getMessage());
+    }
+
+    @Test
+    void aColumnThatIsNotAWholeNumberOfUnitsIsAnError() {
+        byte[] file = Dtx3.write(Dtx7Test.columns(600, 600, 1), new St4(), 2,
+                128);
+        Dtx.putLong(file, 4, 601);
+        assertEquals("a column is 601 times 1 bytes, which does not divide by"
+                + " k of 2", assertThrows(IllegalArgumentException.class,
+                        () -> Dtx3.read(file)).getMessage());
     }
 
     @Test

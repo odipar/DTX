@@ -44,7 +44,7 @@ public final class Dtx0 {
         }
         int width = header.width();
         int row = header.rowBytes();
-        int payload = header.rows() * row;
+        long payload = (long) header.rows() * row;
         if (file.length - header.length() < payload) {
             throw new IllegalArgumentException("a payload of "
                     + (file.length - header.length()) + " bytes is short of "

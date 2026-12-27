@@ -126,11 +126,19 @@ public static class Pack
     /// <c>$53 $34 $07 k</c>, so one compare against the payload's k
     /// checks ST4's signature, its format version and R5.2 at once.</para>
     /// </summary>
-    /// <exception cref="ArgumentException">where a data set defines another
-    /// version or another unit than the payload does</exception>
+    /// <exception cref="ArgumentException">where a data set is outside the
+    /// payload, or defines another version or another unit than the payload
+    /// does</exception>
     public static Packed ReadPacked(byte[] file, Header header)
     {
         int payload = header.Length;
+        int prefix = 4 + 4 * header.Columns;
+        if (file.Length < payload + prefix)
+        {
+            throw new ArgumentException($"a payload of {file.Length - payload}"
+                    + $" bytes is short of the {prefix} of N, k, the flags and"
+                    + " an offset a column");
+        }
         int unit = file[payload + 2];
         int[] at = new int[header.Columns];
         int signature = 0x53340700 + unit;
@@ -138,6 +146,11 @@ public static class Pack
         for (int i = 0; i < at.Length; i++)
         {
             at[i] = Format.GetLong(file, payload + 4 + 4 * i);
+            if (at[i] < prefix || at[i] > file.Length - payload - 24)
+            {
+                throw new ArgumentException($"column {i}'s data set begins at"
+                        + $" {(uint)at[i]}, outside the payload");
+            }
             // Byte 20 of a data set records the byte its loop begins at, or
             // $FFFFFFFF where its end code loops it. A set that records
             // one is replayed by the reader (abi.md 4), and every set of a
