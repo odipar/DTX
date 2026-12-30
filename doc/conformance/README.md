@@ -1,36 +1,31 @@
-# conformance
+# DTX reader conformance kit
 
-The kit an independent reader is written against: twenty-six tables under
-`tables/`, one file each and the rows in it beside it, and TASK.md, which
-defines what a reader produces from each and the rules it is checked
-against.
+Use the [tables](tables) to test a reader of DTX0 to DTX3. Each
+`.dtx` file has a matching `.rows` file with the unpacked values in row
+order. For DTX4 to DTX7, see the [MAAT layouts](../SPEC.md#2-the-payload)
+and [68000 tests](../tools.md#the-rigs).
 
-Every table is written by this repository's writer from the text and
-options SOURCES.md lists, and `ConformanceTest` writes each again under
-`mvn test` and compares the file with it byte for byte. So the writer
-emits the kit itself, and a change that moved a byte of it fails
-here.
+1. Follow [the task](TASK.md) and write `out/NAME.rows` for each
+   `tables/NAME.dtx`. Use the DTX [specification](../SPEC.md) and
+   [requirements](../requirements.md). For DTX2 and DTX3 use the
+   [ST4 specification](https://github.com/odipar/ST4/blob/main/doc/SPEC.md)
+   as well.
+2. After the run, compare each output with `tables/NAME.rows` byte for
+   byte. Check the repeat row separately. The output covers one pass.
+3. For a difference, see [the inputs and options](SOURCES.md).
+   `ConformanceTest` rebuilds the files and compares them with the kit.
 
-The tables reach every variant at every width, a repeat and a repeat at row 0,
-one row, a DTX2 at each unit above and below the width, twenty columns, a
-table whose rows are not a multiple of its period, and columns packed with
-copies at a ring too short for their pattern. The seven DTX3 tables reach
-a column map with gaps, a constant value at each width, a table of
-constant columns alone, a loop marked replayed, copies where they pack a
-column smaller, and thirty columns at the smallest ring their period
-allows. The Java reader reads every
-table here back to its rows in `ConformanceTest`; the Go and C# trees write
-the same bytes as the Java tree in `ParityTest`; and the 68000 reads tables
-of the same shapes under emulation in `68k/test/emu/test_dtx.py`.
+| Variant | Cases |
+|---|---|
+| DTX0 | Row widths, a single column and a repeat |
+| DTX1 | Column padding, a single row and a repeat |
+| DTX2 | Packing units above and below the width, copies and repeats |
+| DTX3 | Constant columns, gaps in the map, copies and replayed loops |
 
 ## The runs
 
-An implementer reads SPEC.md, requirements.md and TASK.md, and ST4's
-SPEC.md for the packed payloads, writes a reader from those alone, and
-produces the rows of every table. The `.rows` files and SOURCES.md are
-outside the run, since either has the rows of a table in it. A run passes
-where every table's bytes equal the kit's and every reading the notes
-record is one the documents decide.
+The following runs used the original DTX0 to DTX2 tables. The kit
+now includes DTX3.
 
 **The first run**, 2026-09-19, against the kit at nineteen tables. The
 implementer wrote a reader of 332 lines from the four documents alone and

@@ -111,21 +111,15 @@ before what it describes, and what things are called comes before both.
   literal streams. A copy is an offset above `M`, the ring in units (ST4,
   SPEC.md 4.4), which a decoder built without the copy code reads as a
   match, so a reader reads the build it needs out of the file alone.
-- **R5.11** Where `RR` is below `R`, every data set of the payload loops at
-  row `RR`: the set never ends, the rows come round and nothing is decoded
-  twice. Row `RR` begins a unit of the column, so `RR` times the width
-  divides by `k`. Where the table does not repeat, every set ends where the
-  rows do, and a reader counts the rows it has decoded so that no refill
-  reaches past the end code (ST4, SPEC.md 3.6).
+- **R5.11** Where `RR` is below `R`, every data set loops at row `RR`.
+  The loop begins on a unit boundary, so `RR` times the width is a
+  multiple of `k`. A reader replays a loop longer than a back reference
+  can reach by restoring the decoder registers at the end of each pass.
+  Where `RR` equals `R`, decoding ends after `R` rows (ST4, SPEC.md 3.6).
 
 ## R6. The constraints
 
-What a table may contain, and what a reader does where it contains
-otherwise.
-
-- **R6.1** `R` is 1 to 2147483647. The field is four bytes, and a reader
-  reads it as a signed long, so a count above that is out of bounds and no
-  row number reads as the $FFFFFFFF an advance ends on (abi.md 2).
+- **R6.1** `R` is a positive signed long, 1 to 2147483647.
 - **R6.2** `C` is 1 to 256.
 - **R6.3** One width a table: every value of it is 1, 2 or 4 bytes, and
   a column of another width is another table. A reader built for one width
@@ -135,27 +129,16 @@ otherwise.
 - **R6.5** Where a table breaks any of these, or R5.6 or R8.9, or its
   payload's data sets do not declare its `k` and ST4's format version 7, or
   its MAAT file does not declare MAAT's format version 5 (R12.1), a reader
-  reports it and does not read further. What it reports is SPEC.md's.
+  reports an error and stops reading.
 
-## R7. Not yet required
+## R7. Open questions
 
-What R1 to R6 and R8 to R12 do not yet define. Each is open, and none of it
-is fixed by [doc/SPEC.md](SPEC.md), which defines the format R1 to R6 and R8
-to R12 require.
-
-- Whether a table defines its length, and whether a reader needs one to
-  read it.
-- What a reader reports of a table it will not read. R6.5 has it report and
-  not read further, and leaves what it reports to SPEC.md, which has not
-  written it.
-- Whether a variant may leave some columns plain beside packed ones, or
-  contain columns of more than one width.
-- What checks a reader written elsewhere against this repository's. The
-  Java, Go and C# trees write the same bytes and a test compares them, and
-  the 68000 reader is compared with the text a table came from under
-  emulation. A reader written against the kit under doc/conformance is
-  checked by hand: conformance/README.md records each run and what it
-  moved, and no test reads one back.
+- Should a table record its length in bytes?
+- Which details should a reader report on error (R6.5)?
+- Should a later variant allow plain and packed columns in one table?
+- Should a later variant allow a separate width per column (R6.3)?
+- How should independent readers be tested beyond the
+  [conformance kit](conformance/README.md) for DTX0 to DTX3?
 
 ## R8. DTX3
 
@@ -166,7 +149,7 @@ to R12 require.
   built for that `k`, which runs every live column (R5.3).
 - **R8.3** One ring size `N` for a payload's live columns, which every one
   of them was packed for (R5.4). Each table defines its `N`, so two tables
-  read by one reader differ in their rings.
+  read by one reader may have different ring sizes.
 - **R8.4** The live columns have the slots 0 to `L` minus 1, one each, in
   any order. A reader's rings are one size and at a fixed stride by slot, so
   one pointer arithmetic runs every live column: slot `j`'s value for a row
@@ -217,11 +200,11 @@ to R12 require.
 
 ## R10. DTX5
 
-- **R10.1** DTX4's layout (R9.1) with `D`, the most frames open at once,
-  and every live column the stream of a MAAT file of format version 3,
-  where a span may contain calls.
-- **R10.2** One `D` for a payload's live columns, as one `N` and one `k`
-  (R9.2, R9.4): a reader reserves room for `D` frames a slot.
+- **R10.1** DTX4's layout (R9.1) with a MAAT stream of format version 3
+  per live column. A span may contain calls.
+- **R10.2** Each slot records its depth, the most frames open at once in
+  its stream. A reader reserves that many frames for the slot. The payload
+  records the greatest depth as `D`, or 1 if every depth is zero.
 - **R10.3** A reader replays a loop as under DTX4 (R9.6) by the registers
   of a slot's decoder: at version 3 no call is open at the rewind point.
 
@@ -239,6 +222,7 @@ to R12 require.
 
 - **R12.1** A constant column written once (R8.1, R8.5), and the live columns
   in one MAAT file of format version 5, whose columns are the slots.
+  If every column is constant, the writer encodes column 0 as live.
 - **R12.2** Live columns whose values change in the same rows may be a group
   behind one slot. The slot has an index a row, and the payload a table of
   the values that occur together, 256 entries at most. A reader decodes one
@@ -248,11 +232,9 @@ to R12 require.
   where every column of the group is 0.
 - **R12.4** One unit `k` for a payload, 1 or 2, one ring size `N`, one depth
   `D` and one refill of 16 or 32 bytes, all in the header of the MAAT file.
-- **R12.5** `N` is from two refills to 256 bytes, and a reader's rings are at
-  one stride at every `N`: 256 bytes, or 128 in a reader of rings of at most
-  128 bytes. Each table defines its `N`, so a caller reads two tables of
-  different rings at the stride of their reader. The payload is the same for
-  both.
+- **R12.5** `N` is a multiple of the refill size, from two refills to
+  256 bytes. The stride between rings is 256 bytes. A reader for tables
+  with `N` at most 128 may use a stride of 128 bytes.
 - **R12.6** `R` times the width divides by `k`, and so does `RR` times the
   width where `RR` is below `R` (R8.9).
 - **R12.7** A loop is of any length and is in the streams: each goes back to

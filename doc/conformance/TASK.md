@@ -1,21 +1,17 @@
-# task
+# Test an independent DTX reader
 
-What to produce, the tables, and the rules.
+Use the [kit](README.md) to check DTX0 to DTX3.
 
 ## What to produce
 
-For each `NAME.dtx` under `tables/`, the bytes of `NAME.rows`: every row in
-the table, from row 0 to row `R` minus one, each row column 0 first, each
-value at the table's width, most significant byte first, and nothing between
-the values or the rows. That is the row as DTX0 lays it out (SPEC.md 2.1),
-and a caller reads it off the pointer `DTX_advance` leaves on the 68000,
-one value a column at the stride (abi.md 2).
+For each `tables/NAME.dtx` write `out/NAME.rows`. Write the rows from
+0 through `R` minus one. Within a row, write each column in order, at
+the table's width, most significant byte first. Omit the header and
+padding. This is the [DTX0 payload](../SPEC.md#21-dtx0-row-by-row).
 
-A reader that repeats the table reads row `RR` after row `R` minus one;
-the file is one pass, rows 0 to `R` minus one, and nothing of the repeat.
-Compare your reader's `RR` with the header's instead.
-
-The reader writes each to `out/NAME.rows`, beside `tables/`.
+Write one pass, even for a repeating table. Compare the repeat row
+with `RR` in the header separately. Under DTX3 use the column map to
+restore the original column order and insert the constant values.
 
 ## The tables
 
@@ -46,8 +42,8 @@ where they pack it smaller.
 - The bytes a reader reads are compared whole with the kit's `NAME.rows`,
   which is outside a run. A row that differs in one byte fails the table.
 
-A reader that produces every `.rows` file from every `.dtx` file reads
-DTX. Nothing here checks how fast, or how it is called.
+The comparison checks the decoded rows. It does not test the calling
+convention or measure speed.
 
 ## Also produce
 

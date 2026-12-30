@@ -1,8 +1,7 @@
 # The DTX format
 
-A table of `R` rows and `C` columns, in one of the variants R2 defines.
-Every variant is the same table laid out differently, so the
-header below is the same under all of them and only the payload differs.
+A DTX table has `R` rows and `C` columns. All variants use the same
+header layout. The variant byte selects the payload layout.
 
 Every field of more than one byte is most significant byte first. A word
 is two bytes and a long is four; an offset is on a word where it divides
@@ -16,7 +15,7 @@ by 2, and on a long where it divides by 4.
 |---|---|---|
 | 0 | 3 | `DTX` |
 | 3 | 1 | the variant: 0 to 7, or a number a later specification assigns |
-| 4 | 4 | `R`, the row count, 1 upward |
+| 4 | 4 | `R`, the row count, 1 to 2147483647 |
 | 8 | 2 | `C`, the column count, 1 to 256 |
 | 10 | 4 | `RR`, the row the table repeats to |
 | 14 | 1 | `W`, the bytes every value of the table is written in: 1, 2 or 4 |
@@ -284,11 +283,10 @@ live column of a payload has one loop and one length, so one form of it
 (ST4, SPEC.md 6.2 and 6.3): the bit is set where the loop is longer than a
 back reference reaches and a reader replays it, and clear where the streams
 loop by their end code or the table does not repeat. Bits 2 and 3 set the
-**period multiple**, 1, 2 or 4: the period `P` of a reader is the smallest
-of at least the period multiple times `C` that meets the rules of abi.md 4.
-A multiple above 1 refills each slot that many times less often, each
-refill decoding that many times the rows, and `N` is at least 2`P` times
-`W`, so the ring grows by the same factor.
+**period multiple**, 1, 2 or 4. The period `P` is the smallest integer
+at least that multiple times `C` for which a refill of `P` times `W` bytes
+contains whole units and the ring of `N` bytes contains a whole number
+of refills, at least two.
 
 A reader has a ring of `N` bytes a live column, and slot `j`'s ring is `j`
 rings past slot 0's, so one pointer arithmetic runs every live column
@@ -516,9 +514,10 @@ DTX6 has in fields:
 | C, the columns | `L` |
 | D, the depth | the most frames open at once in a slot's stream, 0 to 255 |
 
-`P`, the rows of a refill, is F over `W`: 4 to 32. A reader refills one slot
-a row where `L` is at most `P`, and more than one in some rows where it is
-above. F is 16 or 32 at every `L`, and a reader is built for one of them.
+`P`, the rows of a refill, is F over `W`, from 4 to 32. Number the rows
+of each period from 0. Where `L` is below `P`, refill slot `j` on row
+`j` plus 1. Otherwise refill slot `j` on row `j` times `P` over `L`,
+rounded down. A row may then have several refills.
 
 A reader has a ring of `N` bytes a slot, one in a page of 256 bytes, or two
 where `N` is at most 128, and slot `j`'s value is `j` strides of 256 or of 128
