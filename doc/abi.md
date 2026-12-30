@@ -639,8 +639,8 @@ version, which counts the cycles of that reader (tools.md, Write).
 
 **ST4 copies in DTX2 and DTX3.** A match beyond the ring can copy from
 the column's literal stream. This requires the decoder built with its
-copy code, which measures 28 bytes more at `k` of 1, 32 at `k` of 2 and
-36 at `k` of 4.
+copy code, which measures 28 bytes more at `k` of 1,
+32 at `k` of 2 and 36 at `k` of 4.
 
 For DTX2 and DTX3, bit 0 of the payload flags marks the use of copies
 (SPEC.md 2.3 and 2.4). A reader with copy code also reads streams
