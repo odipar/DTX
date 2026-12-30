@@ -34,6 +34,24 @@ build.
 
 ## Published
 
+### 0.19.8, 2026-12-30
+
+<https://github.com/odipar/DTX/releases/tag/v0.19.8>, built from the commit
+tagged `v0.19.8`.
+
+Without a new flag the files and the images are those of 0.19.7, to the byte.
+
+- **Twenty-four images of DTX7** read a table without the added match, a token
+  of MAAT. They are 280 to 528 bytes smaller, and have `-noadded` in their
+  names ([BINARIES.md](BINARIES.md)). With `-noadded`, `dtx-package` selects
+  one of them if every table of the image is without that token.
+- **`dtx-write -v7 -noadded`** writes a table for these images. The file is
+  usually larger.
+- **`dtx-write -v7 -noaddedN`** is for an image of one table. N is the
+  difference between the two readers in bytes. The writer keeps the file that
+  is smaller together with its state and its reader ([tools.md](tools.md)).
+- **MAAT** is release go/v0.5.8 in the three trees.
+
 ### 0.19.7, 2026-12-27
 
 <https://github.com/odipar/DTX/releases/tag/v0.19.7>, built from the commit
