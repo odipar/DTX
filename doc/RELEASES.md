@@ -41,7 +41,34 @@ The DTX7 options [`-pairs`](#0194-2026-12-23) and
 [`-noadded`](#0198-2026-12-30) select reader builds. They do not change
 the variant. Use the stride and state block size of the packaged image.
 
+## Version 1.0
+
+Five projects have the number 1.0.0 together. YMXR writes the frames of
+a tune as a DTX table, and MAAT packs the columns of DTX4 to DTX7:
+
+| Project | Release | What it contains |
+|---|---|---|
+| [MAAT](https://github.com/odipar/MAAT) | [`go/v1.0.0`](https://github.com/odipar/MAAT/releases/tag/go/v1.0.0) | The packer, and its decoders for the 68000 |
+| [DTX](https://github.com/odipar/DTX) | [`v1.0.0`](https://github.com/odipar/DTX/releases/tag/v1.0.0) | The tables, and their readers for the 68000 |
+| [YMXS](https://github.com/odipar/YMXS) | [`v1.0.0`](https://github.com/odipar/YMXS/releases/tag/v1.0.0) | The tune as text, and the rules of its playback |
+| [YMXR](https://github.com/odipar/YMXR) | [`v1.0.0`](https://github.com/odipar/YMXR/releases/tag/v1.0.0) | The encoder, and the 68000 player |
+| [YMX](https://github.com/odipar/YMX) | [`v1.0.0`](https://github.com/odipar/YMX/releases/tag/v1.0.0) | The overview of the projects |
+
+The variants DTX0 to DTX7 are complete in 1.0.0. Every later release 1.x
+reads the files that 1.0.0 writes, and the four calls into an image keep
+their [definition](abi.md).
+
 ## Published
+
+### 1.0.0, 2026-12-30
+
+<https://github.com/odipar/DTX/releases/tag/v1.0.0>, built from the commit
+tagged `v1.0.0`.
+
+The tools and the 68000 readers have the code of 0.19.9, and the files
+and images are the same. The number is that of the [five
+projects](#version-10). MAAT is release go/v1.0.0 in the three trees,
+with the code of go/v0.5.9.
 
 ### 0.19.9, 2026-12-30
 
