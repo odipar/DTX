@@ -1,5 +1,6 @@
 package org.dtx;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -252,6 +253,8 @@ final class ConsistencyTest {
         assertTrue(pom.group(1).equals(listed.group(1)),
                 () -> "the pom is " + pom.group(1) + " and the newest release listed is "
                         + listed.group(1));
+        assertEquals(pom.group(1), Help.version(),
+                "go/internal/help/version.txt is the release of -version");
     }
 
     @Test

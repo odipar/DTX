@@ -57,7 +57,7 @@ func ReadDtx0(file []byte) (*Table, error) {
 // StrideDtx1 returns the stride from one DTX1 column to the next: R times the
 // width, up to a word.
 func StrideDtx1(rows, width int) int {
-	return Align(rows*width, 2)
+	return align(rows*width, 2)
 }
 
 // PayloadLengthDtx1 returns what a DTX1 payload runs to, for rows of this
@@ -135,8 +135,8 @@ func Read(file []byte) (*Table, error) {
 	}
 }
 
-// MaxRing is the largest ring a payload can define, in bytes: N is two bytes.
-const MaxRing = 65535
+// maxRing is the largest ring a payload can define, in bytes: N is two bytes.
+const maxRing = 65535
 
 // CopiesFlag is the flags bit at payload byte 3 that marks every column was
 // packed with copies from its literal stream, R5.10.
@@ -176,8 +176,8 @@ func WriteDtx2(t *Table, packer Packer, unit, ring int) ([]byte, error) {
 	if unit != 1 && unit != 2 && unit != 4 {
 		return nil, fmt.Errorf("k is 1, 2 or 4, not %d", unit)
 	}
-	if ring < 1 || ring > MaxRing {
-		return nil, fmt.Errorf("N is 1 to %d, not %d", MaxRing, ring)
+	if ring < 1 || ring > maxRing {
+		return nil, fmt.Errorf("N is 1 to %d, not %d", maxRing, ring)
 	}
 	if t.Rows()*t.Width()%unit != 0 {
 		return nil, fmt.Errorf("a column is %d times %d bytes, which does"+
@@ -198,7 +198,7 @@ func WriteDtx2(t *Table, packer Packer, unit, ring int) ([]byte, error) {
 	at := make([]int, t.Columns())
 	next := 4 + 4*t.Columns()
 	for i := range set {
-		next = Align(next, 4)
+		next = align(next, 4)
 		at[i] = next
 		next += len(set[i])
 	}
@@ -242,11 +242,11 @@ func loopAt(rows, repeat, width, unit int) (int, error) {
 	return at / unit, nil
 }
 
-// Dtx2From returns the DTX2 file of the table in a DTX file of any variant.
+// dtx2From returns the DTX2 file of the table in a DTX file of any variant.
 // The table is the same under every variant (R1.3), so what comes back has
 // the same rows, width, R and RR as what went in, and a DTX2 file comes
 // back packed at the unit and ring named here.
-func Dtx2From(file []byte, packer Packer, unit, ring int) ([]byte, error) {
+func dtx2From(file []byte, packer Packer, unit, ring int) ([]byte, error) {
 	t, err := Read(file)
 	if err != nil {
 		return nil, err

@@ -58,7 +58,7 @@ func TestADtx7ImageRecordsItsPeriodAndItsStateBlock(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		state := StateBytes7(c.columns, c.ring, payload.Rows.Depth, c.period)
+		state := stateBytes7(c.columns, c.ring, payload.Rows.Depth, c.period)
 		if any, err := AnyStateBytes(file, head); err != nil || any != state {
 			t.Errorf("a state block of %d bytes, not %d: %v", any, state, err)
 		}
@@ -170,12 +170,12 @@ func TestARingAboveTheStrideIsAnError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := CombineMany(code, [][]byte{short}, head); err != nil {
+	if _, _, err := combineMany(code, [][]byte{short}, head); err != nil {
 		t.Error(err)
 	}
 	const want = "the code reads rings of at most 128 bytes and the table's are 144"
 	for _, files := range [][][]byte{{above}, {short, above}} {
-		if _, _, err := CombineMany(code, files, head); err == nil ||
+		if _, _, err := combineMany(code, files, head); err == nil ||
 			err.Error() != want {
 			t.Errorf("%d tables: %v", len(files), err)
 		}
@@ -205,7 +205,7 @@ func TestADtx7StateBlockIsTheRingsAndTheBytesOutsideOfThem(t *testing.T) {
 			192, 4, 32, 16 + 256*39 + 192 + 8 + 40*62 + 8*4 + 64},
 		{"a deep stack", 2, 32, 28, 16, 16 + 256 + 32 + 60 + 2*254 + 252},
 	} {
-		if got := StateBytes7(c.live, c.ring, c.depth, c.period); got != c.bytes {
+		if got := stateBytes7(c.live, c.ring, c.depth, c.period); got != c.bytes {
 			t.Errorf("%s: %d bytes, not %d", c.name, got, c.bytes)
 		}
 	}
@@ -381,7 +381,7 @@ func TestADtx7ImageIsForOneRefill(t *testing.T) {
 // the stride of a reader of two rings a page.
 func TestTheFiguresOfADtx7TableDefineItsRefill(t *testing.T) {
 	file := slots7(t, 3, options7(64, 32))
-	out, err := Figures(file)
+	out, err := figures(file, Reader{})
 	if err != nil {
 		t.Fatal(err)
 	}

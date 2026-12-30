@@ -204,11 +204,11 @@ func TestEveryDataSetBeginsOnALongAndThePadBetweenIsZero(t *testing.T) {
 // DTX0 file and of the DTX1 file of one table are the same bytes.
 func TestADtx0FileAndADtx1FileOfOneTableGiveTheSameDtx2File(t *testing.T) {
 	want := table(t, 3, 3, 2)
-	fromZero, err := Dtx2From(WriteDtx0(want), standin{}, 1, 960)
+	fromZero, err := dtx2From(WriteDtx0(want), standin{}, 1, 960)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fromOne, err := Dtx2From(WriteDtx1(want), standin{}, 1, 960)
+	fromOne, err := dtx2From(WriteDtx1(want), standin{}, 1, 960)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,12 +311,12 @@ func TestADtx2FileReadsBackToTheTableItWasWrittenFrom(t *testing.T) {
 			t.Fatal(err)
 		}
 		same("copies at a ring of 64, "+at, copies, want)
-		again, err := Dtx2From(WriteDtx1(want), st4.Packer{}, 1, 960)
+		again, err := dtx2From(WriteDtx1(want), st4.Packer{}, 1, 960)
 		if err != nil {
 			t.Fatal(err)
 		}
 		same("DTX1 to DTX2 and back, "+at, again, want)
-		again, err = Dtx2From(copies, st4.Packer{}, 2, 960)
+		again, err = dtx2From(copies, st4.Packer{}, 2, 960)
 		if err != nil {
 			t.Fatal(err)
 		}

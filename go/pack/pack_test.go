@@ -165,7 +165,7 @@ func TestTheStrideReachesTheNextColumnsValue(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if got := Stride(head, given); got != one.stride {
+		if got := strideOf(head, given); got != one.stride {
 			t.Fatalf("%s: the stride is %d, not %d", one.name, got, one.stride)
 		}
 		out, err := Image(one.file)
@@ -244,7 +244,7 @@ func TestTheCarriedCodeReadsZeroForEveryFieldACombineWrites(t *testing.T) {
 // walks every column of it. The figure is read back out of the image, where
 // a caller reads it.
 func TestTheStateBlockIsTheSameAtEveryWidth(t *testing.T) {
-	if got := StateBytes(); got != 12 {
+	if got := plainStateBytes(); got != 12 {
 		t.Fatalf("the head and one pointer are %d bytes, not 12", got)
 	}
 	needsImages(t)
@@ -275,7 +275,7 @@ func TestTheFiguresDefineOnlyWhatTheImageCannotReadBack(t *testing.T) {
 			plain(dtx.DTX1, 4, 3, width),
 			packed(64, 3, width, 1, 960),
 		} {
-			out, err := Figures(file)
+			out, err := figures(file, Reader{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -303,7 +303,7 @@ func TestTheFiguresDefineOnlyWhatTheImageCannotReadBack(t *testing.T) {
 
 // The packed figures define the period, the ring and the unit.
 func TestThePackedFiguresDefineThePeriodTheRingAndTheUnit(t *testing.T) {
-	out, err := Figures(packed(64, 2, 2, 1, 960))
+	out, err := figures(packed(64, 2, 2, 1, 960), Reader{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +322,7 @@ func TestAPackedColumnTableContainsAStreamRecordAColumn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	table, err := ColumnTable(file, head)
+	table, err := columnTable(file, head)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,7 +332,7 @@ func TestAPackedColumnTableContainsAStreamRecordAColumn(t *testing.T) {
 	}
 	payload := head.Length()
 	for i := 0; i < head.Columns; i++ {
-		at := Stream * i
+		at := streamBytes * i
 		set := dtx.GetLong(file, payload+4+4*i)
 		if got := dtx.GetLong(table, at); got != set+28 {
 			t.Fatalf("column %d's stream A is %d, not the %d past the data"+
@@ -358,7 +358,7 @@ func TestAPlainColumnTableIsEmpty(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			table, err := ColumnTable(file, head)
+			table, err := columnTable(file, head)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -439,15 +439,15 @@ func TestAPackedStateBlockContainsADecoderStateAndARingAColumn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := Decoders(); got != 72 {
+	if got := decoders(); got != 72 {
 		t.Fatalf("the decoder states are at %d, not the 72 that 68k/DTX2.S"+
 			" puts them at", got)
 	}
-	if got, err := Ring(head, given); err != nil || got != 72+48*2 {
+	if got, err := ringBytes(head, given); err != nil || got != 72+48*2 {
 		t.Fatalf("the rings are at %d, not behind two decoder states of 48"+
 			" bytes, one a turn (%v)", got, err)
 	}
-	if got, err := PackedStateBytes(head, given); err != nil || got != 72+48*2+2*960 {
+	if got, err := packedStateBytes(head, given); err != nil || got != 72+48*2+2*960 {
 		t.Fatalf("the block is %d bytes, not a ring a column (%v)", got, err)
 	}
 }
@@ -468,7 +468,7 @@ func TestAReplayedPayloadTakesASecondDecoderStateAColumn(t *testing.T) {
 	if !given.Replayed {
 		t.Fatal("a payload whose sets record a loop was not replayed")
 	}
-	if got, err := PackedStateBytes(head, given); err != nil || got != 72+48*2+2*960+32*2 {
+	if got, err := packedStateBytes(head, given); err != nil || got != 72+48*2+2*960+32*2 {
 		t.Fatalf("the block is %d bytes, not a ring, a decoder state and a"+
 			" copy of the registers a column (%v)", got, err)
 	}
@@ -542,7 +542,7 @@ func TestAUnitTheDecoderDoesNotDecodeIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Combine(code, file, head); err == nil {
+	if _, err := combine(code, file, head); err == nil {
 		t.Fatal("a table packed at 1 combined with a k of 2 decoder")
 	}
 }
@@ -560,7 +560,7 @@ func TestAWidthTheCodeDoesNotReadIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Combine(code, file, head); err == nil {
+	if _, err := combine(code, file, head); err == nil {
 		t.Fatal("a table of two byte values combined with code of four byte ones")
 	}
 }

@@ -1,5 +1,11 @@
 package org.dtx;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
 /**
  * What each tool prints on {@code -help}: its synopsis, a line a flag with
  * the default in parentheses, examples, and the section of doc/tools.md that
@@ -22,19 +28,46 @@ final class Help {
      */
     static void stopped(Exception failed) {
         String why = failed.getMessage();
-        System.err.println(failed instanceof java.io.IOException && why != null
+        System.err.println(failed instanceof IOException && why != null
                 && !why.contains(" ") ? "cannot read " + why : why);
         System.exit(1);
     }
 
-    /** Whether {@code -help} or {@code -h} is among the arguments. */
-    static boolean among(String[] args) {
-        for (String arg : args) {
-            if (arg.equals("-help") || arg.equals("-h")) {
-                return true;
-            }
+    /**
+     * Prints {@code text} where {@code args} has {@code -help}, {@code -h} or
+     * {@code --help}, or else the release of the tool where it has {@code
+     * -version} or {@code --version}. Returns whether it printed one of them:
+     * the tool then exits.
+     */
+    static boolean printed(String tool, String text, String[] args) {
+        List<String> given = List.of(args);
+        if (given.contains("-help") || given.contains("-h")
+                || given.contains("--help")) {
+            System.out.print(text);
+            return true;
+        }
+        if (given.contains("-version") || given.contains("--version")) {
+            System.out.println(tool + " " + version());
+            return true;
         }
         return false;
+    }
+
+    /**
+     * The release of the tools, such as 0.19.8. It is in {@code
+     * go/internal/help/version.txt}, which the build copies for this class.
+     */
+    static String version() {
+        try (InputStream in = Help.class.getResourceAsStream("version.txt")) {
+            if (in == null) {
+                throw new IllegalStateException(
+                        "the build did not copy version.txt");
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8)
+                    .strip();
+        } catch (IOException failed) {
+            throw new UncheckedIOException(failed);
+        }
     }
 
     static final String WRITE = """
@@ -90,7 +123,8 @@ final class Help {
                            for the shortest longest row (none, and the slots in
                            the order of the columns)
               -text        writes the table as comma separated text
-              -help        this text
+              -help        this text, as do -h and --help
+              -version     the release
 
             Examples
 
@@ -150,17 +184,18 @@ final class Help {
             in on standard input, and several are named. doc/abi.md defines the four
             calls into the image.
 
-              -pairs       two rings a page and a smaller state block, where every
-                           table is a DTX7 table with a ring of at most 128 bytes
+              -pairs       DTX7: two rings a page and a smaller state block, where
+                           every table has a ring of at most 128 bytes
                            (one ring a page)
-              -noadded     a shorter reader, where every table is a DTX7 table
-                           without an added match (the reader of every DTX7 table)
+              -noadded     DTX7: a shorter reader, where every table is without an
+                           added match (the reader of every DTX7 table)
               -aRMAC       assembles the code with the rmac at RMAC, in place of the
                            image the build made. The templates are read from 68k
                            beside the caller, or from what DTX_68K names
               -s           writes the table's figures as assembler equates, in place of
                            an image
-              -help        this text
+              -help        this text, as do -h and --help
+              -version     the release
 
             Examples
 
@@ -190,7 +225,8 @@ final class Help {
               -aRMAC       the assembler (rmac, on the path)
               -tTEMPLATES  the directory the templates are read from (68k, or what
                            DTX_68K names)
-              -help        this text
+              -help        this text, as do -h and --help
+              -version     the release
 
             Examples
 

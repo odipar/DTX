@@ -208,7 +208,7 @@ func TestADtx7TableOfConstantColumnsHasOneSlot(t *testing.T) {
 		o.Groups = [][]int{{0, 1}}
 		_, _, payload := write7(t, 40, 40, width, column, o)
 		if payload.Live() != 1 || payload.Map[0] != 0 ||
-			payload.Map[1] != Constant {
+			payload.Map[1] != constantColumn {
 			t.Errorf("w%d: L %d and a map of %v", width, payload.Live(),
 				payload.Map)
 		}

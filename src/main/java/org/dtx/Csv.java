@@ -11,7 +11,8 @@ import java.util.List;
  * neither is a line before the first row of numbers in which no cell is a
  * number: a line of column names, or a line describing the table. A value is
  * decimal, or hexadecimal where it opens with {@code $}, and negative where
- * it opens with {@code -}.
+ * it opens with {@code -}. A cell can be in double quotes, and a byte order
+ * mark before the text is skipped, as spreadsheets write both.
  *
  * <p>Every value of the table is the same width {@code W} (R6.3). A value
  * of {@code W} bytes is stored most significant byte first, as every field
@@ -123,7 +124,7 @@ public final class Csv {
      * RR 3}.
      */
     private static String comment(String text, String key) {
-        for (String line : text.split("\n", -1)) {
+        for (String line : lines(text)) {
             String read = line.strip();
             if (read.isEmpty()) {
                 continue;
@@ -176,14 +177,14 @@ public final class Csv {
     /** Every row of {@code text}, a value a column, in the order read. */
     private static List<long[]> rows(String text) {
         List<long[]> out = new ArrayList<>();
-        String[] line = text.split("\n", -1);
+        String[] line = lines(text);
         int columns = -1;
         for (int at = 0; at < line.length; at++) {
             String read = line[at].strip();
             if (read.isEmpty() || read.startsWith("#")) {
                 continue;
             }
-            String[] cell = read.split(",", -1);
+            String[] cell = cells(read);
             if (columns < 0 && !aNumberAmong(cell)) {
                 // a line of column names, or one describing the table
                 continue;
@@ -200,21 +201,63 @@ public final class Csv {
             }
             long[] row = new long[columns];
             for (int i = 0; i < columns; i++) {
-                row[i] = value(cell[i].strip(), at + 1, i);
+                row[i] = value(cell[i], at + 1, i);
             }
             out.add(row);
         }
         if (out.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "the text does not contain a row");
+            throw new IllegalArgumentException(withoutARow(text));
         }
         return out;
     }
 
+    /** The lines of {@code text}, without the byte order mark before it. */
+    private static String[] lines(String text) {
+        return (text.startsWith("\uFEFF") ? text.substring(1) : text)
+                .split("\n", -1);
+    }
+
+    /**
+     * The cells of a line, without the spaces around each and the double
+     * quotes around it.
+     */
+    private static String[] cells(String line) {
+        String[] cell = line.split(",", -1);
+        for (int i = 0; i < cell.length; i++) {
+            String one = cell[i].strip();
+            cell[i] = one.length() > 1 && one.startsWith("\"")
+                    && one.endsWith("\"")
+                    ? one.substring(1, one.length() - 1).strip() : one;
+        }
+        return cell;
+    }
+
+    /**
+     * The error for a text without a row. It has the first line whose values
+     * are separated by semicolons or tabs, if there is one.
+     */
+    private static String withoutARow(String text) {
+        String[] line = lines(text);
+        for (int at = 0; at < line.length; at++) {
+            if (line[at].strip().startsWith("#")) {
+                continue;
+            }
+            for (String mark : new String[] {";", "\t"}) {
+                if (line[at].contains(mark)
+                        && aNumberAmong(cells(line[at].replace(mark, ",")))) {
+                    return "line " + (at + 1) + " has "
+                            + (mark.equals(";") ? "semicolons" : "tabs")
+                            + " between its values, and the separator is a"
+                            + " comma";
+                }
+            }
+        }
+        return "the text does not contain a row";
+    }
+
     /** Whether a cell of the line is a number, as {@link #value} reads one. */
     private static boolean aNumberAmong(String[] cell) {
-        for (String one : cell) {
-            String read = one.strip();
+        for (String read : cell) {
             boolean hex = read.startsWith("$") || read.startsWith("-$");
             String digits = read.startsWith("-$") ? read.substring(2)
                     : hex || read.startsWith("-") ? read.substring(1) : read;

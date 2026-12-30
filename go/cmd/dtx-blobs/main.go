@@ -19,6 +19,7 @@ import (
 
 	"github.com/odipar/dtx/go/dtx"
 	"github.com/odipar/dtx/go/image"
+	"github.com/odipar/dtx/go/internal/help"
 	"github.com/odipar/dtx/go/pack"
 	"github.com/odipar/dtx/go/st4"
 )
@@ -26,7 +27,7 @@ import (
 // What -help prints: the synopsis, a line a flag with the default in
 // parentheses, examples, and the section of doc/tools.md that describes the
 // tool. The Java and C# trees print the same text.
-const help = `dtx-blobs DIR [DIR..] [-aRMAC] [-tTEMPLATES]
+const text = `dtx-blobs DIR [DIR..] [-aRMAC] [-tTEMPLATES]
 
 Builds the 115 images from the 68k/ templates with rmac and writes
 them into each DIR: DTX0, DTX1 at each width, DTX2 and DTX3 at each width
@@ -37,7 +38,8 @@ a refill of 16 and 32 bytes, with one ring a page and with two.
   -aRMAC       the assembler (rmac, on the path)
   -tTEMPLATES  the directory the templates are read from (68k, or what
                DTX_68K names)
-  -help        this text
+  -help        this text, as do -h and --help
+  -version     the release
 
 Examples
 
@@ -64,7 +66,7 @@ func (m misuse) Error() string { return string(m) }
 func main() {
 	if err := run(os.Args[1:]); err != nil {
 		if errors.Is(err, errUsage) {
-			fmt.Fprint(os.Stderr, help)
+			fmt.Fprint(os.Stderr, text)
 			os.Exit(2)
 		}
 		fmt.Fprintln(os.Stderr, err)
@@ -144,11 +146,8 @@ func seed(build image.Build) ([]byte, error) {
 }
 
 func run(args []string) error {
-	for _, arg := range args {
-		if arg == "-help" || arg == "-h" {
-			fmt.Print(help)
-			return nil
-		}
+	if help.Printed("dtx-blobs", text, args) {
+		return nil
 	}
 	rmac := "rmac"
 	templates := pack.Templates()

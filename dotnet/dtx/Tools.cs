@@ -27,13 +27,15 @@ public static class Tools
         }
         try
         {
-            return double.Parse(copies[2..], CultureInfo.InvariantCulture);
+            double seconds = double.Parse(copies[2..], CultureInfo.InvariantCulture);
+            if (seconds >= 0) return seconds;
         }
         catch (Exception notANumber) when (notANumber is FormatException
                 || notANumber is OverflowException)
         {
-            throw new NotRead("-copies" + copies[2..]);
+            // reported below, as a number under 0 is
         }
+        throw new NotRead("-copies" + copies[2..]);
     }
 
     /// <summary>
@@ -92,13 +94,60 @@ public static class Tools
         }
     }
 
+    /// <summary>
+    /// A flag of a packed variant: the first and the last variant that has
+    /// it, and the message for another one or for text. Brief is whether the
+    /// message has the flag alone, without its value.
+    /// </summary>
+    private sealed record Packed(string Flag, int First, int Last, bool Brief,
+            string What);
+
+    private static readonly Packed[] PackedFlags =
+    {
+        new("-t", Format.Dtx4, Format.Dtx5, false,
+                "a cap goes with DTX4 and DTX5"),
+        new("-period", Format.Dtx3, Format.Dtx6, false,
+                "a period multiple goes with DTX3 to DTX6"),
+        new("-f", Format.Dtx7, Format.Dtx7, false,
+                "a refill of 16 or 32 bytes goes with DTX7"),
+        new("-g", Format.Dtx7, Format.Dtx7, true, "groups go with DTX7"),
+        new("-pairs", Format.Dtx7, Format.Dtx7, false,
+                "two rings a page go with DTX7"),
+        new("-noadded", Format.Dtx7, Format.Dtx7, true,
+                "streams without the added match go with DTX7"),
+        new("-extra", Format.Dtx7, Format.Dtx7, false,
+                "a shorter longest advance goes with DTX7"),
+        new("-busy", Format.Dtx7, Format.Dtx7, true,
+                "the cycles of the player go with DTX7"),
+        new("-k", Format.Dtx2, Format.Dtx7, false,
+                "a unit goes with DTX2 to DTX7"),
+        new("-m", Format.Dtx2, Format.Dtx7, false,
+                "a ring goes with DTX2 to DTX7"),
+        new("-copies", Format.Dtx2, Format.Dtx3, false,
+                "copies from the literal stream go with DTX2 and DTX3"),
+        new("-p", Format.Dtx2, Format.Dtx3, true,
+                "an ST4 packer goes with DTX2 and DTX3"),
+        new("-d", Format.Dtx5, Format.Dtx7, false,
+                "a depth goes with DTX5 to DTX7"),
+    };
+
+    /// <summary>The flag of an argument, without its value.</summary>
+    private static string FlagOf(string arg)
+    {
+        foreach (string one in new[] { "-text", "-copies", "-period", "-pairs",
+                "-noadded", "-extra", "-busy" })
+        {
+            if (arg.StartsWith(one, StringComparison.Ordinal)) return one;
+        }
+        return arg[..Math.Min(2, arg.Length)];
+    }
+
     /// <summary>The tool's work, which a flag it does not read
     /// stops.</summary>
     private static int Writing(string[] args)
     {
-        if (Help.Among(args))
+        if (Help.Printed("dtx-write", Help.Write, args))
         {
-            Console.Write(Help.Write);
             return 0;
         }
         int variant = -1, repeat = -1, unit = 1, ring = -1, cap = 0;
@@ -108,8 +157,10 @@ public static class Tools
         bool pairs = false, noAdded = false, toText = false;
         int extra = 0, shorter = 0;
         int[]? busy = null;
+        var given = new Dictionary<string, string>();
         foreach (string arg in args)
         {
+            given[FlagOf(arg)] = arg;
             if (arg == "-text") toText = true;
             // DTX4 and DTX5: the most tokens a refill of P rows reads
             else if (arg.StartsWith("-t", StringComparison.Ordinal)) cap = Number(arg);
@@ -147,7 +198,7 @@ public static class Tools
                 return 2;
             }
         }
-        if (toText && variant >= 0)
+        if (toText && given.ContainsKey("-v"))
         {
             Console.Error.WriteLine($"-v{variant} names a DTX variant, and"
                     + " -text writes text");
@@ -164,11 +215,11 @@ public static class Tools
                 return 2;
             }
             table = Variants.Read(in_);
-            if (repeat >= 0)
+            if (given.ContainsKey("-r"))
             {
                 table = Repeating(table, repeat);
             }
-            if (variant < 0)
+            if (!given.ContainsKey("-v"))
             {
                 variant = Format.ReadHeader(in_).Variant;
             }
@@ -176,17 +227,32 @@ public static class Tools
         else
         {
             string text = Encoding.UTF8.GetString(in_);
-            int given = width.Length == 0
+            int taken = width.Length == 0
                     ? Csv.Width(text) : Number(width);
-            int at = repeat < 0 ? Csv.Repeat(text) : repeat;
-            table = at < 0
-                    ? Csv.TableAt(text, given) : Csv.TableAt(text, given, at);
-            if (variant < 0)
+            table = given.ContainsKey("-r")
+                    ? Csv.TableAt(text, taken, repeat)
+                    : Csv.TableAt(text, taken);
+            if (!given.ContainsKey("-v"))
             {
                 variant = Format.Dtx0;
             }
         }
-        if (ring < 0)
+        if (!toText && variant is < Format.Dtx0 or > Format.Dtx7)
+        {
+            throw new ArgumentException(
+                    $"the variant is 0 to 7, not {variant}");
+        }
+        foreach (Packed one in PackedFlags)
+        {
+            if (given.TryGetValue(one.Flag, out string? arg) && (toText
+                    || variant < one.First || variant > one.Last))
+            {
+                Console.Error.WriteLine(
+                        $"{(one.Brief ? one.Flag : arg)}: {one.What}");
+                return 2;
+            }
+        }
+        if (!given.ContainsKey("-m"))
         {
             ring = variant switch
             {
@@ -196,69 +262,10 @@ public static class Tools
                 _ => 960,
             };
         }
-        if (variant == Format.Dtx6 && !toText)
+        if (variant == Format.Dtx6 && !toText && ring != Dtx4.Ring6)
         {
-            if (ring != Dtx4.Ring6)
-            {
-                Console.Error.WriteLine($"-m{ring}: DTX6 reads rings of"
-                        + $" {Dtx4.Ring6} bytes");
-                return 2;
-            }
-            if (cap > 0)
-            {
-                Console.Error.WriteLine($"-t{cap}: a cap goes with DTX4 and"
-                        + " DTX5, and DTX6 is written without one");
-                return 2;
-            }
-        }
-        if (variant == Format.Dtx7 && !toText)
-        {
-            if (cap > 0)
-            {
-                Console.Error.WriteLine($"-t{cap}: a cap goes with DTX4 and"
-                        + " DTX5, and DTX7 is written without one");
-                return 2;
-            }
-            if (multiple != 1)
-            {
-                Console.Error.WriteLine($"-period{multiple}: a period multiple"
-                        + " goes with DTX3 to DTX6, and -f sets the refill of"
-                        + " DTX7");
-                return 2;
-            }
-        }
-        else if (refill != 0)
-        {
-            Console.Error.WriteLine($"-f{refill}: a refill of 16 or 32 bytes goes"
-                    + " with DTX7");
-            return 2;
-        }
-        else if (groups.Count != 0)
-        {
-            Console.Error.WriteLine("-g: groups go with DTX7");
-            return 2;
-        }
-        else if (pairs)
-        {
-            Console.Error.WriteLine("-pairs: two rings a page go with DTX7");
-            return 2;
-        }
-        else if (noAdded || shorter != 0)
-        {
-            Console.Error.WriteLine("-noadded: streams without the added match"
-                    + " go with DTX7");
-            return 2;
-        }
-        else if (extra != 0)
-        {
-            Console.Error.WriteLine($"-extra{extra}: a shorter longest advance"
-                    + " goes with DTX7");
-            return 2;
-        }
-        else if (busy != null)
-        {
-            Console.Error.WriteLine("-busy: the cycles of the player go with"
-                    + " DTX7");
+            Console.Error.WriteLine($"-m{ring}: DTX6 reads rings of"
+                    + $" {Dtx4.Ring6} bytes");
             return 2;
         }
         int[]? rows = busy == null ? null : Enumerable.Range(0, table.Rows)
@@ -350,7 +357,7 @@ public static class Tools
         catch (IOException)
         {
             Console.Error.WriteLine("cannot write standard output");
-            Environment.Exit(1);
+            Environment.Exit(2);
         }
     }
 
@@ -373,9 +380,8 @@ public static class Tools
     /// <summary>A DTX file into a standalone 68000 image.</summary>
     public static int Package(string[] args)
     {
-        if (Help.Among(args))
+        if (Help.Printed("dtx-package", Help.Package, args))
         {
-            Console.Write(Help.Package);
             return 0;
         }
         string rmac = "";
@@ -422,6 +428,12 @@ public static class Tools
         }
         byte[] file = files[0];
         Header header = Format.ReadHeader(file);
+        if (header.Variant != Format.Dtx7 && (pairs || noAdded))
+        {
+            Console.Error.WriteLine(pairs ? "-pairs: two rings a page go with DTX7"
+                    : "-noadded: a reader without the added match goes with DTX7");
+            return 2;
+        }
         pairs = pairs && Pack.Paired(files);
         noAdded = noAdded && !Pack.Added(files);
         int[] headers = { 0 };
@@ -485,9 +497,8 @@ public static class Tools
     /// </summary>
     public static int Blobs(string[] args)
     {
-        if (Help.Among(args))
+        if (Help.Printed("dtx-blobs", Help.Blobs, args))
         {
-            Console.Write(Help.Blobs);
             return 0;
         }
         string rmac = "rmac", templates = Pack.Templates();

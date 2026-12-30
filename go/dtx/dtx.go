@@ -30,14 +30,14 @@ var Magic = []byte{'D', 'T', 'X'}
 // HeaderLength is a header's bytes, under every variant and every C.
 const HeaderLength = 16
 
-// MaxRows is the largest R a header defines, R6.1: the field is four bytes,
+// maxRows is the largest R a header defines, R6.1: the field is four bytes,
 // and a value past what a signed long reaches is out of bounds, so the error
 // names the count the header defines rather than a negative one. RR is 0 to
 // R, so the one bound covers both.
-const MaxRows = 2147483647
+const maxRows = 2147483647
 
-// Align returns at up to the next multiple of to.
-func Align(at, to int) int {
+// align returns at up to the next multiple of to.
+func align(at, to int) int {
 	return (at + to - 1) / to * to
 }
 
@@ -76,8 +76,8 @@ func ReadHeader(file []byte) (Header, error) {
 	columns := GetWord(file, 8)
 	repeat := GetLong(file, 10)
 	width := int(file[14])
-	if rows < 1 || rows > MaxRows {
-		return Header{}, fmt.Errorf("R is 1 to %d, not %d", MaxRows, rows)
+	if rows < 1 || rows > maxRows {
+		return Header{}, fmt.Errorf("R is 1 to %d, not %d", maxRows, rows)
 	}
 	if columns < 1 || columns > 256 {
 		return Header{}, fmt.Errorf("C is 1 to 256, not %d", columns)

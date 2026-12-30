@@ -17,8 +17,8 @@ var MaxRingDtx3 = st4.MaxOffsetUnits(1)
 // copies from its literal stream (R8.7), and the loop is replayed at RR
 // (R8.8).
 const (
-	CopiesDtx3   = 1
-	ReplayedDtx3 = 2
+	copiesDtx3   = 1
+	replayedDtx3 = 2
 )
 
 // MultipleBits are the flags bits, 2 and 3, of a DTX3 to DTX6 payload that
@@ -57,8 +57,8 @@ func multipleFlags(multiple int) (byte, error) {
 		multiple)
 }
 
-// Constant is the column map's byte for a constant column.
-const Constant = 0xFF
+// constantColumn is the column map's byte for a constant column.
+const constantColumn = 0xFF
 
 // The column map begins at payload byte 8, and a stream record is four
 // longs.
@@ -206,11 +206,11 @@ func WriteDtx3Period(t *Table, packers []Packer, unit, ring,
 
 	// SPEC.md 2.4: N, k, the flags, L, the map, the constant values up to a
 	// long, a record a slot, then each slot's streams on a long.
-	records := Align(mapAt+columns+width*(columns-count), 4)
+	records := align(mapAt+columns+width*(columns-count), 4)
 	at := make([]int, count)
 	next := records + record*count
 	for j := range set {
-		next = Align(next, 4)
+		next = align(next, 4)
 		at[j] = next
 		next += len(set[j]) - st4.HeaderSize
 	}
@@ -222,10 +222,10 @@ func WriteDtx3Period(t *Table, packers []Packer, unit, ring,
 	out[p+2] = byte(unit)
 	out[p+3] = bits
 	if copies {
-		out[p+3] |= CopiesDtx3
+		out[p+3] |= copiesDtx3
 	}
 	if rewind != st4.NoRewind {
-		out[p+3] |= ReplayedDtx3
+		out[p+3] |= replayedDtx3
 	}
 	PutWord(out, p+4, count)
 	value := p + mapAt + columns
@@ -235,7 +235,7 @@ func WriteDtx3Period(t *Table, packers []Packer, unit, ring,
 			out[p+mapAt+i] = byte(slot)
 			slot++
 		} else {
-			out[p+mapAt+i] = Constant
+			out[p+mapAt+i] = constantColumn
 			copy(out[value:value+width], t.Column(i))
 			value += width
 		}
@@ -289,16 +289,6 @@ func constant(column []byte, width int) bool {
 	return true
 }
 
-// Dtx3From returns the DTX3 file of the table in a DTX file of any
-// variant, packed by the packers named at the unit and ring named here.
-func Dtx3From(file []byte, packers []Packer, unit, ring int) ([]byte, error) {
-	t, err := Read(file)
-	if err != nil {
-		return nil, err
-	}
-	return WriteDtx3(t, packers, unit, ring)
-}
-
 // Payload3 is a DTX3 payload's figures: the ring, the unit, the two flags,
 // the period multiple, the column map, a constant column's value in its
 // column, and slot j's four stream offsets from the payload's first byte.
@@ -320,7 +310,7 @@ func (p Payload3) Live() int {
 
 // IsLive reports whether column i is live.
 func (p Payload3) IsLive(i int) bool {
-	return p.Map[i] != Constant || len(p.Records) == 256
+	return p.Map[i] != constantColumn || len(p.Records) == 256
 }
 
 // Bytes returns the bytes of slot j's four streams in a payload of payload
@@ -374,8 +364,8 @@ func ReadPayload3(file []byte, header Header) (Payload3, error) {
 	out := Payload3{
 		Ring:      GetWord(file, p),
 		Unit:      int(file[p+2]),
-		Copies:    flags&CopiesDtx3 != 0,
-		Replayed:  flags&ReplayedDtx3 != 0,
+		Copies:    flags&copiesDtx3 != 0,
+		Replayed:  flags&replayedDtx3 != 0,
 		Multiple:  multiple,
 		Map:       make([]int, columns),
 		Constants: make([]uint32, columns),
@@ -386,7 +376,7 @@ func ReadPayload3(file []byte, header Header) (Payload3, error) {
 	found := 0
 	for i := 0; i < columns; i++ {
 		out.Map[i] = int(file[p+mapAt+i])
-		if out.Map[i] == Constant && live < 256 {
+		if out.Map[i] == constantColumn && live < 256 {
 			if value+width > len(file) {
 				return Payload3{}, fmt.Errorf("column %d's value is past the"+
 					" file's end", i)
@@ -408,7 +398,7 @@ func ReadPayload3(file []byte, header Header) (Payload3, error) {
 		return Payload3{}, fmt.Errorf("the map has %d live columns, and L is"+
 			" %d", found, live)
 	}
-	records := Align(mapAt+columns+width*(columns-live), 4)
+	records := align(mapAt+columns+width*(columns-live), 4)
 	last := records + record*live
 	for j := 0; j < live; j++ {
 		for s := 0; s < 4; s++ {

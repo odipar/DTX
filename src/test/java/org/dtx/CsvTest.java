@@ -68,6 +68,19 @@ final class CsvTest {
     }
 
     @Test
+    void aCellInQuotesIsTheNumberInIt() {
+        Table table = Csv.table("\uFEFF# 3 rows, 2 columns, width 2, RR 1\r\n"
+                + "\"x\",\"y\"\r\n\"16\",\"-$2\"\r\n20,36\r\n"
+                + "\" 24 \",40\r\n");
+        assertEquals(3, table.rows(), "R");
+        assertEquals(2, table.width(), "the width of the comment");
+        assertEquals(1, table.repeat(), "RR of the comment");
+        assertArrayEquals(new byte[] {0, 16, 0, 20, 0, 24}, table.column(0));
+        assertArrayEquals(new byte[] {(byte) 0xFF, (byte) 0xFE, 0, 36, 0, 40},
+                table.column(1));
+    }
+
+    @Test
     void theWidthGivenIsTakenOverTheNarrowest() {
         Table table = Csv.table(TEXT, 4);
         assertEquals(4, table.width());
@@ -105,6 +118,13 @@ final class CsvTest {
         assertEquals("the text does not contain a row",
                 assertThrows(IllegalArgumentException.class,
                         () -> Csv.table("# nothing but a comment\n")).getMessage());
+        assertEquals("line 2 has semicolons between its values, and the"
+                + " separator is a comma",
+                assertThrows(IllegalArgumentException.class,
+                        () -> Csv.table("x;y\n16;40\n")).getMessage());
+        assertEquals("line 1 has tabs between its values, and the separator is"
+                + " a comma", assertThrows(IllegalArgumentException.class,
+                        () -> Csv.table("16\t40\n")).getMessage());
         assertEquals("row 0 column 0 is 300, which is outside the range of width 1",
                 assertThrows(IllegalArgumentException.class,
                         () -> Csv.table("300\n", 1)).getMessage());

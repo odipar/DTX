@@ -9,13 +9,13 @@ import (
 	"github.com/odipar/maat/go/maat"
 )
 
-// MaxRingDtx4 is the largest ring a DTX4 payload can define, in bytes: the
+// maxRingDtx4 is the largest ring a DTX4 payload can define, in bytes: the
 // furthest a MAAT match reaches, so that M is N over k at every unit (R9.3).
-const MaxRingDtx4 = maat.FarMost
+const maxRingDtx4 = maat.FarMost
 
-// ReplayedDtx4 is the flags bit at DTX4 payload byte 3 that marks a payload
+// replayedDtx4 is the flags bit at DTX4 payload byte 3 that marks a payload
 // whose loop is replayed at RR (R9.6).
-const ReplayedDtx4 = 2
+const replayedDtx4 = 2
 
 // A DTX4 stream record is one long, where the slot's stream begins.
 const record4 = 4
@@ -103,9 +103,9 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth,
 	if unit != 1 && unit != 2 && unit != 4 {
 		return nil, fmt.Errorf("k is 1, 2 or 4, not %d", unit)
 	}
-	if ring < unit || ring > MaxRingDtx4 || ring%unit != 0 {
+	if ring < unit || ring > maxRingDtx4 || ring%unit != 0 {
 		return nil, fmt.Errorf("N is a multiple of k from %d to %d, not %d",
-			unit, MaxRingDtx4, ring)
+			unit, maxRingDtx4, ring)
 	}
 	if cap < 0 || cap > 65535 {
 		return nil, fmt.Errorf("the cap is 0 to 65535, not %d", cap)
@@ -215,7 +215,7 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth,
 	// SPEC.md 2.5: N, k, the flags, L, the cap, under DTX5 and DTX6 D (2.6),
 	// the map, the constant values up to a long, a record a slot, under DTX5
 	// and DTX6 a depth a slot, then each slot's stream on a long.
-	records := Align(at0+columns+width*(columns-count), 4)
+	records := align(at0+columns+width*(columns-count), 4)
 	at := make([]int, count)
 	next := records + record4*count
 	depths := next
@@ -223,7 +223,7 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth,
 		next += count
 	}
 	for j := range stream {
-		next = Align(next, 4)
+		next = align(next, 4)
 		at[j] = next
 		next += len(stream[j])
 	}
@@ -235,7 +235,7 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth,
 	out[p+2] = byte(unit)
 	out[p+3] = bits
 	if replayed {
-		out[p+3] |= ReplayedDtx4
+		out[p+3] |= replayedDtx4
 	}
 	PutWord(out, p+4, count)
 	PutWord(out, p+6, cap)
@@ -249,7 +249,7 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth,
 			out[p+at0+i] = byte(slot)
 			slot++
 		} else {
-			out[p+at0+i] = Constant
+			out[p+at0+i] = constantColumn
 			copy(out[value:value+width], t.Column(i))
 			value += width
 		}
@@ -262,16 +262,6 @@ func writeDtx4(t *Table, unit, ring, cap, variant, depth,
 		copy(out[p+at[j]:], stream[j])
 	}
 	return out, nil
-}
-
-// Dtx4From returns the DTX4 file of the table in a DTX file of any variant,
-// packed at the unit, ring and cap named here.
-func Dtx4From(file []byte, unit, ring, cap int) ([]byte, error) {
-	t, err := Read(file)
-	if err != nil {
-		return nil, err
-	}
-	return WriteDtx4(t, unit, ring, cap)
 }
 
 // Payload4 is a DTX4 to DTX6 payload's figures: the ring, the unit, the
@@ -317,7 +307,7 @@ func (p Payload4) Live() int {
 
 // IsLive reports whether column i is live.
 func (p Payload4) IsLive(i int) bool {
-	return p.Map[i] != Constant || len(p.Records) == 256
+	return p.Map[i] != constantColumn || len(p.Records) == 256
 }
 
 // Bytes returns the bytes of slot j's stream in a payload of payload
@@ -370,7 +360,7 @@ func ReadPayload4(file []byte, header Header) (Payload4, error) {
 	out := Payload4{
 		Ring:      GetWord(file, p),
 		Unit:      int(file[p+2]),
-		Replayed:  file[p+3]&ReplayedDtx4 != 0,
+		Replayed:  file[p+3]&replayedDtx4 != 0,
 		Multiple:  multiple,
 		Cap:       GetWord(file, p+6),
 		Depth:     depth,
@@ -388,7 +378,7 @@ func ReadPayload4(file []byte, header Header) (Payload4, error) {
 	found := 0
 	for i := 0; i < columns; i++ {
 		out.Map[i] = int(file[p+at0+i])
-		if out.Map[i] == Constant && live < 256 {
+		if out.Map[i] == constantColumn && live < 256 {
 			if value+width > len(file) {
 				return Payload4{}, fmt.Errorf("column %d's value is past the"+
 					" file's end", i)
@@ -410,7 +400,7 @@ func ReadPayload4(file []byte, header Header) (Payload4, error) {
 		return Payload4{}, fmt.Errorf("the map has %d live columns, and L is"+
 			" %d", found, live)
 	}
-	records := Align(at0+columns+width*(columns-live), 4)
+	records := align(at0+columns+width*(columns-live), 4)
 	last := records + record4*live
 	if withD {
 		if p+last+live > len(file) {
@@ -478,9 +468,9 @@ func ReadDtx4(file []byte) (*Table, error) {
 		return nil, fmt.Errorf("k is 1, 2 or 4, not %d", unit)
 	}
 	ring := payload.Ring
-	if ring < unit || ring > MaxRingDtx4 || ring%unit != 0 {
+	if ring < unit || ring > maxRingDtx4 || ring%unit != 0 {
 		return nil, fmt.Errorf("N is a multiple of k from %d to %d, not %d",
-			unit, MaxRingDtx4, ring)
+			unit, maxRingDtx4, ring)
 	}
 	if size%unit != 0 {
 		return nil, fmt.Errorf("a column is %d times %d bytes, which does"+

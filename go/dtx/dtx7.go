@@ -14,8 +14,8 @@ const StrideDtx7 = 256
 
 // The limits of a group (SPEC.md 2.8).
 const (
-	GroupMost   = 16  // the most columns of a group
-	EntriesMost = 256 // the most entries of a value table
+	groupMost   = 16  // the most columns of a group
+	entriesMost = 256 // the most entries of a value table
 )
 
 // The fields of a DTX7 payload before its column map: where the MAAT file
@@ -176,13 +176,13 @@ func WriteDtx7(t *Table, o OptionsDtx7) ([]byte, error) {
 			groups++
 		}
 	}
-	records := Align(mapAt+t.Columns()+width*(t.Columns()-live), 4)
+	records := align(mapAt+t.Columns()+width*(t.Columns()-live), 4)
 	next := records + 4*groups
 	var at []int
 	for _, slot := range slots {
 		if len(slot.columns) > 1 {
 			at = append(at, next)
-			next = Align(next+len(slot.table), 4)
+			next = align(next+len(slot.table), 4)
 		}
 	}
 	head := t.Header(DTX7)
@@ -195,7 +195,7 @@ func WriteDtx7(t *Table, o OptionsDtx7) ([]byte, error) {
 	value := p + mapAt + t.Columns()
 	for i, slot := range mapped {
 		if slot < 0 {
-			slot = Constant
+			slot = constantColumn
 			copy(out[value:value+width], t.column[i])
 			value += width
 		}
@@ -308,9 +308,9 @@ func slotsOf(t *Table, groups [][]int) ([]slot7, error) {
 	in := make([]int, columns)
 	with := make([][]int, len(groups))
 	for g, group := range groups {
-		if len(group) < 2 || len(group) > GroupMost {
+		if len(group) < 2 || len(group) > groupMost {
 			return nil, fmt.Errorf("a group has 2 to %d columns, not %d",
-				GroupMost, len(group))
+				groupMost, len(group))
 		}
 		for _, i := range group {
 			if i < 0 || i >= columns {
@@ -395,7 +395,7 @@ func grouped(t *Table, columns []int) (slot7, bool) {
 		index, there := seen[string(entry)]
 		if !there {
 			index = len(seen)
-			if index == EntriesMost {
+			if index == entriesMost {
 				return slot7{}, false
 			}
 			seen[string(entry)] = index
@@ -436,7 +436,7 @@ func (p Payload7) Groups() int {
 
 // IsLive reports whether column i is live.
 func (p Payload7) IsLive(i int) bool {
-	return p.Map[i] != Constant || len(p.Slots) == 256
+	return p.Map[i] != constantColumn || len(p.Slots) == 256
 }
 
 // ReadPayload7 reads those out of a DTX7 payload, SPEC.md 2.8, checked
@@ -467,7 +467,7 @@ func ReadPayload7(file []byte, header Header) (Payload7, error) {
 	for i := range out.Map {
 		slot := int(file[p+mapAt+i])
 		out.Map[i] = slot
-		if slot == Constant && live < 256 {
+		if slot == constantColumn && live < 256 {
 			if value+width > len(file) {
 				return none, fmt.Errorf("column %d's value is past the file's"+
 					" end", i)
@@ -486,9 +486,9 @@ func ReadPayload7(file []byte, header Header) (Payload7, error) {
 			found++
 		}
 		out.Slots[slot] = append(out.Slots[slot], i)
-		if len(out.Slots[slot]) > GroupMost {
+		if len(out.Slots[slot]) > groupMost {
 			return none, fmt.Errorf("slot %d has more than %d columns", slot,
-				GroupMost)
+				groupMost)
 		}
 	}
 	if found != live {
@@ -499,7 +499,7 @@ func ReadPayload7(file []byte, header Header) (Payload7, error) {
 		return none, fmt.Errorf("the map has %d groups, and G is %d",
 			out.Groups(), groups)
 	}
-	records := Align(value-p, 4)
+	records := align(value-p, 4)
 	last := records + 4*out.Groups()
 	if out.File < last || out.File%4 != 0 || p+out.File > len(file) {
 		return none, fmt.Errorf("the MAAT file is at %d: it begins on a long,"+
@@ -557,7 +557,7 @@ func (p Payload7) EntriesAt(j, width int) int {
 			break
 		}
 	}
-	return min((end-p.Tables[j])/entryOf(len(p.Slots[j]), width), EntriesMost)
+	return min((end-p.Tables[j])/entryOf(len(p.Slots[j]), width), entriesMost)
 }
 
 // ReadDtx7 returns the table in a DTX7 file: each constant column its value R

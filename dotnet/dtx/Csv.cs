@@ -12,7 +12,8 @@ using System.Text;
 /// line before the first row of numbers in which no cell is a number: a
 /// line of column names, or a line describing the table. A value is
 /// decimal, or hexadecimal where it opens with $, and negative where it
-/// opens with -.</para>
+/// opens with -. A cell can be in double quotes, and a byte order mark
+/// before the text is skipped, as spreadsheets write both.</para>
 ///
 /// <para>Every value of the table is the same width W (R6.3). A value of
 /// W bytes is stored most significant byte first, as every field of the
@@ -117,7 +118,7 @@ public static class Csv
     /// </summary>
     private static string Comment(string text, string key)
     {
-        foreach (string line in text.Split('\n'))
+        foreach (string line in Lines(text))
         {
             string read = line.Trim();
             if (read.Length == 0)
@@ -183,7 +184,7 @@ public static class Csv
     {
         List<long[]> out_ = new();
         int columns = -1;
-        string[] line = text.Split('\n');
+        string[] line = Lines(text);
         for (int at = 0; at < line.Length; at++)
         {
             string read = line[at].Trim();
@@ -191,7 +192,7 @@ public static class Csv
             {
                 continue;
             }
-            string[] cell = read.Split(',');
+            string[] cell = Cells(read);
             if (columns < 0 && !ANumberAmong(cell))
             {
                 // a line of column names, or one describing the table
@@ -213,15 +214,64 @@ public static class Csv
             long[] row = new long[columns];
             for (int i = 0; i < columns; i++)
             {
-                row[i] = Value(cell[i].Trim(), at + 1, i);
+                row[i] = Value(cell[i], at + 1, i);
             }
             out_.Add(row);
         }
         if (out_.Count == 0)
         {
-            throw new ArgumentException("the text does not contain a row");
+            throw new ArgumentException(WithoutARow(text));
         }
         return out_;
+    }
+
+    /// <summary>The lines of text, without the byte order mark before
+    /// it.</summary>
+    private static string[] Lines(string text) =>
+            (text.StartsWith('\uFEFF') ? text[1..] : text).Split('\n');
+
+    /// <summary>
+    /// The cells of a line, without the spaces around each and the double
+    /// quotes around it.
+    /// </summary>
+    private static string[] Cells(string line)
+    {
+        string[] cell = line.Split(',');
+        for (int i = 0; i < cell.Length; i++)
+        {
+            string one = cell[i].Trim();
+            cell[i] = one.Length > 1 && one.StartsWith('"') && one.EndsWith('"')
+                    ? one[1..^1].Trim() : one;
+        }
+        return cell;
+    }
+
+    /// <summary>
+    /// The error for a text without a row. It has the first line whose values
+    /// are separated by semicolons or tabs, if there is one.
+    /// </summary>
+    private static string WithoutARow(string text)
+    {
+        string[] line = Lines(text);
+        for (int at = 0; at < line.Length; at++)
+        {
+            if (line[at].Trim().StartsWith('#'))
+            {
+                continue;
+            }
+            foreach (char mark in ";\t")
+            {
+                if (line[at].Contains(mark)
+                        && ANumberAmong(Cells(line[at].Replace(mark, ','))))
+                {
+                    return $"line {at + 1} has"
+                            + (mark == ';' ? " semicolons" : " tabs")
+                            + " between its values, and the separator is a"
+                            + " comma";
+                }
+            }
+        }
+        return "the text does not contain a row";
     }
 
     /// <summary>
@@ -229,9 +279,8 @@ public static class Csv
     /// </summary>
     private static bool ANumberAmong(string[] cell)
     {
-        foreach (string one in cell)
+        foreach (string read in cell)
         {
-            string read = one.Trim();
             bool hex = read.StartsWith('$')
                     || read.StartsWith("-$", StringComparison.Ordinal);
             string digits = read.StartsWith("-$", StringComparison.Ordinal)
