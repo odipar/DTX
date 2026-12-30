@@ -43,6 +43,31 @@ the variant. Use the stride and state block size of the packaged image.
 
 ## Published
 
+### 0.19.9, 2026-12-30
+
+<https://github.com/odipar/DTX/releases/tag/v0.19.9>, built from the commit
+tagged `v0.19.9`.
+
+The files and the images are those of 0.19.8, to the byte. Two groups of
+users need a change: scripts that pass a flag of another variant, and Go
+programs that use a removed name.
+
+- **CSV.** A CSV whose first row has its numbers in quotes lost that row
+  without a message. The row is read now. The byte order mark of Excel's
+  "CSV UTF-8" hid the comment with the width and the repeat, and is skipped
+  now. For semicolons or tabs between the values, the message is about the
+  separator.
+- **Flags.** `dtx-write` ignored a flag of another variant, such as `-copies`
+  with `-v5`, without a message. It is an error now, with exit code 2
+  ([tools.md](tools.md)). The same goes for `-pairs` and `-noadded` of
+  `dtx-package` on a table other than DTX7.
+- **Help and release.** Every tool prints its release with `-version`, and
+  reads `--help`.
+- **Fewer public Go names.** The packages have 100 public names instead of
+  149. The names that YMXR uses are the same.
+- **MAAT** is release go/v0.5.9 in the three trees. The files it packs are
+  those of go/v0.5.8.
+
 ### 0.19.8, 2026-12-30
 
 <https://github.com/odipar/DTX/releases/tag/v0.19.8>, built from the commit
