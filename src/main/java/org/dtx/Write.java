@@ -48,6 +48,7 @@ public final class Write {
         int refill = 0;
         List<int[]> groups = List.of();
         boolean pairs = false;
+        boolean added = true;
         int extra = 0;
         int[] busy = null;
         boolean toText = false;
@@ -83,6 +84,9 @@ public final class Write {
             } else if (arg.equals("-pairs")) {
                 // DTX7: two rings a page. Read before -p as well.
                 pairs = true;
+            } else if (arg.equals("-noadded")) {
+                // DTX7: streams for the reader without the added match
+                added = false;
             } else if (arg.startsWith("-p")) {
                 packer = arg.substring(2);
             } else if (arg.startsWith("-f")) {
@@ -182,6 +186,11 @@ public final class Write {
             System.err.println("-pairs: two rings a page go with DTX7");
             System.exit(2);
             return;
+        } else if (!added) {
+            System.err.println("-noadded: streams without the added match go"
+                    + " with DTX7");
+            System.exit(2);
+            return;
         } else if (extra != 0) {
             System.err.println("-extra" + extra + ": a shorter longest advance"
                     + " goes with DTX7");
@@ -217,7 +226,8 @@ public final class Write {
                         multiple);
                 case Dtx.DTX6 -> Dtx4.write6(table, unit, depth, multiple);
                 case Dtx.DTX7 -> Dtx7.write(table, new Dtx7.Options(unit,
-                        ring, refill, depth, groups, pairs, extra, busy));
+                        ring, refill, depth, groups, pairs, extra, busy,
+                        added));
                 default -> throw new IllegalArgumentException(
                         "the variant is 0 to 7, not " + variant);
             };

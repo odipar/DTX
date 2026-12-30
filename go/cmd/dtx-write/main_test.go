@@ -296,12 +296,37 @@ func TestPairsReachesTheWriterOfDtx7(t *testing.T) {
 	}
 }
 
+// -noadded reaches the writer of DTX7 as its option.
+func TestNoAddedReachesTheWriterOfDtx7(t *testing.T) {
+	column := make([][]byte, 4)
+	for i := range column {
+		column[i] = make([]byte, 60)
+		for r := range column[i] {
+			column[i][r] = byte(r * i)
+		}
+	}
+	table, err := dtx.NewTable(60, 60, 1, column)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := dtx.DefaultDtx7()
+	o.NoAdded = true
+	want, err := dtx.WriteDtx7(table, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file, _, err := ran(t, numbers(60, 4), "-v7", "-noadded"); err != nil ||
+		string(file) != string(want) {
+		t.Errorf("the file is not that of the writer: %v", err)
+	}
+}
+
 // A flag of another variant beside -v7, and a flag of DTX7 beside another
 // variant, are each a misuse.
 func TestAFlagOfAnotherVariantIsAMisuse(t *testing.T) {
 	for _, flags := range [][]string{
 		{"-v7", "-t3"}, {"-v7", "-period2"}, {"-v6", "-f16"}, {"-v3", "-g0+1"},
-		{"-v2", "-pairs"}, {"-text", "-pairs"},
+		{"-v2", "-pairs"}, {"-text", "-pairs"}, {"-v6", "-noadded"},
 	} {
 		_, _, err := ran(t, numbers(64, 3), flags...)
 		var m misuse

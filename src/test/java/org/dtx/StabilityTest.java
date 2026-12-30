@@ -93,7 +93,8 @@ class StabilityTest {
             blob[Dtx.HEADER + 3] |= Dtx3.COPIES;
         }
         byte[] image = Packager.combine(Packager.code(blob,
-                Path.of(Rig.rmac()), Packager.carried(), pairs), blob);
+                Path.of(Rig.rmac()), Packager.carried(),
+                new Packager.Reader(pairs, true)), blob);
         // The format block defines where the column table begins, at +20 of
         // it, and the code ends there.
         int columns = Dtx.getLong(image, Packager.FORMAT_AT + Packager.COLUMNS_AT);

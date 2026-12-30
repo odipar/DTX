@@ -78,40 +78,44 @@ public final class Dtx7 {
      * @param busy the cycles of the player in each row beside the advance to
      *     it, or null. With it the packer selects the order of the slots too,
      *     so that a long refill is in a row with few other cycles
+     * @param added whether the streams have the added match where it is the
+     *     cheapest token. Without it the table plays on the shorter reader of
+     *     {@link Packager.Reader} as well
      */
     public record Options(int unit, int ring, int refill, int depth,
             List<int[]> groups, boolean pairs, int extra,
-            int @Nullable [] busy) {
+            int @Nullable [] busy, boolean added) {
 
         /** {@code k} of 1, the ring length and the refill the writer finds,
          *  calls inside calls as deep as DTX5's, and an empty list of
          *  groups. */
         public static final Options DEFAULT =
-                new Options(1, 0, 0, Dtx4.DEPTH, List.of(), false, 0, null);
+                new Options(1, 0, 0, Dtx4.DEPTH, List.of(), false, 0, null,
+                        true);
 
         /** These options at a unit, a ring and a refill. */
         public Options at(int unit, int ring, int refill) {
             return new Options(unit, ring, refill, depth, groups, pairs,
-                    extra, busy);
+                    extra, busy, added);
         }
 
         /** These options with at most {@code value} calls open at once. */
         public Options withDepth(int value) {
             return new Options(unit, ring, refill, value, groups, pairs,
-                    extra, busy);
+                    extra, busy, added);
         }
 
         /** These options with these groups. */
         public Options withGroups(List<int[]> value) {
             return new Options(unit, ring, refill, depth, value, pairs,
-                    extra, busy);
+                    extra, busy, added);
         }
 
         /** These options with two rings a page, where {@code value} is
          *  true. */
         public Options withPairs(boolean value) {
             return new Options(unit, ring, refill, depth, groups, value,
-                    extra, busy);
+                    extra, busy, added);
         }
 
         /** These options for a shorter longest advance: at most so many
@@ -119,7 +123,14 @@ public final class Dtx7 {
          *  or null. */
         public Options withExtra(int value, int @Nullable [] cycles) {
             return new Options(unit, ring, refill, depth, groups, pairs,
-                    value, cycles);
+                    value, cycles, added);
+        }
+
+        /** These options with the added match in the streams, where
+         *  {@code value} is true. */
+        public Options withAdded(boolean value) {
+            return new Options(unit, ring, refill, depth, groups, pairs,
+                    extra, busy, value);
         }
     }
 
@@ -178,7 +189,8 @@ public final class Dtx7 {
                 RowPacker.Options.DEFAULT
                         .at(unit, ring, refill, loop < 0 ? -1 : loop * unit)
                         .withDepth(o.depth()).withPairs(o.pairs())
-                        .withExtra(o.extra(), o.busy()).withWidth(width));
+                        .withExtra(o.extra(), o.busy()).withWidth(width)
+                        .withAdded(o.added()));
         byte[] file = packed.file();
         slots = Arrays.stream(packed.order()).mapToObj(slots::get).toList();
 

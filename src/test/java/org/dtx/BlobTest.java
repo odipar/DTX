@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.Assumptions;
@@ -50,9 +51,9 @@ class BlobTest {
                     code[Packager.FORMAT_AT + Packager.WIDTH_AT] & 0xFF,
                     build.name() + "'s width");
         }
-        assertEquals(91, name.size(),
+        assertEquals(115, name.size(),
                 "DTX0, three DTX1, eighteen DTX2, eighteen DTX3, nine DTX4,"
-                        + " nine DTX5, nine DTX6 and twenty-four DTX7");
+                        + " nine DTX5, nine DTX6 and forty-eight DTX7");
     }
 
     @Test
@@ -78,12 +79,12 @@ class BlobTest {
         for (Blobs.Build build : Blobs.all()) {
             byte[] file = Blobs.seed(build);
             byte[] assembled = Packager.combine(Packager.code(file, rmac,
-                    Packager.carried(), build.pairs()), file);
-            assertArrayEquals(assembled, build.pairs()
-                    ? Packager.pairedImage(file) : Packager.image(file),
+                    Packager.carried(), build.reader()), file);
+            assertArrayEquals(assembled, Packager.packaged(List.of(file),
+                    build.reader()).image(),
                     build.name() + ": the combined image and the assembled one"
                             + " are different bytes");
-            if (!build.pairs()) {
+            if (build.reader().equals(Packager.Reader.PLAIN)) {
                 assertArrayEquals(assembled, Packager.image(file, rmac),
                         build.name() + ": the assembled image");
             }
@@ -122,19 +123,19 @@ class BlobTest {
 
     /**
      * The documents and the script of a release have the number of the
-     * images: ninety-one, or 91 in the script's count.
+     * images, and the script counts to it.
      */
     @Test
     void theDocumentsHaveTheNumberOfTheImages() throws Exception {
-        assertEquals(91, Blobs.all().size(), "the images");
+        assertEquals(115, Blobs.all().size(), "the images");
         for (String name : new String[] {"README.md", "doc/BINARIES.md",
                 "doc/abi.md", "doc/tools.md", "release/publish.sh"}) {
             String said = Files.readString(Rig.root().resolve(name));
-            assertTrue(said.toLowerCase().contains("ninety-one"),
+            assertTrue(said.toLowerCase().contains("115"),
                     name + " no longer has the number of the images");
         }
         assertTrue(Files.readString(Rig.root().resolve("release/publish.sh"))
-                .contains("if [ \"$count\" != 91 ]"),
+                .contains("if [ \"$count\" != 115 ]"),
                 "release/publish.sh counts another number of images");
     }
 
@@ -192,20 +193,26 @@ class BlobTest {
     @Test
     void theReaderOfDtx7MeasuresWhatTheAbiRecords() throws Exception {
         String said = Files.readString(Rig.root().resolve("doc/abi.md"));
-        java.util.Map<Boolean, java.util.regex.Matcher> sizes =
+        java.util.Map<Packager.Reader, java.util.regex.Matcher> sizes =
                 new java.util.HashMap<>();
-        for (boolean pairs : new boolean[] {false, true}) {
+        for (Packager.Reader reader : new Packager.Reader[] {
+                new Packager.Reader(false, true), new Packager.Reader(true, true),
+                new Packager.Reader(false, false),
+                new Packager.Reader(true, false)}) {
+            boolean pairs = reader.pairs();
             java.util.regex.Matcher m = java.util.regex.Pattern.compile(
                     "\\| (\\d+) or (\\d+), and (\\d+) or (\\d+) where a refill"
                     + " is 32 bytes \\| under DTX7 with "
-                    + (pairs ? "two rings" : "one ring") + " a page").matcher(said);
+                    + (pairs ? "two rings" : "one ring") + " a page"
+                    + (reader.added() ? "," : " and without the added match"))
+                    .matcher(said);
             assertTrue(m.find(), "doc/abi.md 1 no longer records the bytes of"
                     + " DTX7's reader with " + (pairs ? "two rings" : "one ring")
-                    + " a page");
-            sizes.put(pairs, m);
+                    + " a page, " + reader);
+            sizes.put(reader, m);
         }
         for (Blobs.Build build : Blobs.all()) {
-            java.util.regex.Matcher m = sizes.get(build.pairs());
+            java.util.regex.Matcher m = sizes.get(build.reader());
             if (build.variant() != Dtx.DTX7 || m == null) {
                 continue;
             }
@@ -240,7 +247,7 @@ class BlobTest {
                     build.name() + " defines a ring");
             // A build of two rings a page has its stride, and one of one ring
             // a page a zero, like the build of any other variant.
-            assertEquals(build.pairs() ? 128 : 0,
+            assertEquals(build.reader().pairs() ? 128 : 0,
                     Dtx.getLong(code, at + Packager.STRIDE_AT),
                     build.name() + " defines a stride");
             assertEquals(code.length,

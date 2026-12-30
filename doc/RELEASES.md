@@ -10,13 +10,13 @@ below it.
 
 - one zip a platform, over six: Windows, macOS and Linux, each on x64 and
   arm64. A zip contains the three tools as executables, and each executable
-  contains the ninety-one 68000 images, so a caller who unpacks one has the
+  contains the 115 68000 images, so a caller who unpacks one has the
   whole of what packaging needs
-- one zip of the ninety-one images, one file a build inside it, for a caller
+- one zip of the 115 images, one file a build inside it, for a caller
   who needs an image and no tool (BINARIES.md)
 - the licence, `LICENSE.txt`, in each of these zips
 - `MANIFEST.txt`: every file's size and sha256 beside what identifies it - a
-  variant, a width, a unit, copies, a refill and `pairs` for an image, what it
+  variant, a width, a unit, copies, a refill, `pairs` and `added` for an image, what it
   contains for a zip - and the source commit the release was built from
 
 The version names every file. It is read out of `pom.xml`, or named as the

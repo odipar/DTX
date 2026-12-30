@@ -582,7 +582,7 @@ public static class Pack
     /// <summary>
     /// The image for this table, from the code this build contains.
     ///
-    /// <para>Which of the ninety-one it needs is the file's to define: the
+    /// <para>Which of the 115 it needs is the file's to define: the
     /// variant, the width every value is written in, under DTX2 to DTX7 the
     /// unit its columns are packed at, under DTX2 and DTX3 whether they
     /// contain copies from the literal stream (R5.10, R8.7), and under DTX7
@@ -600,7 +600,37 @@ public static class Pack
     /// the code has the copy code where any table has copies.
     /// </summary>
     public static byte[] Image(List<byte[]> files, out int[] headers) =>
-            Image(files, false, out headers);
+            Image(files, false, false, out headers);
+
+    /// <summary>
+    /// The same, with a choice of DTX7 reader, for an image whose reader plays
+    /// its tables alone: pairs is the reader of two rings a page, for tables
+    /// with an N of at most 128, and noAdded the reader without the added
+    /// match (SPEC.md 2.8), which is 280 to 528 bytes shorter, for tables
+    /// without that token. Each applies where every table is a DTX7 table
+    /// that such a reader plays.
+    /// </summary>
+    public static byte[] ImageWith(List<byte[]> files, bool pairs, bool noAdded,
+            out int[] headers) =>
+            Image(files, pairs && Paired(files), noAdded && !Added(files),
+                    out headers);
+
+    /// <summary>Whether a table needs the reader with the added match: it is
+    /// of another variant than DTX7, or a stream of it has that token. It
+    /// decodes the tables.</summary>
+    public static bool Added(List<byte[]> files)
+    {
+        foreach (byte[] file in files)
+        {
+            Header header = Format.ReadHeader(file);
+            if (header.Variant != Format.Dtx7
+                    || RowDecoder.Added(Dtx7.ReadPayload(file, header).Rows))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /// <summary>
     /// The image of two rings a page, where the table is a DTX7 table with an
@@ -615,7 +645,7 @@ public static class Pack
     /// of Image.
     /// </summary>
     public static byte[] PairedPackaged(List<byte[]> files, out int[] headers) =>
-            Image(files, Paired(files), out headers);
+            ImageWith(files, true, false, out headers);
 
     /// <summary>Whether a reader of two rings a page plays each of these
     /// tables.</summary>
@@ -633,7 +663,8 @@ public static class Pack
         return true;
     }
 
-    private static byte[] Image(List<byte[]> files, bool pairs, out int[] headers)
+    private static byte[] Image(List<byte[]> files, bool pairs, bool noAdded,
+            out int[] headers)
     {
         if (files.Count == 0)
         {
@@ -657,7 +688,7 @@ public static class Pack
             }
         }
         return Combine(Images.Code(header.Variant, header.Width, given.Unit,
-                copies, given.Refill, pairs), files, header, copies,
+                copies, given.Refill, pairs, noAdded), files, header, copies,
                 out headers);
     }
 
@@ -669,11 +700,13 @@ public static class Pack
     /// The figures of one table, as a template reads them: the equates, and no
     /// instruction. Every figure a loop counts with reaches the code
     /// at run time instead, out of the table's header (doc/tools.md). They are
-    /// those of a DTX7 reader of two rings a page where pairs is set. The
-    /// template defines MAAT_STRIDE of 256 where the figures do not define
-    /// one.
+    /// those of a DTX7 reader of two rings a page where pairs is set, and of
+    /// one without the added match where noAdded is. The template defines
+    /// MAAT_STRIDE of 256 and MAAT_ADDED of 1 where the figures do not define
+    /// them.
     /// </summary>
-    public static string Figures(byte[] file, bool pairs = false)
+    public static string Figures(byte[] file, bool pairs = false,
+            bool noAdded = false)
     {
         Header header = Format.ReadHeader(file);
         int variant = header.Variant;
@@ -724,6 +757,10 @@ public static class Pack
                 {
                     out_.Append(Equ("MAAT_STRIDE", RowFile.PairMost));
                 }
+                if (noAdded)
+                {
+                    out_.Append(Equ("MAAT_ADDED", 0));
+                }
             }
         }
         else if (Packs(variant))
@@ -766,18 +803,18 @@ public static class Pack
 
     /// <summary>
     /// rmac's assembly of the variant's template for this table, the code
-    /// alone, and where pairs is set the reader of two rings a page, for a
-    /// DTX7 table. This is the one step an assembler is needed for.
+    /// alone, for a DTX7 table where pairs is set the reader of two rings a
+    /// page, and where noAdded is the one without the added match. This is the one step an assembler is needed for.
     /// </summary>
     public static byte[] Code(byte[] file, string rmac, string templates,
-            bool pairs = false)
+            bool pairs = false, bool noAdded = false)
     {
         Header header = Format.ReadHeader(file);
         string work = Directory.CreateTempSubdirectory("dtx68").FullName;
         try
         {
             File.WriteAllText(Path.Combine(work, "DTX_table.i"),
-                    Figures(file, pairs));
+                    Figures(file, pairs, noAdded));
             string out_ = Path.Combine(work, "image.bin");
             ProcessStartInfo start = new(rmac)
             {

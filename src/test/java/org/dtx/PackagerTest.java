@@ -512,7 +512,8 @@ final class PackagerTest {
                     two.headers()[i], two.headers()[i] + file.length),
                     "table " + (i + 1));
         }
-        byte[] code = Packager.carriedCode(Dtx.DTX7, 1, 1, false, 16, true);
+        byte[] code = Packager.carriedCode(Dtx.DTX7, 1, 1, false, 16,
+                new Packager.Reader(true, true));
         for (List<byte[]> files : List.of(List.of(above),
                 List.of(short_, above))) {
             assertEquals("the code reads rings of at most 128 bytes and the"
@@ -770,7 +771,7 @@ final class PackagerTest {
         byte[] file = Dtx7.write(Csv.table(Rig.numbers(64, 3), 1),
                 Dtx7.Options.DEFAULT.at(1, 64, 32));
         String one = Packager.table(file);
-        String two = Packager.table(file, true);
+        String two = Packager.table(file, new Packager.Reader(true, true));
         assertTrue(!one.contains("MAAT_STRIDE"), one);
         assertEquals(one.replace("MAAT_REFILL\tequ\t32\n",
                         "MAAT_REFILL\tequ\t32\nMAAT_STRIDE\tequ\t128\n")
@@ -808,7 +809,8 @@ final class PackagerTest {
                 assertTrue(said.contains("state block " + c.state() + " bytes"
                         + c.report() + "\n"), said);
                 assertArrayEquals(form.equals("-s")
-                        ? Packager.table(file, c.ring() <= 128).getBytes(
+                        ? Packager.table(file, new Packager.Reader(
+                                c.ring() <= 128, true)).getBytes(
                                 java.nio.charset.StandardCharsets.UTF_8)
                         : Packager.pairedImage(file), Files.readAllBytes(out),
                         "a ring of " + c.ring() + " and " + form);
@@ -826,7 +828,7 @@ final class PackagerTest {
         assertEquals("the code refills 32 rows a slot and the table was packed"
                 + " for 16", assertThrows(IllegalStateException.class,
                         () -> Packager.combine(Packager.carriedCode(Dtx.DTX7, 1,
-                                1, false, 32, false), short_)).getMessage());
+                                1, false, 32, Packager.Reader.PLAIN), short_)).getMessage());
         assertEquals("one image shares the period P, and the first table has"
                 + " 16 where another has 32",
                 assertThrows(IllegalStateException.class,

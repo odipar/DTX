@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
  * The three trees against each other, byte for byte.
  *
  * <p>One input has one output. Java, Go and C# write the same DTX files,
- * rewrite them the same way, build the same ninety-one images and combine the
+ * rewrite them the same way, build the same 115 images and combine the
  * same packages, so a caller who runs any one of them has the same bytes
  * at every step.
  *
@@ -303,6 +303,8 @@ class ParityTest {
                 List.of("-v7", "-w2", "-k2", "-r100", "-f32", "-pairs"),
                 List.of("-v7", "-w1", "-m96", "-g1+3,2+4", "-pairs"),
                 List.of("-v7", "-w1", "-m160", "-pairs"),
+                List.of("-v7", "-w1", "-noadded"),
+                List.of("-v7", "-w2", "-k2", "-r100", "-pairs", "-noadded"),
                 List.of("-v7", "-w1", "-extra10"),
                 List.of("-v7", "-w2", "-r100", "-g1+3", "-busy900,0,5,1400"),
                 List.of("-v7", "-w4", "-k2", "-pairs", "-extra50",
@@ -524,6 +526,19 @@ class ParityTest {
         // of at most 128, and for any other table the image without it.
         same("DTX7, calls inside calls, two rings a page",
                 each("package", seven, List.of("-pairs"), "p"));
+        // -noadded has the shorter reader for a table without an added match.
+        same("DTX7, -noadded, a table with an added match",
+                each("package", seven, List.of("-noadded"), "p"));
+        Path short_ = work.resolve("n7s.dtx");
+        for (Dtx7.Options o : List.of(Dtx7.Options.DEFAULT.at(1, 64, 32),
+                Dtx7.Options.DEFAULT.at(2, 0, 0).withPairs(true))) {
+            Files.write(short_, Dtx7.write(Csv.table(nested(), 2),
+                    o.withAdded(false)));
+            same("DTX7, -noadded", each("package", short_,
+                    List.of("-noadded"), "p"));
+            same("DTX7, -pairs -noadded", each("package", short_,
+                    List.of("-pairs", "-noadded"), "p"));
+        }
         same("DTX5, -pairs", each("package", five, List.of("-pairs"), "p"));
         record Paired(String name, int columns, int width, int unit, int ring) {}
         for (Paired one : List.of(

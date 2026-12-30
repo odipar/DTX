@@ -1,11 +1,11 @@
 // Command dtx-package turns a DTX file into a standalone 68000 image.
 //
 // It combines rather than assembles: the code does not move with the table's
-// shape, so this executable contains the ninety-one images built once and
+// shape, so this executable contains the 115 images built once and
 // reads the one the table needs. No assembler runs. doc/tools.md defines the
 // tool and doc/abi.md the four calls into the image.
 //
-//	dtx-package [-pairs] [in.dtx...] < in.dtx > out.bin
+//	dtx-package [-pairs] [-noadded] [in.dtx...] < in.dtx > out.bin
 package main
 
 import (
@@ -21,7 +21,7 @@ import (
 // What -help prints: the synopsis, a line a flag, examples, and the section
 // of doc/tools.md that describes the tool. The Java and C# trees also read
 // -aRMAC and -s, which this tool does not.
-const help = `dtx-package [-pairs] [in.dtx...] < in.dtx > out.bin
+const help = `dtx-package [-pairs] [-noadded] [in.dtx...] < in.dtx > out.bin
 
 Packages one DTX file or several as a 68000 image, on standard output: the
 code for their variant and, under DTX1 to DTX7, their width, then for
@@ -32,6 +32,8 @@ the image.
   -pairs       two rings a page and a smaller state block, where every
                table is a DTX7 table with a ring of at most 128 bytes
                (one ring a page)
+  -noadded     a shorter reader, where every table is a DTX7 table
+               without an added match (the reader of every DTX7 table)
   -help        this text
 
 Examples
@@ -73,11 +75,13 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		}
 	}
 	var named []string
-	pairs := false
+	var reader pack.Reader
 	for _, arg := range args {
 		switch {
 		case arg == "-pairs":
-			pairs = true
+			reader.Pairs = true
+		case arg == "-noadded":
+			reader.NoAdded = true
 		case len(arg) > 0 && arg[0] == '-':
 			return misuse("dtx-package does not read " + arg)
 		default:
@@ -108,11 +112,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	images := pack.Images
-	if pairs {
-		images = pack.PairedImages
-	}
-	image, at, err := images(files)
+	image, at, err := pack.ImagesWith(files, reader)
 	if err != nil {
 		return err
 	}

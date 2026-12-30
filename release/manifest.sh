@@ -47,13 +47,14 @@ MANIFEST="$DIR/MANIFEST.txt"
     echo "doc/abi.md is the calling convention; doc/tools.md the tools"
     echo
     echo "the images, in $IMAGES"
-    echo "name  bytes  sha256  variant  w  k  copies  refill  pairs"
+    echo "name  bytes  sha256  variant  w  k  copies  refill  pairs  added"
     for image in "$unpacked"/*.bin; do
         name=$(basename "$image")
         # The name records the width as -wW, the unit as -kK, the refill as
-        # -fF and two rings a page as -pairs. DTX0's code does not move with
-        # the width, DTX0 and DTX1 do not have a decoder, and a build of DTX7
-        # alone is for a refill and has one ring a page or two, so those
+        # -fF, two rings a page as -pairs and a reader without the added
+        # match as -noadded. DTX0's code does not move with the width, DTX0
+        # and DTX1 do not have a decoder, and a build of DTX7 alone is for a
+        # refill, a number of rings a page and a set of tokens, so those
         # columns read - rather than a figure.
         w=$(echo "$name" | sed -n 's/.*-w\([0-9]*\)[-.].*/\1/p')
         k=$(echo "$name" | sed -n 's/.*-k\([0-9]*\)[-.].*/\1/p')
@@ -72,7 +73,12 @@ MANIFEST="$DIR/MANIFEST.txt"
             DTX7-*)         pairs=no ;;
             *)              pairs=- ;;
         esac
-        echo "$name  $(size "$image")  $(sha "$image")  $variant  $w  $k  $copies  $f  $pairs"
+        case "$name" in
+            DTX7-*-noadded-*) added=no ;;
+            DTX7-*)           added=yes ;;
+            *)                added=- ;;
+        esac
+        echo "$name  $(size "$image")  $(sha "$image")  $variant  $w  $k  $copies  $f  $pairs  $added"
     done
     echo
     echo "the zips"

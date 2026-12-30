@@ -1,9 +1,9 @@
 # binaries
 
-The ninety-one 68000 images a DTX table is packaged behind, and how a tool
+The 115 68000 images a DTX table is packaged behind, and how a tool
 combines one with a table.
 
-## The ninety-one
+## The 115
 
 One variant is one code. `R`, `C` and `RR` reach the code at run time, out
 of the table's header, so a variant assembles to one code at any number of
@@ -18,8 +18,8 @@ build, and ST4 is built for a unit and with the copy code or without: three
 widths by three units, twice each, is eighteen each. DTX4, DTX5 and DTX6
 each have one a width and a MAAT build, and MAAT has one build a unit: three
 widths by three units is nine each. DTX7 has one a width, a unit of 1 or 2,
-a refill of 16 or 32 bytes, and one ring a page or two: twenty-four.
-Ninety-one in all (abi.md 5).
+a refill of 16 or 32 bytes, one ring a page or two, and with the added match
+or without it: forty-eight. 115 in all (abi.md 5).
 
 | image | contains |
 |---|---|
@@ -34,12 +34,13 @@ Ninety-one in all (abi.md 5).
 | `DTX6-wW-kK.bin` | DTX5's reader with MAAT_fast.S, for MAAT streams of version 4 through rings of 256 bytes, at unit `K` and width `W` |
 | `DTX7-wW-kK-fF.bin` | the reader of a table whose live columns are one MAAT file of version 5, MAAT_rows.S, at unit `K` and width `W`, for a refill of `F` bytes |
 | `DTX7-wW-kK-fF-pairs.bin` | the same with two rings a page, for tables with rings of at most 128 bytes, in a smaller state block (abi.md 3) |
+| `DTX7-wW-kK-fF-noadded.bin`, `DTX7-wW-kK-fF-pairs-noadded.bin` | each of these two without the added match, 280 to 528 bytes shorter, for tables without that token |
 
 `W` is 1, 2 or 4, `K` the same three, and 1 or 2 under DTX7, and `F` 16 or
 32. Each file is the code with its four slots and format block in front, and
 no table behind it: 176 bytes for DTX0, 124 for a DTX1 image, 1436 to 1484
 for a DTX2 image, 1448 to 1500 for a DTX3 image, 1412 to 1436 for a DTX4
-image, 1524 to 1548 for a DTX5 image, 1996 to 2280 for a DTX6 image and 1604
+image, 1524 to 1548 for a DTX5 image, 1996 to 2280 for a DTX6 image and 1324
 to 2436 for a DTX7 image. `bin/dtx-blobs` prints each figure as it writes
 the file.
 
@@ -52,7 +53,7 @@ image was built for, and the stride of a `-pairs` image is 128.
 
 ## Where they are
 
-Each tree contains the ninety-one: the Java jar on its classpath, the Go
+Each tree contains the 115: the Java jar on its classpath, the Go
 executables through `go:embed`, the C# assembly as embedded resources. A
 release packs them in one zip beside the tools' zips, named by the release.
 `bin/dtx-blobs`, `dtx-blobs` and `dtx dtx-blobs` build them, and are the one
@@ -77,6 +78,12 @@ with `-pairs` (tools.md, Package), and the tool reads the `-pairs` image where
 every table is a DTX7 table with an `N` of at most 128. The stride it writes
 is that of the image, 128, or 256 where the image has zero, and the state
 block's bytes are those of that stride (abi.md 3).
+
+The added match is a token of the streams, and the file does not have a flag
+for it. A caller selects the shorter build with `-noadded`: the tool decodes
+every table of the image, and reads the `-noadded` image where none has the
+token. A caller that combines another table with that code later checks it the
+same way.
 
 What a combine does not write it checks: the variant, the width under DTX1
 to DTX7, under DTX2 to DTX7 the unit the decoder built into the code decodes

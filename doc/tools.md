@@ -6,7 +6,7 @@ the files.
 
 `dtx-write` and `dtx-package` read standard input and write standard output;
 their reports and their faults go to standard error, and `dtx-blobs` writes
-its ninety-one images into the directories it is named. So a conversion
+its 115 images into the directories it is named. So a conversion
 composes in a pipe:
 
 ```
@@ -22,7 +22,7 @@ describes it.
 |---|---|---|---|
 | a table, from text or a DTX file, into a DTX file or text | `bin/dtx-write` | `dtx-write` | `dtx dtx-write` |
 | a DTX file into a 68000 image | `bin/dtx-package` | `dtx-package` | `dtx dtx-package` |
-| the ninety-one images the packager combines from | `bin/dtx-blobs` | `dtx-blobs` | `dtx dtx-blobs` |
+| the 115 images the packager combines from | `bin/dtx-blobs` | `dtx-blobs` | `dtx dtx-blobs` |
 | find the classpath and run one of the above | `bin/dtx-run` | none needed | none needed |
 
 In Java each is a script under `bin/` that builds where a source is newer
@@ -48,6 +48,7 @@ bin/dtx-write -v3 -m240 -copies < in.csv > out.dtx
 bin/dtx-write -v4 -m240 -t3 < in.csv > out.dtx
 bin/dtx-write -v7 -g0+1,2+3 < in.csv > out.dtx
 bin/dtx-write -v7 -pairs < in.csv > out.dtx
+bin/dtx-write -v7 -noadded < in.csv > out.dtx
 bin/dtx-write -v7 -extra10 < in.csv > out.dtx
 bin/dtx-write -k2 -copies < in.dtx > out.dtx
 bin/dtx-write -text < in.dtx > out.csv
@@ -73,6 +74,7 @@ file with the copy of MAAT.
 | `-fF` | under DTX7, the bytes of a refill: 16 or 32 (R12.4). The default is 16 where `L` times the width is at most 16, and 32 above |
 | `-gGROUPS` | under DTX7, the groups of columns behind one slot (R12.2): the columns of a group joined by `+`, and the groups by a comma, as `-g0+1,2+3+4`. The default is a slot a live column |
 | `-pairs` | under DTX7, pack for two rings in a page of 256 bytes, the image of `dtx-package -pairs`. The default is one ring a page |
+| `-noadded` | under DTX7, streams without the added match, for the shorter reader of `dtx-package -noadded`. The default is the added match where it is the cheapest token |
 | `-extraN` | under DTX7, a shorter longest advance: the streams are at most N thousandths longer than without the flag, 0 to 1000. The default is 0 |
 | `-busyN,N,...` | under DTX7, the cycles of the player in each row beside the advance to it, 0 to 1,000,000 each, and over again from the first where the table has more rows: the writer selects the order of the slots for the shortest longest row. The default is the order of the columns |
 | `-pPACKER` | an ST4 executable to pack with, instead of the copy in this repository. Nothing needs one: name it to pack with a build newer than the copy |
@@ -80,8 +82,8 @@ file with the copy of MAAT.
 
 `-k` and `-m` reach a DTX2 to DTX7 file alone, `-p` and `-copies` a DTX2 or
 DTX3 file, `-period` a DTX3 to DTX6 file, `-t` a DTX4 or DTX5 file, `-d` a
-DTX5 to DTX7 file, and `-f`, `-g`, `-pairs`, `-extra` and `-busy` a DTX7 file:
-the other variants leave every column as it is. Every ST4 column is packed
+DTX5 to DTX7 file, and `-f`, `-g`, `-pairs`, `-noadded`, `-extra` and `-busy` a
+DTX7 file: the other variants leave every column as it is. Every ST4 column is packed
 with `-l65535` as well (abi.md 5). Under DTX3 to DTX7 the writer finds the
 constant columns itself, a column whose values are equal, and writes each as
 its value (SPEC.md 2.4 to 2.8). It numbers the slots in the order of the
@@ -92,7 +94,8 @@ live column the same with calls inside a call, and a DTX6 live column the same
 in MAAT's jump form, at format version 4. The DTX7 live columns are packed as
 one table, at format version 5. A ring other than 256 or a cap under `-v6` is
 a wrong call, and the writer exits 2. So are a cap or a period multiple under
-`-v7`, and `-f`, `-g`, `-pairs`, `-extra` or `-busy` under another variant.
+`-v7`, and `-f`, `-g`, `-pairs`, `-noadded`, `-extra` or `-busy` under another
+variant.
 
 ### The slots and the ring of a DTX7 table
 
@@ -138,6 +141,11 @@ that call are those of row r + 1 in `-busy`.
 Without `-f` a period has a turn for every slot up to 16 bytes a row at a
 refill of 16 bytes and up to 32 at a refill of 32. A table of more slots is
 written as well, and some of its rows have more than one turn (abi.md 4).
+
+`-noadded` is for a table whose reader plays that table alone. A stream then
+has other tokens in place of the added match, so the file is usually longer,
+and the reader is 280 to 528 bytes shorter. To find the smaller total, write
+the table both ways and add the image of each.
 
 ### The text
 
@@ -273,18 +281,20 @@ and the state block a caller supplies.
 bin/dtx-package < in.dtx > out.bin
 bin/dtx-package a.dtx b.dtx > both.bin
 bin/dtx-package -pairs < in.dtx > out.bin
+bin/dtx-package -noadded < in.dtx > out.bin
 ```
 
 It combines rather than assembles: it reads the image for the build the
 table needs, writes the six fields the table defines into the format block,
 and appends the table's bytes. It combines without an assembler, so a
-release runs where it is unpacked. The Go tool contains the ninety-one
-images and so needs neither this repository nor a runtime beside it; it
-combines only, and reads `-pairs` alone of the flags below.
+release runs where it is unpacked. The Go tool contains the 115 images and so
+needs neither this repository nor a runtime beside it; it combines only, and
+reads `-pairs` and `-noadded` of the flags below.
 
 | flag | what it does |
 |---|---|
 | `-pairs` | two rings in a page of 256 bytes and a smaller state block, where every table is a DTX7 table with an `N` of at most 128. Any other tables are packaged as without the flag |
+| `-noadded` | a reader without the added match, 280 to 528 bytes shorter, where every table is a DTX7 table whose streams do not have that token. The tool decodes the tables to find it. Any other tables are packaged as without the flag |
 | `-aRMAC` | assemble the template with this rmac rather than read the image the build made. The templates are read from `68k` beside the caller, or from what `DTX_68K` names. The two assemble to the same bytes, and a template edit is tried through this one |
 | `-s` | write the figures rather than the image, for reading or for a build you make |
 
@@ -312,10 +322,10 @@ rule and the figures that break it.
 
 ## Build the images
 
-The ninety-one the packager combines from. `R`, `C` and `RR` reach the
+The 115 the packager combines from. `R`, `C` and `RR` reach the
 code at run time, so one build reads any shape; the width does move it,
 under DTX2 to DTX7 the unit with it, under DTX2 and DTX3 the copy code, and
-under DTX7 the refill and the rings a page:
+under DTX7 the refill, the rings a page and the added match:
 
 | variant | builds | why |
 |---|---:|---|
@@ -326,7 +336,7 @@ under DTX7 the refill and the rings a page:
 | DTX4 | 9 | one a width and a unit of 1, 2 or 4: MAAT has one build a unit |
 | DTX5 | 9 | one a width and a unit of 1, 2 or 4, as DTX4, with a stack of open calls a slot |
 | DTX6 | 9 | one a width and a unit of 1, 2 or 4, as DTX5, with MAAT's decoder of the jump form |
-| DTX7 | 24 | one a width, a unit of 1 or 2, a refill of 16 or 32 bytes, and one ring a page or two: MAAT's reader of a table |
+| DTX7 | 48 | one a width, a unit of 1 or 2, a refill of 16 or 32 bytes, one ring a page or two, and with the added match or without it: MAAT's reader of a table |
 
 The build makes them, so nothing here is run by hand. `mvn package` writes
 each three times:
@@ -338,7 +348,7 @@ each three times:
 | `go/image/data` | `go:embed`, which reads only inside its module |
 
 They are plain files and nothing about them is Java's, so a port in another
-language builds from the same ninety-one. The images of `go/image/data`
+language builds from the same 115. The images of `go/image/data`
 are committed, so a Go executable contains all of them; one built from a
 tree without them resolves an image through `DTX_68K` instead.
 
@@ -349,7 +359,7 @@ path, and a build without either fails at that step and reports which.
 bin/dtx-blobs DIR [DIR..]
 ```
 
-writes the same ninety-one into directories you name.
+writes the same 115 into directories you name.
 
 | flag | what it sets |
 |---|---|
@@ -371,7 +381,7 @@ at the unit, the width, the refill and the stride.
 
 ## Release
 
-The three Go commands for six platforms, each containing the ninety-one
+The three Go commands for six platforms, each containing the 115
 images, and the images themselves:
 
 ```
@@ -383,13 +393,13 @@ TARGETS="linux-x64" release/publish.sh
 `68k/` with rmac, so the only tool this needs beside Go is that assembler,
 and `go build` cross-compiles to any target from any host.
 
-It writes `dist/release`: one zip a platform, one zip of the ninety-one
+It writes `dist/release`: one zip a platform, one zip of the 115
 images, and `MANIFEST.txt` from `release/manifest.sh`, which lists every
 file's size and sha256 beside what identifies it, so one release's file is
 distinguished from another's without opening it. Each zip has LICENSE in
 it, as `LICENSE.txt`. It builds `dtx-blobs` first, from a tree with no
 image, that being the one command that makes them rather than containing
-them; it fails where fewer than ninety-one come out; and it ends by writing
+them; it fails where fewer than 115 come out; and it ends by writing
 and packaging a table with the host's executables from outside this
 repository, so an executable with no image fails there rather than in a
 release.
@@ -472,7 +482,7 @@ again and checks every cell against what it read.
 
 **The three trees.** Every tool run in each over a corpus and the files
 compared byte for byte: text written at each variant, width and unit, a
-plain file rewritten, the ninety-one images built, and a table packaged
+plain file rewritten, the 115 images built, and a table packaged
 across the variants, the widths and the units, and with two rings a page.
 Files of DTX3 to DTX7 with their slots in another order are read and packaged
 as well. The test needs Go, the .NET SDK and rmac, and is skipped without one

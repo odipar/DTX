@@ -1,7 +1,7 @@
 // Command dtx-blobs builds the 68000 images the packager combines from, one
 // file a build. doc/tools.md defines the tool.
 //
-// Ninety-one of them. DTX0 reads a row as one run of bytes, so its code
+// 115 of them. DTX0 reads a row as one run of bytes, so its code
 // does not move with the width and one file is every DTX0 table's. DTX1
 // moves a value a column, so it has one a width. DTX2 and DTX3 each have one
 // a width and a build of the decoder built into it: a unit of 1, 2 or 4,
@@ -37,7 +37,7 @@ import (
 // tool. The Java and C# trees print the same text.
 const help = `dtx-blobs DIR [DIR..] [-aRMAC] [-tTEMPLATES]
 
-Builds the ninety-one images from the 68k/ templates with rmac and writes
+Builds the 115 images from the 68k/ templates with rmac and writes
 them into each DIR: DTX0, DTX1 at each width, DTX2 and DTX3 at each width
 and a unit of 1, 2 and 4, with the copy code and without, DTX4, DTX5 and
 DTX6 at each width and unit, and DTX7 at each width, a unit of 1 and 2, and
@@ -51,7 +51,7 @@ a refill of 16 and 32 bytes, with one ring a page and with two.
 Examples
 
   dtx-blobs build/68k
-      the ninety-one images into build/68k, with the rmac on the path
+      the 115 images into build/68k, with the rmac on the path
   dtx-blobs build/68k go/image/data -a/usr/local/bin/rmac
       into two directories, with that rmac
   dtx-blobs -t/src/dtx/68k build/68k
@@ -146,7 +146,7 @@ func seed(build image.Build) ([]byte, error) {
 		return dtx.WriteDtx6(table, build.Unit, 1)
 	case dtx.DTX7:
 		return dtx.WriteDtx7(table, dtx.OptionsDtx7{Unit: build.Unit, Ring: 64,
-			Refill: build.Refill, Depth: 1})
+			Refill: build.Refill, Depth: 1, NoAdded: build.NoAdded})
 	default:
 		return dtx.WriteDtx4(table, build.Unit, 960, 0)
 	}
@@ -187,11 +187,8 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		assemble := pack.Code
-		if build.Pairs {
-			assemble = pack.PairedCode
-		}
-		code, err := assemble(file, rmac, templates)
+		code, err := pack.CodeWith(file, rmac, templates,
+			pack.Reader{Pairs: build.Pairs, NoAdded: build.NoAdded})
 		if err != nil {
 			return fmt.Errorf("no code built for %s with an assembler at %s"+
 				" and templates at %s: %w",
@@ -204,7 +201,7 @@ func run(args []string) error {
 				return err
 			}
 		}
-		fmt.Fprintf(os.Stderr, "%-24s %5d bytes\n", name, len(code))
+		fmt.Fprintf(os.Stderr, "%-32s %5d bytes\n", name, len(code))
 	}
 	return nil
 }
