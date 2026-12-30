@@ -16,7 +16,7 @@ import org.st4.St4Format;
  * appends the column table and the table's bytes. This writes those files,
  * and it is the one step rmac is needed for.
  *
- * <p>Ninety-one of them. DTX0 reads a row as one run of bytes, so its
+ * <p>115 of them. DTX0 reads a row as one run of bytes, so its
  * code does not move with the width and one file is every DTX0 table's. DTX1
  * moves a value a column, so it has one a width. DTX2 and DTX3 each have one
  * a width and a build of the decoder built into it, a unit of 1, 2 or 4 with
@@ -39,27 +39,26 @@ public final class Blobs {
      * One build of the code: a variant, the width its values are in, under
      * DTX2 to DTX7 the unit its decoder decodes at, under DTX2 and DTX3
      * whether that decoder has the copy code, and under DTX7 the bytes of a
-     * refill, 0 under every other variant, and whether two rings share a page
-     * of 256 bytes.
+     * refill, 0 under every other variant, and its reader.
      */
     public record Build(int variant, int width, int unit, boolean copies,
-            int refill, boolean pairs) {
+            int refill, Packager.Reader reader) {
 
         /** A build of DTX0 to DTX6. */
         public Build(int variant, int width, int unit, boolean copies) {
-            this(variant, width, unit, copies, 0, false);
+            this(variant, width, unit, copies, 0, Packager.Reader.PLAIN);
         }
 
         /** The file this build is in. */
         public String name() {
             return Packager.carriedName(variant, width, unit, copies, refill,
-                    pairs);
+                    reader);
         }
 
         /** The code of this build, as the repository has it. */
         public byte[] carried() {
             return Packager.carriedCode(variant, width, unit, copies, refill,
-                    pairs);
+                    reader);
         }
     }
 
@@ -86,12 +85,14 @@ public final class Blobs {
                 }
             }
         }
-        for (boolean pairs : new boolean[] {false, true}) {
-            for (int width : new int[] {1, 2, 4}) {
-                for (int unit : new int[] {1, 2}) {
-                    for (int refill : new int[] {16, 32}) {
-                        out.add(new Build(Dtx.DTX7, width, unit, false,
-                                refill, pairs));
+        for (boolean added : new boolean[] {true, false}) {
+            for (boolean pairs : new boolean[] {false, true}) {
+                for (int width : new int[] {1, 2, 4}) {
+                    for (int unit : new int[] {1, 2}) {
+                        for (int refill : new int[] {16, 32}) {
+                            out.add(new Build(Dtx.DTX7, width, unit, false,
+                                    refill, new Packager.Reader(pairs, added)));
+                        }
                     }
                 }
             }
@@ -130,7 +131,8 @@ public final class Blobs {
             case Dtx.DTX5 -> Dtx4.write5(table, build.unit(), 960, 0, 1);
             case Dtx.DTX6 -> Dtx4.write6(table, build.unit(), 1);
             case Dtx.DTX7 -> Dtx7.write(table, Dtx7.Options.DEFAULT
-                    .at(build.unit(), 64, build.refill()).withDepth(1));
+                    .at(build.unit(), 64, build.refill()).withDepth(1)
+                    .withAdded(build.reader().added()));
             default -> Dtx4.write(table, build.unit(), 960, 0);
         };
     }
@@ -176,7 +178,7 @@ public final class Blobs {
     /** The same, from the templates in {@code templates}. */
     public static byte[] code(Build build, Path rmac, String templates) {
         byte[] code = Packager.code(seed(build), rmac, templates,
-                build.pairs());
+                build.reader());
         Packager.blank(code);
         return code;
     }
@@ -242,7 +244,7 @@ public final class Blobs {
             for (Path at : into) {
                 Files.write(at.resolve(build.name()), code);
             }
-            System.err.printf("%-24s %5d bytes%n", build.name(), code.length);
+            System.err.printf("%-32s %5d bytes%n", build.name(), code.length);
         }
     }
 }

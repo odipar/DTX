@@ -24,8 +24,8 @@ public static class Help
 
     public const string Write =
               "dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]\n"
-            + "          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-extraN]\n"
-            + "          [-busyN,N,...] [-text]\n"
+            + "          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-noadded[N]]\n"
+            + "          [-extraN] [-busyN,N,...] [-text]\n"
             + "\n"
             + "Writes the table on standard input to standard output. The input is a DTX\n"
             + "file of any variant, or comma separated text; the output is a DTX file of\n"
@@ -62,6 +62,11 @@ public static class Help
             + "               ring found without -m is the one of the least price\n"
             + "               with the bytes of the state block in it (one ring a\n"
             + "               page, and the least price of the file)\n"
+            + "  -noadded[N]  DTX7: leaves the added match out of the streams, for\n"
+            + "               dtx-package -noadded and its shorter reader. With an N,\n"
+            + "               the bytes of that difference, only where the file and\n"
+            + "               its reader are smaller together (the added match where\n"
+            + "               it is the cheapest token)\n"
             + "  -extraN      DTX7: a shorter longest advance, for streams that are\n"
             + "               at most N thousandths longer, 0 to 1000 (0)\n"
             + "  -busyN,N,... DTX7: the cycles of the player in each row beside the\n"
@@ -121,7 +126,7 @@ public static class Help
             + "doc/tools.md, Write.\n";
 
     public const string Package =
-              "dtx-package [-pairs] [in.dtx...] [-aRMAC] [-s] < in.dtx > out.bin\n"
+              "dtx-package [-pairs] [-noadded] [in.dtx...] [-aRMAC] [-s] < in.dtx > out.bin\n"
             + "\n"
             + "Packages one DTX file or several as a 68000 image, on standard output:\n"
             + "the code for their variant and, under DTX1 to DTX7, their width,\n"
@@ -132,6 +137,8 @@ public static class Help
             + "  -pairs       two rings a page and a smaller state block, where every\n"
             + "               table is a DTX7 table with a ring of at most 128 bytes\n"
             + "               (one ring a page)\n"
+            + "  -noadded     a shorter reader, where every table is a DTX7 table\n"
+            + "               without an added match (the reader of every DTX7 table)\n"
             + "  -aRMAC       assembles the code with the rmac at RMAC, in place of the\n"
             + "               image the build made. The templates are read from 68k\n"
             + "               beside the caller, or from what DTX_68K names\n"
@@ -157,7 +164,7 @@ public static class Help
     public const string Blobs =
               "dtx-blobs DIR [DIR..] [-aRMAC] [-tTEMPLATES]\n"
             + "\n"
-            + "Builds the ninety-one images from the 68k/ templates with rmac and writes\n"
+            + "Builds the 115 images from the 68k/ templates with rmac and writes\n"
             + "them into each DIR: DTX0, DTX1 at each width, DTX2 and DTX3 at each width\n"
             + "and a unit of 1, 2 and 4, with the copy code and without, DTX4, DTX5 and\n"
             + "DTX6 at each width and unit, and DTX7 at each width, a unit of 1 and 2, and\n"
@@ -171,7 +178,7 @@ public static class Help
             + "Examples\n"
             + "\n"
             + "  dtx-blobs build/68k\n"
-            + "      the ninety-one images into build/68k, with the rmac on the path\n"
+            + "      the 115 images into build/68k, with the rmac on the path\n"
             + "  dtx-blobs build/68k go/image/data -a/usr/local/bin/rmac\n"
             + "      into two directories, with that rmac\n"
             + "  dtx-blobs -t/src/dtx/68k build/68k\n"

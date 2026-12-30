@@ -105,8 +105,8 @@ public static class Tools
         int depth = Dtx4.Depth, multiple = 1, refill = 0;
         var groups = new List<int[]>();
         string width = "", packer = "", copies = "";
-        bool pairs = false, toText = false;
-        int extra = 0;
+        bool pairs = false, noAdded = false, toText = false;
+        int extra = 0, shorter = 0;
         int[]? busy = null;
         foreach (string arg in args)
         {
@@ -129,6 +129,10 @@ public static class Tools
             else if (arg.StartsWith("-period", StringComparison.Ordinal)) multiple = Number(arg, 7);
             // DTX7: two rings a page. Read before -p as well.
             else if (arg == "-pairs") pairs = true;
+            // DTX7: streams for the reader without the added match
+            else if (arg == "-noadded") noAdded = true;
+            // the same where the file and its reader are smaller
+            else if (arg.StartsWith("-noadded", StringComparison.Ordinal)) shorter = Number(arg, 8);
             else if (arg.StartsWith("-p", StringComparison.Ordinal)) packer = arg[2..];
             // DTX7: the bytes of a refill, and the columns that share a slot
             else if (arg.StartsWith("-f", StringComparison.Ordinal)) refill = Number(arg);
@@ -239,6 +243,12 @@ public static class Tools
             Console.Error.WriteLine("-pairs: two rings a page go with DTX7");
             return 2;
         }
+        else if (noAdded || shorter != 0)
+        {
+            Console.Error.WriteLine("-noadded: streams without the added match"
+                    + " go with DTX7");
+            return 2;
+        }
         else if (extra != 0)
         {
             Console.Error.WriteLine($"-extra{extra}: a shorter longest advance"
@@ -269,7 +279,8 @@ public static class Tools
             Format.Dtx5 => Dtx4.Write5(table, unit, ring, cap, depth, multiple),
             Format.Dtx6 => Dtx4.Write6(table, unit, depth, multiple),
             Format.Dtx7 => Dtx7.Write(table, new Dtx7.Options(unit, ring, refill,
-                    depth, groups, pairs, extra, rows)),
+                    depth, groups, pairs, extra, rows, noAdded,
+                    shorter)),
             _ => throw new ArgumentException(
                     $"the variant is 0 to 7, not {variant}"),
         };
@@ -368,7 +379,7 @@ public static class Tools
             return 0;
         }
         string rmac = "";
-        bool defines = false, pairs = false;
+        bool defines = false, pairs = false, noAdded = false;
         var named = new List<string>();
         foreach (string arg in args)
         {
@@ -380,6 +391,7 @@ public static class Tools
             }
             else if (arg == "-s") defines = true;
             else if (arg == "-pairs") pairs = true;
+            else if (arg == "-noadded") noAdded = true;
             else if (arg.StartsWith("-", StringComparison.Ordinal))
             {
                 Console.Error.WriteLine($"dtx-package does not read {arg}");
@@ -411,21 +423,22 @@ public static class Tools
         byte[] file = files[0];
         Header header = Format.ReadHeader(file);
         pairs = pairs && Pack.Paired(files);
+        noAdded = noAdded && !Pack.Added(files);
         int[] headers = { 0 };
         byte[] image;
         if (defines)
         {
-            image = Encoding.UTF8.GetBytes(Pack.Figures(file, pairs));
+            image = Encoding.UTF8.GetBytes(Pack.Figures(file, pairs, noAdded));
         }
         else if (rmac.Length == 0)
         {
-            image = pairs ? Pack.PairedPackaged(files, out headers)
-                    : Pack.Image(files, out headers);
+            image = Pack.ImageWith(files, pairs, noAdded, out headers);
         }
         else
         {
             image = Pack.Combine(
-                    Pack.Code(file, rmac, Pack.Templates(), pairs), files,
+                    Pack.Code(file, rmac, Pack.Templates(), pairs,
+                            noAdded), files,
                     header, out headers);
         }
         Write(image);
@@ -462,7 +475,7 @@ public static class Tools
                     : Pack.AnyStateBytes(file, header);
 
     /// <summary>
-    /// The ninety-one 68000 images the packager combines from, one file a
+    /// The 115 68000 images the packager combines from, one file a
     /// build.
     ///
     /// <para>The table each is assembled from is made here rather than read:
@@ -501,15 +514,16 @@ public static class Tools
         }
         foreach (Images.Build build in Images.Builds())
         {
-            byte[] code = Pack.Code(Seed(build), rmac, templates, build.Pairs);
+            byte[] code = Pack.Code(Seed(build), rmac, templates, build.Pairs,
+                    build.NoAdded);
             Pack.Blank(code);
             string name = Images.Name(build.Variant, build.Width, build.Unit,
-                    build.Copies, build.Refill, build.Pairs);
+                    build.Copies, build.Refill, build.Pairs, build.NoAdded);
             foreach (string at in into)
             {
                 File.WriteAllBytes(Path.Combine(at, name), code);
             }
-            Console.Error.WriteLine($"{name,-24} {code.Length,5} bytes");
+            Console.Error.WriteLine($"{name,-32} {code.Length,5} bytes");
         }
         return 0;
     }
@@ -549,7 +563,7 @@ public static class Tools
             Format.Dtx5 => Dtx4.Write5(table, build.Unit, 960, 0, 1),
             Format.Dtx6 => Dtx4.Write6(table, build.Unit, 1),
             Format.Dtx7 => Dtx7.Write(table, new Dtx7.Options(build.Unit, 64,
-                    build.Refill, 1)),
+                    build.Refill, 1, NoAdded: build.NoAdded)),
             _ => Dtx4.Write(table, build.Unit, 960, 0),
         };
     }

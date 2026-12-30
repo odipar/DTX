@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import org.maat.RowDecoder;
 import org.maat.RowFile;
 
 /**
@@ -393,15 +394,15 @@ public final class Packager {
      *     where no period meets every rule of doc/abi.md 4
      */
     public static String table(byte[] file) {
-        return table(file, false);
+        return table(file, Reader.PLAIN);
     }
 
     /**
-     * The same, with {@code pairs} for a DTX7 reader of two rings a page. The
-     * template defines MAAT_STRIDE of 256 where the figures do not define
-     * one.
+     * The same, for this DTX7 reader. The template defines MAAT_STRIDE of 256
+     * and MAAT_ADDED of 1 where the figures do not define them.
      */
-    static String table(byte[] file, boolean pairs) {
+    static String table(byte[] file, Reader reader) {
+        boolean pairs = reader.pairs();
         Dtx.Header header = Dtx.header(file);
         int variant = header.variant();
         if (variant != Dtx.DTX0 && variant != Dtx.DTX1 && !packs(variant)) {
@@ -449,6 +450,9 @@ public final class Packager {
                 out.append(equ("MAAT_REFILL", packed.refill()));
                 if (pairs) {
                     out.append(equ("MAAT_STRIDE", RowFile.PAIR_MOST));
+                }
+                if (!reader.added()) {
+                    out.append(equ("MAAT_ADDED", 0));
                 }
             }
         } else if (packs(variant)) {
@@ -533,14 +537,13 @@ public final class Packager {
      */
     public static String carriedName(int variant, int width, int unit,
             boolean copies) {
-        return carriedName(variant, width, unit, copies, 0, false);
+        return carriedName(variant, width, unit, copies, 0, Reader.PLAIN);
     }
 
     /** The same, of a build for a refill of {@code refill} bytes, 0 under
-     *  every variant but DTX7, and under DTX7 with {@code pairs} of two rings
-     *  a page. */
+     *  every variant but DTX7, and under DTX7 with this reader. */
     public static String carriedName(int variant, int width, int unit,
-            boolean copies, int refill, boolean pairs) {
+            boolean copies, int refill, Reader reader) {
         if (variant == Dtx.DTX0) {
             // DTX0 reads a row as one run of bytes, and the move that run
             // needs comes from the row's bytes: its code does not move with
@@ -551,7 +554,8 @@ public final class Packager {
                 ? "DTX" + variant + "-w" + width + "-k" + unit
                         + (copies ? "-copies" : "")
                         + (refill > 0 ? "-f" + refill : "")
-                        + (pairs ? "-pairs" : "") + ".bin"
+                        + (reader.pairs() ? "-pairs" : "")
+                        + (reader.added() ? "" : "-noadded") + ".bin"
                 : "DTX1-w" + width + ".bin";
     }
 
@@ -562,15 +566,14 @@ public final class Packager {
      */
     public static byte[] carriedCode(int variant, int width, int unit,
             boolean copies) {
-        return carriedCode(variant, width, unit, copies, 0, false);
+        return carriedCode(variant, width, unit, copies, 0, Reader.PLAIN);
     }
 
     /** The same, of a build for a refill of {@code refill} bytes, 0 under
-     *  every variant but DTX7, and under DTX7 with {@code pairs} of two rings
-     *  a page. */
+     *  every variant but DTX7, and under DTX7 with this reader. */
     public static byte[] carriedCode(int variant, int width, int unit,
-            boolean copies, int refill, boolean pairs) {
-        String name = carriedName(variant, width, unit, copies, refill, pairs);
+            boolean copies, int refill, Reader reader) {
+        String name = carriedName(variant, width, unit, copies, refill, reader);
         try (InputStream in =
                      Packager.class.getResourceAsStream(CARRIED + name)) {
             if (in == null) {
@@ -616,23 +619,23 @@ public final class Packager {
      * @throws IllegalStateException where rmac fails
      */
     static byte[] code(byte[] file, Path rmac) {
-        return code(file, rmac, carried(), false);
+        return code(file, rmac, carried(), Reader.PLAIN);
     }
 
     /**
      * The same, from the templates in {@code templates} rather than from
-     * where {@code DTX_68K} puts them, and with {@code pairs} the reader of
-     * two rings a page, for a DTX7 table. A tool run from outside this
+     * where {@code DTX_68K} puts them, and of this reader, for a DTX7 table.
+     * It does not read the streams of the table. A tool run from outside this
      * repository does not have a directory to resolve a relative one against.
      */
     static byte[] code(byte[] file, Path rmac, String templates,
-            boolean pairs) {
+            Reader reader) {
         try {
             Path work = Files.createTempDirectory("dtx68");
             try {
                 Path defines = work.resolve("DTX_table.i");
                 Path out = work.resolve("image.bin");
-                Files.writeString(defines, table(file, pairs));
+                Files.writeString(defines, table(file, reader));
                 Process run = new ProcessBuilder(rmac.toString(), "-m68000",
                         "-fr", "+o3", "-i" + work, "-i" + templates,
                         "-o", out.toString(),
@@ -855,7 +858,7 @@ public final class Packager {
     /**
      * The image, combined from the code in this repository.
      *
-     * <p>The file defines which of the ninety-one it needs: the variant,
+     * <p>The file defines which of the 115 it needs: the variant,
      * the width every value is written in, under DTX2 to DTX7 the unit its
      * columns are packed at, under DTX2 and DTX3 whether they contain copies
      * from the literal stream (R5.10, R8.7), and under DTX7 the bytes of a
@@ -878,7 +881,65 @@ public final class Packager {
      * and the ring once.
      */
     public static Packaged packaged(List<byte[]> files) {
-        return packaged(files, false);
+        return assembledFrom(files, Reader.PLAIN);
+    }
+
+    /**
+     * A choice of DTX7 reader, for an image whose reader plays its tables
+     * alone. Every other variant has one reader, and the choice is without
+     * effect.
+     *
+     * @param pairs the reader of two rings a page, for tables with an
+     *     {@code N} of at most 128
+     * @param added the reader with the added match (SPEC.md 2.8). The one
+     *     without it is 280 to 528 bytes shorter, for tables without that
+     *     token
+     */
+    public record Reader(boolean pairs, boolean added) {
+
+        /** One ring a page and every token: it plays every DTX7 table. */
+        public static final Reader PLAIN = new Reader(false, true);
+    }
+
+    /**
+     * The same, with the reader of this choice: each part of it applies where
+     * every table is a DTX7 table that such a reader plays.
+     */
+    public static Packaged packaged(List<byte[]> files, Reader reader) {
+        return assembledFrom(files, playing(files, reader));
+    }
+
+    /** The parts of this choice that play each of these tables. */
+    private static Reader playing(List<byte[]> files, Reader reader) {
+        return new Reader(reader.pairs() && paired(files),
+                reader.added() || added(files));
+    }
+
+    /**
+     * How many bytes the code of a DTX7 reader is shorter without the added
+     * match, at this unit and refill and one ring a page. With two rings a
+     * page it is up to 8 bytes more.
+     */
+    public static int shorter(int unit, int refill) {
+        return carriedCode(Dtx.DTX7, 1, unit, false, refill, Reader.PLAIN).length
+                - carriedCode(Dtx.DTX7, 1, unit, false, refill,
+                        new Reader(false, false)).length;
+    }
+
+    /**
+     * Whether a table needs the reader with the added match: it is of another
+     * variant than DTX7, or a stream of it has that token. It decodes the
+     * tables.
+     */
+    public static boolean added(List<byte[]> files) {
+        for (byte[] file : files) {
+            Dtx.Header header = Dtx.header(file);
+            if (header.variant() != Dtx.DTX7
+                    || RowDecoder.added(Dtx7.payload(file, header).rows())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -895,7 +956,7 @@ public final class Packager {
      * otherwise that of {@link #packaged(List)}.
      */
     public static Packaged pairedPackaged(List<byte[]> files) {
-        return packaged(files, paired(files));
+        return packaged(files, new Reader(true, true));
     }
 
     /** Whether a reader of two rings a page plays each of these tables. */
@@ -910,7 +971,7 @@ public final class Packager {
         return true;
     }
 
-    private static Packaged packaged(List<byte[]> files, boolean pairs) {
+    private static Packaged assembledFrom(List<byte[]> files, Reader reader) {
         if (files.isEmpty()) {
             throw new IllegalArgumentException("no table: an image contains"
                     + " one at least");
@@ -930,7 +991,7 @@ public final class Packager {
             }
         }
         return combine(carriedCode(header.variant(), header.width(),
-                given.unit(), copies, given.refill(), pairs), files, copies);
+                given.unit(), copies, given.refill(), reader), files, copies);
     }
 
     /**
@@ -961,6 +1022,7 @@ public final class Packager {
         String rmac = null;
         boolean defines = false;
         boolean pairs = false;
+        boolean added = true;
         List<String> named = new ArrayList<>();
         for (String arg : args) {
             if (arg.startsWith("-a") && arg.length() > 2) {
@@ -969,6 +1031,8 @@ public final class Packager {
                 defines = true;
             } else if (arg.equals("-pairs")) {
                 pairs = true;
+            } else if (arg.equals("-noadded")) {
+                added = false;
             } else if (arg.startsWith("-")) {
                 System.err.println("dtx-package does not read " + arg);
                 System.exit(2);
@@ -996,19 +1060,20 @@ public final class Packager {
         }
         byte[] file = files.get(0);
         Dtx.Header header = Dtx.header(file);
-        pairs = pairs && paired(files);
+        Reader reader = playing(files, new Reader(pairs, added));
+        pairs = reader.pairs();
         int[] headers = {0};
         byte[] image;
         if (defines) {
-            image = table(file, pairs)
+            image = table(file, reader)
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8);
         } else if (rmac == null) {
-            Packaged made = packaged(files, pairs);
+            Packaged made = assembledFrom(files, reader);
             headers = made.headers();
             image = made.image();
         } else {
             Packaged made = combine(code(file, Path.of(rmac), carried(),
-                    pairs), files);
+                    reader), files);
             headers = made.headers();
             image = made.image();
         }

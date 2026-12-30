@@ -533,7 +533,7 @@ func boolAsInt(of bool) int {
 
 // Image returns the image for this table, from the code this build contains.
 //
-// The file defines which of the ninety-one it needs: the variant, the
+// The file defines which of the 115 it needs: the variant, the
 // width every value is written in, under DTX2 to DTX7 the unit its columns
 // are packed at, under DTX2 and DTX3 whether they contain copies from the
 // literal stream (R5.10, R8.7), and under DTX7 the bytes of a refill. No word
@@ -550,7 +550,70 @@ func Image(file []byte) ([]byte, error) {
 // period and the ring once. Under DTX3 the code has the copy code where any
 // table has copies.
 func Images(files [][]byte) ([]byte, []int, error) {
-	return imagesOf(files, false)
+	return imagesOf(files, Reader{})
+}
+
+// Reader is a choice of DTX7 reader, for an image whose reader plays its
+// tables alone. Every other variant has one reader, and the choice is without
+// effect.
+//
+// Pairs is the reader of two rings a page, for tables with an N of at most
+// 128. NoAdded is the reader without the added match (SPEC.md 2.8), which is
+// 280 to 528 bytes shorter, for tables without that token.
+type Reader struct {
+	Pairs, NoAdded bool
+}
+
+// ImagesWith returns what Images does, with the reader of this choice: each
+// part of it applies where every table is a DTX7 table that such a reader
+// plays.
+func ImagesWith(files [][]byte, reader Reader) ([]byte, []int, error) {
+	reader.Pairs = reader.Pairs && paired(files)
+	if reader.NoAdded {
+		added, err := Added(files)
+		if err != nil {
+			return nil, nil, err
+		}
+		reader.NoAdded = !added
+	}
+	return imagesOf(files, reader)
+}
+
+// Shorter returns how many bytes the code of a DTX7 reader is shorter without
+// the added match, at this unit and refill and one ring a page. With two rings
+// a page it is up to 8 bytes more.
+func Shorter(unit, refill int) (int, error) {
+	build := image.Build{Variant: dtx.DTX7, Width: 1, Unit: unit, Refill: refill}
+	long, err := build.Code()
+	if err != nil {
+		return 0, err
+	}
+	build.NoAdded = true
+	short, err := build.Code()
+	return len(long) - len(short), err
+}
+
+// Added reports whether a table needs the reader with the added match: it is
+// of another variant than DTX7, or a stream of it has that token. It decodes
+// the tables.
+func Added(files [][]byte) (bool, error) {
+	for _, file := range files {
+		header, err := dtx.ReadHeader(file)
+		if err != nil {
+			return false, err
+		}
+		if header.Variant != dtx.DTX7 {
+			return true, nil
+		}
+		payload, err := dtx.ReadPayload7(file, header)
+		if err != nil {
+			return false, err
+		}
+		if added, err := payload.Rows.Added(); added || err != nil {
+			return added, err
+		}
+	}
+	return false, nil
 }
 
 // PairedImage returns the image of two rings a page for this table, where it
@@ -564,7 +627,7 @@ func PairedImage(file []byte) ([]byte, error) {
 // and where each table's header is in it, where every one is a DTX7 table with
 // an N of at most 128. Otherwise it returns what Images returns.
 func PairedImages(files [][]byte) ([]byte, []int, error) {
-	return imagesOf(files, paired(files))
+	return ImagesWith(files, Reader{Pairs: true})
 }
 
 // paired reports whether a reader of two rings a page plays each of these
@@ -583,8 +646,8 @@ func paired(files [][]byte) bool {
 	return true
 }
 
-// imagesOf is Images, and with pairs the image of two rings a page.
-func imagesOf(files [][]byte, pairs bool) ([]byte, []int, error) {
+// imagesOf is Images with a reader that plays the tables.
+func imagesOf(files [][]byte, reader Reader) ([]byte, []int, error) {
 	if len(files) == 0 {
 		return nil, nil, fmt.Errorf("no table: an image contains one at least")
 	}
@@ -613,7 +676,7 @@ func imagesOf(files [][]byte, pairs bool) ([]byte, []int, error) {
 	}
 	code, err := image.Build{Variant: header.Variant, Width: header.Width,
 		Unit: given.Unit, Copies: copies, Refill: given.Refill,
-		Pairs: pairs}.Code()
+		Pairs: reader.Pairs, NoAdded: reader.NoAdded}.Code()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -636,12 +699,20 @@ func equ(name string, value int) string {
 // and the unit, under DTX2 and DTX3 the copy code, and under DTX7 the refill
 // (doc/tools.md).
 func Figures(file []byte) (string, error) {
-	return figures(file, dtx.StrideDtx7)
+	return figures(file, Reader{})
 }
 
-// figures is Figures for a reader of this stride under DTX7. The template
-// defines MAAT_STRIDE of 256 where the figures do not define one.
-func figures(file []byte, stride int) (string, error) {
+// stride is the bytes from one ring to the next.
+func (r Reader) stride() int {
+	if r.Pairs {
+		return maat.RowPairMost
+	}
+	return dtx.StrideDtx7
+}
+
+// figures is Figures for this reader under DTX7. The template defines
+// MAAT_STRIDE of 256 and MAAT_ADDED of 1 where the figures do not define them.
+func figures(file []byte, reader Reader) (string, error) {
 	header, err := dtx.ReadHeader(file)
 	if err != nil {
 		return "", err
@@ -659,7 +730,7 @@ func figures(file []byte, stride int) (string, error) {
 		if period, err = Period(header, given); err != nil {
 			return "", err
 		}
-		if state, err = stateBytes(header, given, stride); err != nil {
+		if state, err = stateBytes(header, given, reader.stride()); err != nil {
 			return "", err
 		}
 	}
@@ -686,8 +757,11 @@ func figures(file []byte, stride int) (string, error) {
 		out.WriteString(equ("MAAT_UNIT", given.Unit))
 		if variant == dtx.DTX7 {
 			out.WriteString(equ("MAAT_REFILL", given.Refill))
-			if stride != dtx.StrideDtx7 {
-				out.WriteString(equ("MAAT_STRIDE", stride))
+			if reader.Pairs {
+				out.WriteString(equ("MAAT_STRIDE", maat.RowPairMost))
+			}
+			if reader.NoAdded {
+				out.WriteString(equ("MAAT_ADDED", 0))
 			}
 		}
 	} else if Packs(variant) {
@@ -731,21 +805,22 @@ func Templates() string {
 // does not have a directory to resolve a relative one against, so the
 // caller names it rather than reading Templates.
 func Code(file []byte, rmac, templates string) ([]byte, error) {
-	return assembled(file, rmac, templates, dtx.StrideDtx7)
+	return CodeWith(file, rmac, templates, Reader{})
 }
 
 // PairedCode is Code of the reader of two rings a page, for a DTX7 table.
 func PairedCode(file []byte, rmac, templates string) ([]byte, error) {
-	return assembled(file, rmac, templates, maat.RowPairMost)
+	return CodeWith(file, rmac, templates, Reader{Pairs: true})
 }
 
-// assembled is Code, under DTX7 of a reader of this stride.
-func assembled(file []byte, rmac, templates string, stride int) ([]byte, error) {
+// CodeWith is Code of a DTX7 reader of this choice. It does not read the
+// streams of the table.
+func CodeWith(file []byte, rmac, templates string, reader Reader) ([]byte, error) {
 	header, err := dtx.ReadHeader(file)
 	if err != nil {
 		return nil, err
 	}
-	defines, err := figures(file, stride)
+	defines, err := figures(file, reader)
 	if err != nil {
 		return nil, err
 	}

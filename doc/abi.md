@@ -59,6 +59,8 @@ In this order, from the image's first byte:
 | .. | 1024, 746 or 750 | under DTX6, MAAT's decoder of the jump form at `k`, with `DTX_resume` behind it |
 | .. | 1880 or 1524, and 2296 or 1782 where a refill is 32 bytes | under DTX7 with one ring a page, MAAT's reader of format version 5 at `k` of 1 or 2, one size at every width |
 | .. | 1940 or 1582, and 2356 or 1840 where a refill is 32 bytes | under DTX7 with two rings a page, the same reader at a stride of 128 |
+| .. | 1506 or 1246, and 1778 or 1406 where a refill is 32 bytes | under DTX7 with one ring a page and without the added match, for tables without that token |
+| .. | 1558 or 1296, and 1830 or 1456 where a refill is 32 bytes | under DTX7 with two rings a page and without the added match |
 | .. | .. | the tables, the pair below repeated one a table |
 
 One table, in this order:
@@ -711,16 +713,19 @@ being one run of bytes. DTX1 assembles to one a width, three in all. DTX2
 and DTX3 each assemble to one a width a decoder, `k` of 1, 2 or 4 with the
 copy code and without: eighteen each. DTX4, DTX5 and DTX6 each assemble to
 one a width a `k`, nine each. DTX7 assembles to one a width, a `k` of 1 or 2,
-a refill of 16 or 32 bytes, and one ring a page or two, twenty-four.
-Ninety-one in all. `StabilityTest` builds the thirty-six of DTX2 and DTX3 and
-checks that no two are the same bytes.
+a refill of 16 or 32 bytes, one ring a page or two, and with the added match
+or without it, forty-eight. 115 in all. `StabilityTest` builds the thirty-six
+of DTX2 and DTX3 and checks that no two are the same bytes.
 
 Which a table needs is its width, in the header at +14, under DTX2 to DTX7
 `k`, under DTX2 and DTX3 the copies flag, and under DTX7 the bytes of a
 refill, the three in the payload (SPEC.md 2.3 to 2.8). The payload does not
 define the rings a page: a caller of the packager selects two (tools.md,
 Package), and the packager uses that build where every table of the image has
-an `N` of at most 128, and the build of one ring a page otherwise.
+an `N` of at most 128, and the build of one ring a page otherwise. A caller
+selects the build without the added match in the same way: the packager
+decodes the streams of every table, and uses that build where none has the
+token.
 
 At package time the packager checks what no call checks: the header against
 R6, so an `R` at or above 2147483648 fails R6.1 and no row number reads as

@@ -37,6 +37,9 @@ TWO RINGS A PAGE. A table of DTX7 with a ring of at most 128 bytes, or with
 the ring the writer finds, is packed again with -pairs and read in the image
 of two rings a page, with every check above.
 
+THE SHORTER READER. Some tables of DTX7 are packed again with -noadded and
+read in the image without the added match, with one ring a page and with two.
+
 THE ORDER OF THE SLOTS. A file may number its slots in any order (SPEC.md 2.4
 to 2.8), and the writers number them in the order of the columns. The rig
 makes files of DTX3 to DTX7 with other orders and reads them.
@@ -218,7 +221,8 @@ def run(argv, stdin=None):
 
 def write_table(csv, variant, width=None, repeat=None, unit=1, ring=960,
                 copies=False, cap=0, depth=None, multiple=1, refill=0,
-                groups="", pairs=False, order=(), extra=0, busy=()):
+                groups="", pairs=False, order=(), extra=0, busy=(),
+                added=True):
     """A .dtx file of `csv`, through the Java writer. Under DTX3 to DTX6
     `multiple` is the period multiple: P is the smallest period of at least
     it times C (abi.md 4). Under DTX7 `pairs` packs for two rings a page,
@@ -226,7 +230,8 @@ def write_table(csv, variant, width=None, repeat=None, unit=1, ring=960,
     that share a slot, and a refill or a ring of 0 is the writer's. `extra`
     is the thousandths a shorter longest advance may add, and `busy` the
     cycles of the player in each row. `order` is the live columns in the
-    order of their slots, and without it the writer numbers them."""
+    order of their slots, and without it the writer numbers them. Without
+    `added` the streams do not have the added match."""
     if order:
         return in_order(order, csv, groups, lambda csv, groups: write_table(
             csv, variant, width, repeat, unit, ring, copies, cap, depth,
@@ -248,6 +253,8 @@ def write_table(csv, variant, width=None, repeat=None, unit=1, ring=960,
         argv.append("-g" + groups)
     if pairs:
         argv.append("-pairs")
+    if not added:
+        argv.append("-noadded")
     if extra:
         argv.append("-extra%d" % extra)
     if busy:
@@ -332,17 +339,16 @@ def package(blob):
     return image, at
 
 
-def paired(*blobs):
-    """The image of two rings a page the packager makes of these tables,
-    without the labels of its code: the rig does not count the refills of a
-    DTX7 reader."""
+def paired(*blobs, flags=("-pairs",)):
+    """The image of two rings a page the packager makes of these tables, or
+    the one of `flags`, without the labels of its code: the rig does not count
+    the refills of a DTX7 reader."""
     with tempfile.TemporaryDirectory(prefix="dtx68") as work:
         names = [os.path.join(work, "t%d.dtx" % i) for i in range(len(blobs))]
         for name, blob in zip(names, blobs):
             with open(name, "wb") as f:
                 f.write(blob)
-        return run(JAVA + ["org.dtx.Packager", "-pairs"]
-                   + names)
+        return run(JAVA + ["org.dtx.Packager"] + list(flags) + names)
 
 
 def stride_in(image):
@@ -726,22 +732,23 @@ def again_paired(play, *args, **keywords):
 
 def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
           cap=0, depth=None, nests=False, multiple=1, refill=0, groups="",
-          pairs=False, order=(), extra=0, busy=()):
+          pairs=False, order=(), extra=0, busy=(), added=True):
     """Every call of one image against the rows of the text. Under DTX5
     to DTX7 `nests` requires a slot to open two calls at once at least, so
     the table reaches the stacks. A DTX7 table at a ring of at most 128
     bytes, or at the writer's, is packed and read a second time with `pairs`:
     with two rings a page. `order` is the live columns in the order of their
     slots, where that is not the writer's. `extra` and `busy` are those of
-    write_table."""
+    write_table. Without `added` the table is read in the image without the
+    added match."""
     if variant == 7 and ring <= 128 and not pairs:
         again_paired(check, name, csv, 7, width, repeat, unit, ring,
                      depth=depth, nests=nests, refill=refill, groups=groups,
-                     order=order, extra=extra, busy=busy)
+                     order=order, extra=extra, busy=busy, added=added)
     blob = write_table(csv, variant, width, repeat, unit, ring, cap=cap,
                        depth=depth, multiple=multiple, refill=refill,
                        groups=groups, pairs=pairs, order=order, extra=extra,
-                       busy=busy)
+                       busy=busy, added=added)
     if variant >= 2:
         # The table is the same under every variant (R1.3), so what a row
         # is, is read out of the plain file, by the reader in this rig.
@@ -751,6 +758,11 @@ def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
     else:
         kind, rows, columns, rr, width, _, row_bytes, want = read_dtx(blob)
     image = paired(blob) if pairs else package(blob)[0]
+    if not added:
+        long = len(image)
+        image = paired(blob, flags=["-noadded"] + ["-pairs"] * pairs)
+        assert long - len(image) in (280, 284, 376, 384, 520, 528), \
+            "the image is %d bytes shorter" % (long - len(image))
 
     # the format block, doc/abi.md 1, behind the four slots
     fmt = image[16:16 + 28]
@@ -2379,6 +2391,12 @@ def checks():
                partial(check, name, csv, 7, width, repeat, unit, ring,
                        depth=depth, nests=nests, refill=refill,
                        groups=groups))
+    for (name, csv, width, repeat, unit, ring, refill, groups, depth,
+         nests) in ROWS7:
+        yield ("DTX7, the reader without the added match", name,
+               partial(check, name, csv, 7, width, repeat, unit, ring,
+                       depth=depth, refill=refill, groups=groups,
+                       added=False))
     for one in SHORT7:
         yield ("DTX7, packed for a short longest row", one[0],
                partial(shorter, *one))

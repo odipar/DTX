@@ -173,6 +173,8 @@ final class WriteTest {
                 {"-v5", "-g0+1", "-g: groups go with DTX7"},
                 {"-v5", "-pairs", "-pairs: two rings a page go with DTX7"},
                 {"-text", "-pairs", "-pairs: two rings a page go with DTX7"},
+                {"-v5", "-noadded", "-noadded: streams without the added match"
+                        + " go with DTX7"},
                 {"-v5", "-extra5", "-extra5: a shorter longest advance goes"
                         + " with DTX7"},
                 {"-text", "-busy5", "-busy: the cycles of the player go with"
@@ -216,8 +218,8 @@ final class WriteTest {
         }
     }
 
-    /** {@code -extra} and {@code -busy} are options of the writer, the
-     *  numbers of {@code -busy} over again from the first. */
+    /** {@code -extra}, {@code -busy} and {@code -noadded} are options of the
+     *  writer, the numbers of {@code -busy} over again from the first. */
     @Test
     void theCyclesOfThePlayerReachTheWriterOfDtx7(@TempDir Path work)
             throws IOException {
@@ -226,6 +228,10 @@ final class WriteTest {
         Path out = work.resolve("t.dtx");
         int[] busy = new int[256];
         java.util.Arrays.setAll(busy, r -> new int[] {900, 0, 1400}[r % 3]);
+        write(text, out, "-v7", "-noadded");
+        assertArrayEquals(Dtx7.write(Csv.table(Rig.numbers(256, 5), 1),
+                Dtx7.Options.DEFAULT.withAdded(false)),
+                Files.readAllBytes(out));
         write(text, out, "-v7", "-extra20", "-busy900,0,1400");
         assertArrayEquals(Dtx7.write(Csv.table(Rig.numbers(256, 5), 1),
                 Dtx7.Options.DEFAULT.withExtra(20, busy)),

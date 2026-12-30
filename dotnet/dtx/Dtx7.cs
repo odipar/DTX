@@ -61,10 +61,16 @@ public static class Dtx7
     /// player in each row beside the advance to it, or null. With it the
     /// packer selects the order of the slots too, so that a long refill is in
     /// a row with few other cycles.</para>
+    ///
+    /// <para>NoAdded leaves the added match out of the streams, for the
+    /// shorter reader of Pack.ImageWith. Shorter is the bytes of that
+    /// difference: the added match is then left out where the file and its
+    /// image are smaller together, with the bytes of the state block.</para>
     /// </summary>
     public sealed record Options(int Unit = 1, int Ring = 0, int Refill = 0,
             int Depth = Dtx4.Depth, IReadOnlyList<int[]>? Groups = null,
-            bool Pairs = false, int Extra = 0, int[]? Busy = null);
+            bool Pairs = false, int Extra = 0, int[]? Busy = null,
+            bool NoAdded = false, int Shorter = 0);
 
     /// <summary>A slot of a table: its columns, the values its stream has,
     /// and a group's value table.</summary>
@@ -117,7 +123,7 @@ public static class Dtx7
                 new RowPacker.Options(Unit: unit, Ring: o.Ring, Refill: refill,
                         Loop: loop < 0 ? -1 : loop * unit, Depth: o.Depth,
                         Pairs: o.Pairs, Extra: o.Extra, Busy: o.Busy,
-                        Width: width));
+                        Width: width, NoAdded: o.NoAdded, Shorter: o.Shorter));
         byte[] file = packed.File;
         slots = packed.Order.Select(j => slots[j]).ToList();
 

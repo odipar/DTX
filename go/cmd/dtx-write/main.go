@@ -5,8 +5,8 @@
 // doc/tools.md defines the tool.
 //
 //	dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-//	          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-extraN]
-//	          [-busyN,N,...] [-text]
+//	          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-noadded[N]]
+//	          [-extraN] [-busyN,N,...] [-text]
 package main
 
 import (
@@ -27,8 +27,8 @@ import (
 // parentheses, examples, and the section of doc/tools.md that describes the
 // tool. The Java and C# trees print the same text.
 const help = `dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-extraN]
-          [-busyN,N,...] [-text]
+          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-noadded[N]]
+          [-extraN] [-busyN,N,...] [-text]
 
 Writes the table on standard input to standard output. The input is a DTX
 file of any variant, or comma separated text; the output is a DTX file of
@@ -65,6 +65,11 @@ variant V, or comma separated text under -text.
                ring found without -m is the one of the least price
                with the bytes of the state block in it (one ring a
                page, and the least price of the file)
+  -noadded[N]  DTX7: leaves the added match out of the streams, for
+               dtx-package -noadded and its shorter reader. With an N,
+               the bytes of that difference, only where the file and
+               its reader are smaller together (the added match where
+               it is the cheapest token)
   -extraN      DTX7: a shorter longest advance, for streams that are
                at most N thousandths longer, 0 to 1000 (0)
   -busyN,N,... DTX7: the cycles of the player in each row beside the
@@ -155,7 +160,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	width, packer, copies := "", "", ""
 	cap, depth, multiple, refill := 0, dtx.DepthDtx5, 1, 0
 	var groups [][]int
-	pairs, toText := false, false
+	pairs, noAdded, toText, shorter := false, false, false, 0
 	extra, busy := 0, []int(nil)
 	for _, arg := range args {
 		var err error
@@ -190,6 +195,12 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		case arg == "-pairs":
 			// DTX7: two rings a page. Read before -p as well.
 			pairs = true
+		case arg == "-noadded":
+			// DTX7: streams for the reader without the added match
+			noAdded = true
+		case strings.HasPrefix(arg, "-noadded"):
+			// DTX7: the same where the file and its reader are smaller
+			shorter, err = strconv.Atoi(arg[8:])
 		case strings.HasPrefix(arg, "-p"):
 			packer = arg[2:]
 		case strings.HasPrefix(arg, "-f"):
@@ -300,6 +311,8 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		return misuse("-g: groups go with DTX7")
 	} else if pairs {
 		return misuse("-pairs: two rings a page go with DTX7")
+	} else if noAdded || shorter != 0 {
+		return misuse("-noadded: streams without the added match go with DTX7")
 	} else if extra != 0 {
 		return misuse(fmt.Sprintf("-extra%d: a shorter longest advance goes"+
 			" with DTX7", extra))
@@ -356,7 +369,8 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		case dtx.DTX7:
 			written, err = dtx.WriteDtx7(table, dtx.OptionsDtx7{Unit: unit,
 				Ring: ring, Refill: refill, Depth: depth, Groups: groups,
-				Pairs: pairs, Extra: extra, Busy: busy})
+				Pairs: pairs, Extra: extra, Busy: busy, NoAdded: noAdded,
+				Shorter: shorter})
 		default:
 			return fmt.Errorf("the variant is 0 to 7, not %d", variant)
 		}

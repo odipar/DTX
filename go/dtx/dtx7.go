@@ -53,6 +53,11 @@ const (
 // beside the advance to it, or nil. With it the packer selects the order of the
 // slots too, so that a long refill is in a row with few other cycles.
 //
+// NoAdded leaves the added match out of the streams, for the reader without
+// it, which is shorter: that of pack.ImagesWith. Shorter is the bytes of that
+// difference, pack.Shorter: the added match is then left out where the file and
+// its image are smaller together, with the bytes of the state block.
+//
 // Pack packs the slots in place of maat.PackRows, or is nil: a caller can
 // divide the work over several programs. It leaves the slots as they are, and
 // WriteDtx7 reads its file back. A result without an Order has the slots in
@@ -63,6 +68,8 @@ type OptionsDtx7 struct {
 	Pairs                     bool  `json:",omitempty"`
 	Extra                     int   `json:",omitempty"`
 	Busy                      []int `json:",omitempty"`
+	NoAdded                   bool  `json:",omitempty"`
+	Shorter                   int   `json:",omitempty"`
 
 	Pack func(slots [][]byte, o maat.RowOptions) (maat.RowResult, error) `json:"-"`
 }
@@ -124,6 +131,7 @@ func WriteDtx7(t *Table, o OptionsDtx7) ([]byte, error) {
 	options.Unit, options.Ring, options.Refill = o.Unit, o.Ring, refill
 	options.Depth, options.Pairs = o.Depth, o.Pairs
 	options.Extra, options.Busy, options.Width = o.Extra, o.Busy, width
+	options.NoAdded, options.Shorter = o.NoAdded, o.Shorter
 	if loop >= 0 {
 		options.Loop = loop * o.Unit
 	}

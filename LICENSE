@@ -44,7 +44,7 @@ Attribution
   specified at https://github.com/odipar/MAAT and Copyright (c) 2026
   Robbert van Dalen.
 * src/main/java/org/maat and dotnet/maat are carried copies of that
-  repository's Java and C# trees, at odipar/MAAT@cc79ca3, release go/v0.5.7,
+  repository's Java and C# trees, at odipar/MAAT@b0881e7, release go/v0.5.8,
   and not edited here, so a DTX4 to DTX7 file is written with no packer
   beside this one. The Go tools have the Go module of the same release in
   them. MAAT's license puts its packer under the BSD 3-Clause License, whose

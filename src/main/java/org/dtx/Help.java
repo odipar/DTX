@@ -39,8 +39,8 @@ final class Help {
 
     static final String WRITE = """
             dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-                      [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-extraN]
-                      [-busyN,N,...] [-text]
+                      [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-noadded[N]]
+                      [-extraN] [-busyN,N,...] [-text]
 
             Writes the table on standard input to standard output. The input is a DTX
             file of any variant, or comma separated text; the output is a DTX file of
@@ -77,6 +77,11 @@ final class Help {
                            ring found without -m is the one of the least price
                            with the bytes of the state block in it (one ring a
                            page, and the least price of the file)
+              -noadded[N]  DTX7: leaves the added match out of the streams, for
+                           dtx-package -noadded and its shorter reader. With an N,
+                           the bytes of that difference, only where the file and
+                           its reader are smaller together (the added match where
+                           it is the cheapest token)
               -extraN      DTX7: a shorter longest advance, for streams that are
                            at most N thousandths longer, 0 to 1000 (0)
               -busyN,N,... DTX7: the cycles of the player in each row beside the
@@ -137,7 +142,7 @@ final class Help {
             """;
 
     static final String PACKAGE = """
-            dtx-package [-pairs] [in.dtx...] [-aRMAC] [-s] < in.dtx > out.bin
+            dtx-package [-pairs] [-noadded] [in.dtx...] [-aRMAC] [-s] < in.dtx > out.bin
 
             Packages one DTX file or several as a 68000 image, on standard output:
             the code for their variant and, under DTX1 to DTX7, their width,
@@ -148,6 +153,8 @@ final class Help {
               -pairs       two rings a page and a smaller state block, where every
                            table is a DTX7 table with a ring of at most 128 bytes
                            (one ring a page)
+              -noadded     a shorter reader, where every table is a DTX7 table
+                           without an added match (the reader of every DTX7 table)
               -aRMAC       assembles the code with the rmac at RMAC, in place of the
                            image the build made. The templates are read from 68k
                            beside the caller, or from what DTX_68K names
@@ -174,7 +181,7 @@ final class Help {
     static final String BLOBS = """
             dtx-blobs DIR [DIR..] [-aRMAC] [-tTEMPLATES]
 
-            Builds the ninety-one images from the 68k/ templates with rmac and writes
+            Builds the 115 images from the 68k/ templates with rmac and writes
             them into each DIR: DTX0, DTX1 at each width, DTX2 and DTX3 at each width
             and a unit of 1, 2 and 4, with the copy code and without, DTX4, DTX5 and
             DTX6 at each width and unit, and DTX7 at each width, a unit of 1 and 2, and
@@ -188,7 +195,7 @@ final class Help {
             Examples
 
               dtx-blobs build/68k
-                  the ninety-one images into build/68k, with the rmac on the path
+                  the 115 images into build/68k, with the rmac on the path
               dtx-blobs build/68k go/image/data -a/usr/local/bin/rmac
                   into two directories, with that rmac
               dtx-blobs -t/src/dtx/68k build/68k

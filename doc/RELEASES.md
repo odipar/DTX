@@ -10,14 +10,15 @@ below it.
 
 - one zip a platform, over six: Windows, macOS and Linux, each on x64 and
   arm64. A zip contains the three tools as executables, and each executable
-  contains the ninety-one 68000 images, so a caller who unpacks one has the
+  contains the 115 68000 images, so a caller who unpacks one has the
   whole of what packaging needs
-- one zip of the ninety-one images, one file a build inside it, for a caller
+- one zip of the 115 images, one file a build inside it, for a caller
   who needs an image and no tool (BINARIES.md)
 - the licence, `LICENSE.txt`, in each of these zips
 - `MANIFEST.txt`: every file's size and sha256 beside what identifies it - a
-  variant, a width, a unit, copies, a refill and `pairs` for an image, what it
-  contains for a zip - and the source commit the release was built from
+  variant, a width, a unit, copies, a refill, `pairs` and `added` for an
+  image, what it contains for a zip - and the source commit the release was
+  built from
 
 The version names every file. It is read out of `pom.xml`, or named as the
 script's one argument. The pom names the release being cut, and moves to
@@ -32,6 +33,24 @@ assembly, so an image that does not match what rmac writes today fails the
 build.
 
 ## Published
+
+### 0.19.8, 2026-12-30
+
+<https://github.com/odipar/DTX/releases/tag/v0.19.8>, built from the commit
+tagged `v0.19.8`.
+
+Without a new flag the files and the images are those of 0.19.7, to the byte.
+
+- **Twenty-four images of DTX7** read a table without the added match, a token
+  of MAAT. They are 280 to 528 bytes smaller, and have `-noadded` in their
+  names ([BINARIES.md](BINARIES.md)). With `-noadded`, `dtx-package` selects
+  one of them if every table of the image is without that token.
+- **`dtx-write -v7 -noadded`** writes a table for these images. The file is
+  usually larger.
+- **`dtx-write -v7 -noaddedN`** is for an image of one table. N is the
+  difference between the two readers in bytes. The writer keeps the file that
+  is smaller together with its state and its reader ([tools.md](tools.md)).
+- **MAAT** is release go/v0.5.8 in the three trees.
 
 ### 0.19.7, 2026-12-27
 

@@ -394,7 +394,7 @@ func TestTheFiguresOfADtx7TableDefineItsRefill(t *testing.T) {
 	if strings.Contains(out, "MAAT_STRIDE") {
 		t.Errorf("the figures define the stride of one ring a page:\n%s", out)
 	}
-	paired, err := figures(file, 128)
+	paired, err := figures(file, Reader{Pairs: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -404,6 +404,62 @@ func TestTheFiguresOfADtx7TableDefineItsRefill(t *testing.T) {
 		equ("MAAT_REFILL", 32)+equ("MAAT_STRIDE", 128), 1); paired != want {
 		t.Errorf("the figures of two rings a page are\n%s\nand not\n%s",
 			paired, want)
+	}
+}
+
+// ImagesWith uses the reader without the added match where no table has that
+// token, and every other table has the image of the reader with it.
+func TestTheShorterReaderIsForTablesWithoutTheAddedMatch(t *testing.T) {
+	needsImages(t)
+	column := make([][]byte, 3)
+	for i := range column {
+		column[i] = make([]byte, 256)
+		for r := range column[i] {
+			column[i][r] = byte((r%32)*(r%32)*(37+i)>>2 + r/32*7)
+		}
+	}
+	table, err := dtx.NewTable(256, 256, 1, column)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files [][]byte
+	for _, noAdded := range []bool{false, true} {
+		o := options7(64, 32)
+		o.NoAdded = noAdded
+		file, err := dtx.WriteDtx7(table, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if added, err := Added([][]byte{file}); err != nil || added == noAdded {
+			t.Fatalf("NoAdded %v: the added match is %v: %v", noAdded, added, err)
+		}
+		files = append(files, file)
+	}
+	if by, err := Shorter(1, 32); err != nil || by != 520 {
+		t.Errorf("the code is %d bytes shorter: %v", by, err)
+	}
+	for _, c := range []struct {
+		files [][]byte
+		short int
+	}{{files[1:], 520}, {files[:1], 0}, {files, 0},
+		{[][]byte{dtx.WriteDtx1(table)}, 0}} {
+		one, _, err := Images(c.files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		other, at, err := ImagesWith(c.files, Reader{NoAdded: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(one)-len(other) != c.short {
+			t.Errorf("%d tables: %d bytes shorter, not %d", len(c.files),
+				len(one)-len(other), c.short)
+		}
+		for i, file := range c.files {
+			if string(other[at[i]:at[i]+len(file)]) != string(file) {
+				t.Errorf("table %d is other bytes in the image", i)
+			}
+		}
 	}
 }
 
