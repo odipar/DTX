@@ -94,7 +94,7 @@ func TestNoDirectoryToWriteIntoGivesTheUsageAndHelpPrintsTheOneText(
 	if err != nil {
 		t.Fatal(err)
 	}
-	if said != help {
+	if said != text {
 		t.Fatalf("-help printed %q", said)
 	}
 }

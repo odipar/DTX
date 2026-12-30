@@ -2,7 +2,8 @@
 
 Start with [a path for a sprite](../README.md#make-a-path-for-a-sprite).
 The examples use the [release tools](RELEASES.md). Run any command
-with `-help` for its flags and defaults.
+with `-help` for its flags and defaults, and with `-version` for its
+release.
 
 | Task | Command |
 |---|---|
@@ -161,7 +162,8 @@ One row a line, one value a column. The first row of numbers defines `C`,
 and every row after it has that many. A reader skips a blank line, a line
 whose first character other than a space is `#`, and a line before the
 first row of numbers in which no cell is a number: a line of column names,
-or a line describing the table.
+or a line describing the table. A cell can be in double quotes, and a byte
+order mark before the text is skipped, as spreadsheets write both.
 
 A value is decimal, or hexadecimal where it opens with `$`, and negative
 where it opens with `-`. Every value of the table is the same width `W`
@@ -251,8 +253,32 @@ represent values from the input or the command.
 | a DTX7 payload whose MAAT file is of another table | `the MAAT file has N columns of N bytes and a loop point of N, and the table N slots of N bytes and N` |
 | a DTX7 payload with an index past its value table | `row N of slot S has index N, and its value table has N entries` |
 | text with no row in it | `the text does not contain a row` |
+| text without a row whose line N has semicolons or tabs between its values | `line N has semicolons between its values, and the separator is a comma` |
 | a cell X that is not a number | `"X", which is not a number` |
 | a value V outside the range of 1, 2 and 4 bytes | `V, which is outside the range of 1, 2 and 4 bytes` |
+
+**Flags for another variant**
+
+A flag that the output does not have is an error with exit code 2, also
+where its value is the default. With `-text` each of them is an error.
+
+| flag | reported as |
+|---|---|
+| `-kK` | `-kK: a unit goes with DTX2 to DTX7` |
+| `-mN` | `-mN: a ring goes with DTX2 to DTX7` |
+| `-copiesS` | `-copiesS: copies from the literal stream go with DTX2 and DTX3` |
+| `-pPACKER` | `-p: an ST4 packer goes with DTX2 and DTX3` |
+| `-periodQ` | `-periodQ: a period multiple goes with DTX3 to DTX6` |
+| `-tT` | `-tT: a cap goes with DTX4 and DTX5` |
+| `-dD` | `-dD: a depth goes with DTX5 to DTX7` |
+| `-fF` | `-fF: a refill of 16 or 32 bytes goes with DTX7` |
+| `-gGROUPS` | `-g: groups go with DTX7` |
+| `-pairs` | `-pairs: two rings a page go with DTX7` |
+| `-noadded[N]` | `-noadded: streams without the added match go with DTX7` |
+| `-extraN` | `-extraN: a shorter longest advance goes with DTX7` |
+| `-busyN,N,...` | `-busy: the cycles of the player go with DTX7` |
+| `-pairs` of `dtx-package` | `-pairs: two rings a page go with DTX7` |
+| `-noadded` of `dtx-package` | `-noadded: a reader without the added match goes with DTX7` |
 
 **Packing options and payloads**
 
@@ -297,8 +323,8 @@ without an assembler. The Java and C# tools also accept `-a` and `-s`.
 
 | flag | what it does |
 |---|---|
-| `-pairs` | Use two rings per page if all tables use DTX7 with rings of at most 128 bytes. Otherwise use the default. |
-| `-noadded` | Decode the DTX7 streams and use the shorter reader if every table omits the added match. Otherwise use the default. |
+| `-pairs` | DTX7. Use two rings per page if all tables have rings of at most 128 bytes. Otherwise use the default. |
+| `-noadded` | DTX7. Decode the streams and use the shorter reader if every table omits the added match. Otherwise use the default. |
 | `-aRMAC` | Java and C# only. Assemble the reader with this rmac. Set `DTX_68K` to the templates directory or run from the repository root. |
 | `-s` | Java and C# only. Print assembler constants for one table instead of the binary. |
 

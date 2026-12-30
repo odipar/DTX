@@ -15,13 +15,14 @@ import (
 	"os"
 
 	"github.com/odipar/dtx/go/dtx"
+	"github.com/odipar/dtx/go/internal/help"
 	"github.com/odipar/dtx/go/pack"
 )
 
 // What -help prints: the synopsis, a line a flag, examples, and the section
 // of doc/tools.md that describes the tool. The Java and C# trees also read
 // -aRMAC and -s, which this tool does not.
-const help = `dtx-package [-pairs] [-noadded] [in.dtx...] < in.dtx > out.bin
+const text = `dtx-package [-pairs] [-noadded] [in.dtx...] < in.dtx > out.bin
 
 Packages one DTX file or several as a 68000 image, on standard output: the
 code for their variant and, under DTX1 to DTX7, their width, then for
@@ -29,12 +30,13 @@ each a file, behind its column table under DTX2. One table comes in on
 standard input, and several are named. doc/abi.md defines the four calls into
 the image.
 
-  -pairs       two rings a page and a smaller state block, where every
-               table is a DTX7 table with a ring of at most 128 bytes
+  -pairs       DTX7: two rings a page and a smaller state block, where
+               every table has a ring of at most 128 bytes
                (one ring a page)
-  -noadded     a shorter reader, where every table is a DTX7 table
-               without an added match (the reader of every DTX7 table)
-  -help        this text
+  -noadded     DTX7: a shorter reader, where every table is without an
+               added match (the reader of every DTX7 table)
+  -help        this text, as do -h and --help
+  -version     the release
 
 Examples
 
@@ -68,11 +70,8 @@ func main() {
 // run packages the tables named, or the one on in, and writes the image to
 // out, its report going to standard error.
 func run(args []string, in io.Reader, out io.Writer) error {
-	for _, arg := range args {
-		if arg == "-help" || arg == "-h" {
-			fmt.Print(help)
-			return nil
-		}
+	if help.Printed("dtx-package", text, args) {
+		return nil
 	}
 	var named []string
 	var reader pack.Reader
@@ -111,6 +110,12 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	header, err := dtx.ReadHeader(file)
 	if err != nil {
 		return err
+	}
+	if header.Variant != dtx.DTX7 && reader.Pairs {
+		return misuse("-pairs: two rings a page go with DTX7")
+	}
+	if header.Variant != dtx.DTX7 && reader.NoAdded {
+		return misuse("-noadded: a reader without the added match goes with DTX7")
 	}
 	image, at, err := pack.ImagesWith(files, reader)
 	if err != nil {

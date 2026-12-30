@@ -21,6 +21,8 @@
          tree. A tree whose build has not run does not contain one, and
          Images.Read then returns null. -->
     <EmbeddedResource Include="../build/68k/*.bin" Condition="Exists('../build/68k')" />
+    <!-- the release, for -version -->
+    <EmbeddedResource Include="../go/internal/help/version.txt" LogicalName="version.txt" />
   </ItemGroup>
 
 </Project>

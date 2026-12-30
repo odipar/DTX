@@ -19,14 +19,18 @@ public static class Program
         string[] rest = args;
         if (!name.StartsWith("dtx-", StringComparison.Ordinal))
         {
-            if (args.Length == 0 || args.Length == 1 && Dtx.Help.Among(args))
+            const string tools = "dtx <tool> [arguments..]\n\n"
+                    + "Runs one of the three tools, each of which prints its"
+                    + " flags on -help:\n"
+                    + "dtx-write, dtx-package and dtx-blobs.\n";
+            if (args.Length == 0)
             {
-                TextWriter to = args.Length == 0 ? Console.Error : Console.Out;
-                to.Write("dtx <tool> [arguments..]\n\n"
-                        + "Runs one of the three tools, each of which prints its"
-                        + " flags on -help:\n"
-                        + "dtx-write, dtx-package and dtx-blobs.\n");
-                return args.Length == 0 ? 2 : 0;
+                Console.Error.Write(tools);
+                return 2;
+            }
+            if (args.Length == 1 && Dtx.Help.Printed("dtx", tools, args))
+            {
+                return 0;
             }
             name = args[0];
             rest = args[1..];

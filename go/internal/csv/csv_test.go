@@ -67,6 +67,26 @@ func TestWhatALineMayContain(t *testing.T) {
 	same(t, "column 1", table.Column(1), []byte{0xFF, 0xFF, 0x7F, 0xFF})
 }
 
+// A cell in double quotes is the number in it, also in the first row, and a
+// byte order mark before the text is skipped.
+func TestTheTextOfASpreadsheet(t *testing.T) {
+	const text = "\ufeff# 3 rows, 2 columns, width 2, RR 1\r\n\"x\",\"y\"\r\n" +
+		"\"16\",\"-$2\"\r\n20,36\r\n\" 24 \",40\r\n"
+	width, err := Width(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	table, err := TableAt(text, width)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if table.Rows() != 3 || width != 2 || table.Repeat() != 1 {
+		t.Fatalf("%d rows, width %d, RR %d", table.Rows(), width, table.Repeat())
+	}
+	same(t, "column 0", table.Column(0), []byte{0, 16, 0, 20, 0, 24})
+	same(t, "column 1", table.Column(1), []byte{0xFF, 0xFE, 0, 36, 0, 40})
+}
+
 // A width named outranks the narrowest.
 func TestAWidthNamedOutranksTheNarrowest(t *testing.T) {
 	table, err := TableAt(text, 4)
@@ -95,6 +115,10 @@ func TestWhatIsRefused(t *testing.T) {
 			"line 1 column 1 is \"x\", which is not a number", "1,x\n"},
 		{"no row at all", "the text does not contain a row",
 			"# nothing but a comment\n"},
+		{"semicolons", "line 2 has semicolons between its values, and the" +
+			" separator is a comma", "x;y\n16;40\n"},
+		{"tabs", "line 1 has tabs between its values, and the separator is a" +
+			" comma", "16\t40\n"},
 		{"a value outside 4 bytes",
 			"the text has 4294967296, which is outside the range of 1, 2" +
 				" and 4 bytes", "4294967296\n"},

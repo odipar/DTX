@@ -20,13 +20,14 @@ import (
 
 	"github.com/odipar/dtx/go/dtx"
 	"github.com/odipar/dtx/go/internal/csv"
+	"github.com/odipar/dtx/go/internal/help"
 	"github.com/odipar/dtx/go/st4"
 )
 
 // What -help prints: the synopsis, a line a flag with the default in
 // parentheses, examples, and the section of doc/tools.md that describes the
 // tool. The Java and C# trees print the same text.
-const help = `dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
+const text = `dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
           [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-noadded[N]]
           [-extraN] [-busyN,N,...] [-text]
 
@@ -78,7 +79,8 @@ variant V, or comma separated text under -text.
                for the shortest longest row (none, and the slots in
                the order of the columns)
   -text        writes the table as comma separated text
-  -help        this text
+  -help        this text, as do -h and --help
+  -version     the release
 
 Examples
 
@@ -147,14 +149,52 @@ func main() {
 	}
 }
 
+// packing has the flags of a packed variant: the first and the last variant
+// that has the flag, and the message for another one or for text. short is
+// whether the message has the flag alone, without its value.
+var packing = []struct {
+	flag        string
+	first, last int
+	short       bool
+	what        string
+}{
+	{"-t", dtx.DTX4, dtx.DTX5, false, "a cap goes with DTX4 and DTX5"},
+	{"-period", dtx.DTX3, dtx.DTX6, false,
+		"a period multiple goes with DTX3 to DTX6"},
+	{"-f", dtx.DTX7, dtx.DTX7, false,
+		"a refill of 16 or 32 bytes goes with DTX7"},
+	{"-g", dtx.DTX7, dtx.DTX7, true, "groups go with DTX7"},
+	{"-pairs", dtx.DTX7, dtx.DTX7, false, "two rings a page go with DTX7"},
+	{"-noadded", dtx.DTX7, dtx.DTX7, true,
+		"streams without the added match go with DTX7"},
+	{"-extra", dtx.DTX7, dtx.DTX7, false,
+		"a shorter longest advance goes with DTX7"},
+	{"-busy", dtx.DTX7, dtx.DTX7, true,
+		"the cycles of the player go with DTX7"},
+	{"-k", dtx.DTX2, dtx.DTX7, false, "a unit goes with DTX2 to DTX7"},
+	{"-m", dtx.DTX2, dtx.DTX7, false, "a ring goes with DTX2 to DTX7"},
+	{"-copies", dtx.DTX2, dtx.DTX3, false,
+		"copies from the literal stream go with DTX2 and DTX3"},
+	{"-p", dtx.DTX2, dtx.DTX3, true, "an ST4 packer goes with DTX2 and DTX3"},
+	{"-d", dtx.DTX5, dtx.DTX7, false, "a depth goes with DTX5 to DTX7"},
+}
+
+// flagOf returns the flag of an argument, without its value.
+func flagOf(arg string) string {
+	for _, one := range []string{"-text", "-copies", "-period", "-pairs",
+		"-noadded", "-extra", "-busy"} {
+		if strings.HasPrefix(arg, one) {
+			return one
+		}
+	}
+	return arg[:min(2, len(arg))]
+}
+
 // run reads the table on in and writes it to out, its report going to
 // standard error.
 func run(args []string, in io.Reader, out io.Writer) error {
-	for _, arg := range args {
-		if arg == "-help" || arg == "-h" {
-			fmt.Print(help)
-			return nil
-		}
+	if help.Printed("dtx-write", text, args) {
+		return nil
 	}
 	variant, repeat, unit, ring := -1, -1, 1, -1
 	width, packer, copies := "", "", ""
@@ -162,8 +202,10 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	var groups [][]int
 	pairs, noAdded, toText, shorter := false, false, false, 0
 	extra, busy := 0, []int(nil)
+	given := map[string]string{}
 	for _, arg := range args {
 		var err error
+		given[flagOf(arg)] = arg
 		switch {
 		case arg == "-text":
 			toText = true
@@ -222,7 +264,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			return misuse("dtx-write does not read " + arg)
 		}
 	}
-	if toText && variant >= 0 {
+	if toText && given["-v"] != "" {
 		return misuse(fmt.Sprintf("-v%d names a DTX variant, and -text"+
 			" writes text", variant))
 	}
@@ -243,12 +285,12 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		if table, err = dtx.Read(read); err != nil {
 			return err
 		}
-		if repeat >= 0 {
+		if given["-r"] != "" {
 			if table, err = repeating(table, repeat); err != nil {
 				return err
 			}
 		}
-		if variant < 0 {
+		if given["-v"] == "" {
 			variant = header.Variant
 		}
 	} else {
@@ -257,25 +299,31 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		given := repeat
-		if given < 0 {
-			if given, err = csv.Repeat(text); err != nil {
-				return err
-			}
-		}
-		if given < 0 {
+		if given["-r"] == "" {
 			table, err = csv.TableAt(text, taken)
 		} else {
-			table, err = csv.Table(text, taken, given)
+			table, err = csv.Table(text, taken, repeat)
 		}
 		if err != nil {
 			return err
 		}
-		if variant < 0 {
+		if given["-v"] == "" {
 			variant = dtx.DTX0
 		}
 	}
-	if ring < 0 {
+	if !toText && (variant < dtx.DTX0 || variant > dtx.DTX7) {
+		return fmt.Errorf("the variant is 0 to 7, not %d", variant)
+	}
+	for _, one := range packing {
+		if arg := given[one.flag]; arg != "" &&
+			(toText || variant < one.first || variant > one.last) {
+			if one.short {
+				arg = one.flag
+			}
+			return misuse(arg + ": " + one.what)
+		}
+	}
+	if given["-m"] == "" {
 		switch ring = 960; variant {
 		case dtx.DTX5:
 			ring = 96
@@ -285,39 +333,9 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			ring = 0 // the writer finds one
 		}
 	}
-	if variant == dtx.DTX6 && !toText {
-		if ring != dtx.RingDtx6 {
-			return misuse(fmt.Sprintf("-m%d: DTX6 reads rings of %d bytes",
-				ring, dtx.RingDtx6))
-		}
-		if cap > 0 {
-			return misuse(fmt.Sprintf("-t%d: a cap goes with DTX4 and DTX5,"+
-				" and DTX6 is written without one", cap))
-		}
-	}
-	if variant == dtx.DTX7 && !toText {
-		if cap > 0 {
-			return misuse(fmt.Sprintf("-t%d: a cap goes with DTX4 and DTX5,"+
-				" and DTX7 is written without one", cap))
-		}
-		if multiple != 1 {
-			return misuse(fmt.Sprintf("-period%d: a period multiple goes with"+
-				" DTX3 to DTX6, and -f sets the refill of DTX7", multiple))
-		}
-	} else if refill != 0 {
-		return misuse(fmt.Sprintf("-f%d: a refill of 16 or 32 bytes goes with"+
-			" DTX7", refill))
-	} else if groups != nil {
-		return misuse("-g: groups go with DTX7")
-	} else if pairs {
-		return misuse("-pairs: two rings a page go with DTX7")
-	} else if noAdded || shorter != 0 {
-		return misuse("-noadded: streams without the added match go with DTX7")
-	} else if extra != 0 {
-		return misuse(fmt.Sprintf("-extra%d: a shorter longest advance goes"+
-			" with DTX7", extra))
-	} else if busy != nil {
-		return misuse("-busy: the cycles of the player go with DTX7")
+	if variant == dtx.DTX6 && !toText && ring != dtx.RingDtx6 {
+		return misuse(fmt.Sprintf("-m%d: DTX6 reads rings of %d bytes",
+			ring, dtx.RingDtx6))
 	}
 	if busy != nil {
 		rows := make([]int, table.Rows())
@@ -371,8 +389,6 @@ func run(args []string, in io.Reader, out io.Writer) error {
 				Ring: ring, Refill: refill, Depth: depth, Groups: groups,
 				Pairs: pairs, Extra: extra, Busy: busy, NoAdded: noAdded,
 				Shorter: shorter})
-		default:
-			return fmt.Errorf("the variant is 0 to 7, not %d", variant)
 		}
 		if err != nil {
 			return err
@@ -381,11 +397,11 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	if _, err := out.Write(written); err != nil {
 		return misuse("cannot write standard output")
 	}
-	kind, packing := "text", ""
+	kind, figures := "text", ""
 	if !toText {
 		kind = fmt.Sprintf("DTX%d", variant)
 		if variant >= dtx.DTX2 && variant <= dtx.DTX6 {
-			packing = fmt.Sprintf(", k=%d, N=%d", unit, ring)
+			figures = fmt.Sprintf(", k=%d, N=%d", unit, ring)
 		}
 		if variant == dtx.DTX7 {
 			header, err := dtx.ReadHeader(written)
@@ -396,15 +412,15 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			if err != nil {
 				return err
 			}
-			packing = fmt.Sprintf(", k=%d, N=%d, F=%d, L=%d, G=%d, D=%d", unit,
+			figures = fmt.Sprintf(", k=%d, N=%d, F=%d, L=%d, G=%d, D=%d", unit,
 				payload.Rows.Ring, payload.Rows.Refill, payload.Live(),
 				payload.Groups(), payload.Rows.Depth)
 		}
 		if variant >= dtx.DTX4 && cap > 0 {
-			packing += fmt.Sprintf(", cap=%d", cap)
+			figures += fmt.Sprintf(", cap=%d", cap)
 		}
 		if variant >= dtx.DTX3 && variant <= dtx.DTX6 && multiple > 1 {
-			packing += fmt.Sprintf(", Q=%d", multiple)
+			figures += fmt.Sprintf(", Q=%d", multiple)
 		}
 		if variant == dtx.DTX5 || variant == dtx.DTX6 {
 			header, err := dtx.ReadHeader(written)
@@ -415,12 +431,12 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			if err != nil {
 				return err
 			}
-			packing += fmt.Sprintf(", D=%d", payload.Depth)
+			figures += fmt.Sprintf(", D=%d", payload.Depth)
 		}
 	}
 	fmt.Fprintf(os.Stderr, "%s %d bytes, %d rows, %d columns, width %d,"+
 		" RR=%d%s\n", kind, len(written), table.Rows(),
-		table.Columns(), table.Width(), table.Repeat(), packing)
+		table.Columns(), table.Width(), table.Repeat(), figures)
 	return nil
 }
 
@@ -494,13 +510,13 @@ func packerFor(named, copies string) (dtx.Packer, error) {
 }
 
 // seconds returns what -copiesS searches for, zero where -copies is passed
-// alone, and the tool's line for an S that is not a number.
+// alone, and the tool's line for an S that is not a number from 0 on.
 func seconds(copies string) (float64, error) {
 	if len(copies) <= 2 {
 		return 0, nil
 	}
 	out, err := strconv.ParseFloat(copies[2:], 64)
-	if err != nil {
+	if err != nil || !(out >= 0) {
 		return 0, misuse("dtx-write does not read -copies" + copies[2:])
 	}
 	return out, nil

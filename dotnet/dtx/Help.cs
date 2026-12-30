@@ -12,14 +12,39 @@ namespace Dtx;
 /// </summary>
 public static class Help
 {
-    /// <summary>Whether -help or -h is among the arguments.</summary>
-    public static bool Among(string[] args)
+    /// <summary>
+    /// Prints text where args has -help, -h or --help, or else the release of
+    /// the tool where it has -version or --version. Returns whether it
+    /// printed one of them, and the tool then exits.
+    /// </summary>
+    public static bool Printed(string tool, string text, string[] args)
     {
-        foreach (string arg in args)
+        if (args.Contains("-help") || args.Contains("-h")
+                || args.Contains("--help"))
         {
-            if (arg == "-help" || arg == "-h") return true;
+            Console.Write(text);
+            return true;
+        }
+        if (args.Contains("-version") || args.Contains("--version"))
+        {
+            Console.Write($"{tool} {Version()}\n");
+            return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// The release of the tools, such as 0.19.8. It is in
+    /// go/internal/help/version.txt, which the build embeds.
+    /// </summary>
+    public static string Version()
+    {
+        using Stream file = typeof(Help).Assembly
+                .GetManifestResourceStream("version.txt")
+                ?? throw new InvalidOperationException(
+                        "the build did not embed version.txt");
+        using var read = new StreamReader(file);
+        return read.ReadToEnd().Trim();
     }
 
     public const string Write =
@@ -75,7 +100,8 @@ public static class Help
             + "               for the shortest longest row (none, and the slots in\n"
             + "               the order of the columns)\n"
             + "  -text        writes the table as comma separated text\n"
-            + "  -help        this text\n"
+            + "  -help        this text, as do -h and --help\n"
+            + "  -version     the release\n"
             + "\n"
             + "Examples\n"
             + "\n"
@@ -134,17 +160,18 @@ public static class Help
             + "in on standard input, and several are named. doc/abi.md defines the four\n"
             + "calls into the image.\n"
             + "\n"
-            + "  -pairs       two rings a page and a smaller state block, where every\n"
-            + "               table is a DTX7 table with a ring of at most 128 bytes\n"
+            + "  -pairs       DTX7: two rings a page and a smaller state block, where\n"
+            + "               every table has a ring of at most 128 bytes\n"
             + "               (one ring a page)\n"
-            + "  -noadded     a shorter reader, where every table is a DTX7 table\n"
-            + "               without an added match (the reader of every DTX7 table)\n"
+            + "  -noadded     DTX7: a shorter reader, where every table is without an\n"
+            + "               added match (the reader of every DTX7 table)\n"
             + "  -aRMAC       assembles the code with the rmac at RMAC, in place of the\n"
             + "               image the build made. The templates are read from 68k\n"
             + "               beside the caller, or from what DTX_68K names\n"
             + "  -s           writes the table's figures as assembler equates, in place of\n"
             + "               an image\n"
-            + "  -help        this text\n"
+            + "  -help        this text, as do -h and --help\n"
+            + "  -version     the release\n"
             + "\n"
             + "Examples\n"
             + "\n"
@@ -173,7 +200,8 @@ public static class Help
             + "  -aRMAC       the assembler (rmac, on the path)\n"
             + "  -tTEMPLATES  the directory the templates are read from (68k, or what\n"
             + "               DTX_68K names)\n"
-            + "  -help        this text\n"
+            + "  -help        this text, as do -h and --help\n"
+            + "  -version     the release\n"
             + "\n"
             + "Examples\n"
             + "\n"

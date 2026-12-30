@@ -981,8 +981,7 @@ public final class Packager {
     }
 
     static void run(String[] args) throws IOException {
-        if (Help.among(args)) {
-            System.out.print(Help.PACKAGE);
+        if (Help.printed("dtx-package", Help.PACKAGE, args)) {
             return;
         }
         String rmac = null;
@@ -1026,6 +1025,13 @@ public final class Packager {
         }
         byte[] file = files.get(0);
         Dtx.Header header = Dtx.header(file);
+        if (header.variant() != Dtx.DTX7 && (pairs || !added)) {
+            System.err.println(pairs ? "-pairs: two rings a page go with DTX7"
+                    : "-noadded: a reader without the added match goes with"
+                            + " DTX7");
+            System.exit(2);
+            return;
+        }
         Reader reader = playing(files, new Reader(pairs, added));
         pairs = reader.pairs();
         int[] headers = {0};

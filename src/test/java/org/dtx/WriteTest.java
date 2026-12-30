@@ -130,8 +130,7 @@ final class WriteTest {
         // run as a caller runs it, since it exits the JVM it is in.
         for (String[] flags : new String[][] {
                 {"-v6", "-m128", "-m128: DTX6 reads rings of 256 bytes"},
-                {"-v6", "-t3", "-t3: a cap goes with DTX4 and DTX5, and DTX6"
-                        + " is written without one"}}) {
+                {"-v6", "-t3", "-t3: a cap goes with DTX4 and DTX5"}}) {
             List<String> argv = new ArrayList<>(List.of("java", "-cp",
                     Rig.root().resolve("target/classes").toString(),
                     "org.dtx.Write", flags[0], flags[1]));
@@ -164,10 +163,9 @@ final class WriteTest {
                 "the table");
         // A flag of another variant is a wrong call, and the tool exits 2.
         for (String[] flags : new String[][] {
-                {"-v7", "-t3", "-t3: a cap goes with DTX4 and DTX5, and DTX7"
-                        + " is written without one"},
+                {"-v7", "-t3", "-t3: a cap goes with DTX4 and DTX5"},
                 {"-v7", "-period2", "-period2: a period multiple goes with"
-                        + " DTX3 to DTX6, and -f sets the refill of DTX7"},
+                        + " DTX3 to DTX6"},
                 {"-v5", "-f16", "-f16: a refill of 16 or 32 bytes goes with"
                         + " DTX7"},
                 {"-v5", "-g0+1", "-g: groups go with DTX7"},
@@ -248,7 +246,7 @@ final class WriteTest {
         for (String variant : new String[] {"-v3", "-v4", "-v5"}) {
             for (int multiple : new int[] {1, 2, 4}) {
                 Path out = work.resolve("t" + variant + "-" + multiple + ".dtx");
-                write(text, out, variant, "-m240", "-p", "-period" + multiple);
+                write(text, out, variant, "-m240", "-period" + multiple);
                 byte[] file = Files.readAllBytes(out);
                 Dtx.Header header = Dtx.header(file);
                 Packager.Packed given = Packager.given(file, header);

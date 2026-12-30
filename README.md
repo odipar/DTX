@@ -16,7 +16,11 @@ in a spreadsheet.
 
 [Download DTX](https://github.com/odipar/DTX/releases) for Windows,
 macOS or Linux (x64 or arm64). Unzip the `dtx-tools` archive and add
-its folder to your `PATH`.
+its folder to your `PATH`. macOS blocks tools that a browser
+downloaded, because they are not signed by a registered developer.
+Allow them once, in Terminal, with
+`xattr -dr com.apple.quarantine FOLDER`, in which FOLDER is the folder
+of the tools.
 
 ## Make a path for a sprite
 

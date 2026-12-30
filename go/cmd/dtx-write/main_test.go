@@ -182,13 +182,36 @@ func TestTextAndAVariantTogetherAreAMisuse(t *testing.T) {
 	}
 }
 
+// A flag that the variant does not have, or that text does not, is a misuse,
+// also where its value is the default.
+func TestAPackingFlagIsForItsVariants(t *testing.T) {
+	for _, one := range []struct{ to, flag, said string }{
+		{"-v0", "-k1", "-k1: a unit goes with DTX2 to DTX7"},
+		{"-v1", "-m960", "-m960: a ring goes with DTX2 to DTX7"},
+		{"-v4", "-copies2",
+			"-copies2: copies from the literal stream go with DTX2 and DTX3"},
+		{"-v4", "-pst4", "-p: an ST4 packer goes with DTX2 and DTX3"},
+		{"-v4", "-d6", "-d6: a depth goes with DTX5 to DTX7"},
+		{"-v3", "-t0", "-t0: a cap goes with DTX4 and DTX5"},
+		{"-v2", "-period1", "-period1: a period multiple goes with DTX3 to DTX6"},
+		{"-text", "-k1", "-k1: a unit goes with DTX2 to DTX7"},
+		{"-v3", "-copies-1", "dtx-write does not read -copies-1"},
+	} {
+		_, _, err := ran(t, numbers(8, 2), one.to, one.flag)
+		var m misuse
+		if !errors.As(err, &m) || err.Error() != one.said {
+			t.Errorf("%s %s: %v, not %q", one.to, one.flag, err, one.said)
+		}
+	}
+}
+
 // -help prints the one text and nothing else.
 func TestHelpPrintsTheOneText(t *testing.T) {
 	said, err := printed(t, "-help")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if said != help {
+	if said != text {
 		t.Fatalf("-help printed %q", said)
 	}
 }
@@ -201,8 +224,7 @@ func TestThePeriodMultipleReachesADtx3ToDtx5Payload(t *testing.T) {
 	for _, variant := range []string{"-v3", "-v4", "-v5"} {
 		for _, multiple := range []int{1, 2, 4} {
 			flag := "-period" + strconv.Itoa(multiple)
-			file, said, err := ran(t, numbers(64, 3), variant, "-m240", "-p",
-				flag)
+			file, said, err := ran(t, numbers(64, 3), variant, "-m240", flag)
 			if err != nil {
 				t.Fatalf("%s %s: %v", variant, flag, err)
 			}

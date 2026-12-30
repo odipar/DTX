@@ -186,8 +186,7 @@ public final class Blobs {
     }
 
     static void run(String[] args) throws IOException {
-        if (Help.among(args)) {
-            System.out.print(Help.BLOBS);
+        if (Help.printed("dtx-blobs", Help.BLOBS, args)) {
             return;
         }
         List<Path> into = new ArrayList<>();

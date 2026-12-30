@@ -5,7 +5,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The tool that writes a table: {@code dtx-write < in > out}.
@@ -30,9 +32,55 @@ public final class Write {
         }
     }
 
+    /**
+     * A flag of a packed variant: the first and the last variant that has
+     * it, and the message for another one or for text. {@code brief} is
+     * whether the message has the flag alone, without its value.
+     */
+    private record Packing(String flag, int first, int last, boolean brief,
+            String what) {}
+
+    private static final List<Packing> PACKING = List.of(
+            new Packing("-t", Dtx.DTX4, Dtx.DTX5, false,
+                    "a cap goes with DTX4 and DTX5"),
+            new Packing("-period", Dtx.DTX3, Dtx.DTX6, false,
+                    "a period multiple goes with DTX3 to DTX6"),
+            new Packing("-f", Dtx.DTX7, Dtx.DTX7, false,
+                    "a refill of 16 or 32 bytes goes with DTX7"),
+            new Packing("-g", Dtx.DTX7, Dtx.DTX7, true,
+                    "groups go with DTX7"),
+            new Packing("-pairs", Dtx.DTX7, Dtx.DTX7, false,
+                    "two rings a page go with DTX7"),
+            new Packing("-noadded", Dtx.DTX7, Dtx.DTX7, true,
+                    "streams without the added match go with DTX7"),
+            new Packing("-extra", Dtx.DTX7, Dtx.DTX7, false,
+                    "a shorter longest advance goes with DTX7"),
+            new Packing("-busy", Dtx.DTX7, Dtx.DTX7, true,
+                    "the cycles of the player go with DTX7"),
+            new Packing("-k", Dtx.DTX2, Dtx.DTX7, false,
+                    "a unit goes with DTX2 to DTX7"),
+            new Packing("-m", Dtx.DTX2, Dtx.DTX7, false,
+                    "a ring goes with DTX2 to DTX7"),
+            new Packing("-copies", Dtx.DTX2, Dtx.DTX3, false,
+                    "copies from the literal stream go with DTX2 and DTX3"),
+            new Packing("-p", Dtx.DTX2, Dtx.DTX3, true,
+                    "an ST4 packer goes with DTX2 and DTX3"),
+            new Packing("-d", Dtx.DTX5, Dtx.DTX7, false,
+                    "a depth goes with DTX5 to DTX7"));
+
+    /** The flag of an argument, without its value. */
+    private static String flagOf(String arg) {
+        for (String one : List.of("-text", "-copies", "-period", "-pairs",
+                "-noadded", "-extra", "-busy")) {
+            if (arg.startsWith(one)) {
+                return one;
+            }
+        }
+        return arg.substring(0, Math.min(2, arg.length()));
+    }
+
     static void run(String[] args) throws IOException {
-        if (Help.among(args)) {
-            System.out.print(Help.WRITE);
+        if (Help.printed("dtx-write", Help.WRITE, args)) {
             return;
         }
         int variant = -1;
@@ -53,8 +101,9 @@ public final class Write {
         int extra = 0;
         int[] busy = null;
         boolean toText = false;
-        for (int i = 0; i < args.length; i++) {
-            String arg = args[i];
+        Map<String, String> given = new HashMap<>();
+        for (String arg : args) {
+            given.put(flagOf(arg), arg);
             if (arg.equals("-text")) {
                 toText = true;
             } else if (arg.startsWith("-t")) {
@@ -110,7 +159,7 @@ public final class Write {
                 return;
             }
         }
-        if (toText && variant >= 0) {
+        if (toText && given.containsKey("-v")) {
             System.err.println("-v" + variant + " names a DTX variant, and"
                     + " -text writes text");
             System.exit(2);
@@ -126,22 +175,36 @@ public final class Write {
                 return;
             }
             table = Dtx.read(in);
-            if (repeat >= 0) {
+            if (given.containsKey("-r")) {
                 table = repeating(table, repeat);
             }
-            if (variant < 0) {
+            if (!given.containsKey("-v")) {
                 variant = Dtx.header(in).variant();
             }
         } else {
             String text = new String(in, StandardCharsets.UTF_8);
-            int given = width.isEmpty() ? Csv.width(text) : number(width);
-            table = repeat < 0 ? Csv.table(text, given)
-                    : Csv.table(text, given, repeat);
-            if (variant < 0) {
+            int taken = width.isEmpty() ? Csv.width(text) : number(width);
+            table = given.containsKey("-r") ? Csv.table(text, taken, repeat)
+                    : Csv.table(text, taken);
+            if (!given.containsKey("-v")) {
                 variant = Dtx.DTX0;
             }
         }
-        if (ring < 0) {
+        if (!toText && (variant < Dtx.DTX0 || variant > Dtx.DTX7)) {
+            throw new IllegalArgumentException(
+                    "the variant is 0 to 7, not " + variant);
+        }
+        for (Packing one : PACKING) {
+            String arg = given.get(one.flag());
+            if (arg != null && (toText || variant < one.first()
+                    || variant > one.last())) {
+                System.err.println((one.brief() ? one.flag() : arg) + ": "
+                        + one.what());
+                System.exit(2);
+                return;
+            }
+        }
+        if (!given.containsKey("-m")) {
             ring = switch (variant) {
                 case Dtx.DTX5 -> 96;
                 case Dtx.DTX6 -> Dtx4.RING6;
@@ -149,59 +212,9 @@ public final class Write {
                 default -> 960;
             };
         }
-        if (variant == Dtx.DTX6 && !toText) {
-            if (ring != Dtx4.RING6) {
-                System.err.println("-m" + ring + ": DTX6 reads rings of "
-                        + Dtx4.RING6 + " bytes");
-                System.exit(2);
-                return;
-            }
-            if (cap > 0) {
-                System.err.println("-t" + cap + ": a cap goes with DTX4 and"
-                        + " DTX5, and DTX6 is written without one");
-                System.exit(2);
-                return;
-            }
-        }
-        if (variant == Dtx.DTX7 && !toText) {
-            if (cap > 0) {
-                System.err.println("-t" + cap + ": a cap goes with DTX4 and"
-                        + " DTX5, and DTX7 is written without one");
-                System.exit(2);
-                return;
-            }
-            if (multiple != 1) {
-                System.err.println("-period" + multiple + ": a period multiple"
-                        + " goes with DTX3 to DTX6, and -f sets the refill of"
-                        + " DTX7");
-                System.exit(2);
-                return;
-            }
-        } else if (refill != 0) {
-            System.err.println("-f" + refill + ": a refill of 16 or 32 bytes"
-                    + " goes with DTX7");
-            System.exit(2);
-            return;
-        } else if (!groups.isEmpty()) {
-            System.err.println("-g: groups go with DTX7");
-            System.exit(2);
-            return;
-        } else if (pairs) {
-            System.err.println("-pairs: two rings a page go with DTX7");
-            System.exit(2);
-            return;
-        } else if (!added || shorter != 0) {
-            System.err.println("-noadded: streams without the added match go"
-                    + " with DTX7");
-            System.exit(2);
-            return;
-        } else if (extra != 0) {
-            System.err.println("-extra" + extra + ": a shorter longest advance"
-                    + " goes with DTX7");
-            System.exit(2);
-            return;
-        } else if (busy != null) {
-            System.err.println("-busy: the cycles of the player go with DTX7");
+        if (variant == Dtx.DTX6 && !toText && ring != Dtx4.RING6) {
+            System.err.println("-m" + ring + ": DTX6 reads rings of "
+                    + Dtx4.RING6 + " bytes");
             System.exit(2);
             return;
         }
@@ -339,13 +352,19 @@ public final class Write {
 
     /** The seconds {@code -copiesS} searches for, or zero. */
     private static double seconds(String copies) {
-        try {
-            return copies.length() > 2
-                    ? Double.parseDouble(copies.substring(2)) : 0;
-        } catch (NumberFormatException notANumber) {
-            notRead("-copies" + copies.substring(2));
+        if (copies.length() <= 2) {
             return 0;
         }
+        try {
+            double seconds = Double.parseDouble(copies.substring(2));
+            if (seconds >= 0) {
+                return seconds;
+            }
+        } catch (NumberFormatException notANumber) {
+            // reported below, as a number under 0 is
+        }
+        notRead("-copies" + copies.substring(2));
+        return 0;
     }
 
     /**

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -126,10 +127,13 @@ class ParityTest {
 
     /** What {@code tool} reports of {@code in}, the same line and the same
      *  exit code in every tree. */
-    private static Fed reported(String tool, byte[] in) throws Exception {
+    private static Fed reported(String tool, byte[] in, String... flags)
+            throws Exception {
         Map<String, Fed> said = new LinkedHashMap<>();
         for (String tree : List.of("java", "go", "cs")) {
-            said.put(tree, fed(command(tree, tool), in));
+            List<String> command = command(tree, tool);
+            command.addAll(List.of(flags));
+            said.put(tree, fed(command, in));
         }
         assertEquals(3, said.size(), tool + ": the check read "
                 + said.size() + " trees");
@@ -218,7 +222,7 @@ class ParityTest {
                     continue;
                 }
                 List<String> command = command(tree, tool);
-                command.add("-help");
+                command.add("--help");
                 said.put(tree, Rig.run(command));
             }
             String one = said.getOrDefault("java", "");
@@ -226,6 +230,39 @@ class ParityTest {
                 assertEquals(one, tree.getValue(), tool + " -help: the "
                         + tree.getKey() + " tree prints another text");
             }
+            for (String tree : List.of("java", "go", "cs")) {
+                List<String> command = command(tree, tool);
+                command.add("-version");
+                assertEquals("dtx-" + tool + " " + Help.version() + "\n",
+                        Rig.run(command), tree);
+            }
+        }
+    }
+
+    /** A call with a flag that the table does not have, and text that a
+     *  spreadsheet writes: one output and one exit code in every tree. */
+    @Test
+    void everyTreeReadsTheFlagsAndTheTextTheSameWay() throws Exception {
+        byte[] text = Rig.numbers(8, 2).getBytes(StandardCharsets.UTF_8);
+        for (String flags : List.of("-v0 -k1", "-v1 -m960", "-v4 -copies2",
+                "-v4 -pst4", "-v4 -d6", "-v3 -t0", "-v2 -period1",
+                "-text -k1", "-v5 -f16", "-v5 -g0+1", "-v5 -noadded4",
+                "-text -busy5", "-v3 -copies-1", "-v3 -copiesNaN")) {
+            assertEquals(2, reported("write", text, flags.split(" ")).exit(),
+                    flags);
+        }
+        for (String flags : List.of("-v-1", "-v8 -f16", "-r-3", "-v3 -m-5")) {
+            assertEquals(1, reported("write", text, flags.split(" ")).exit(),
+                    flags);
+        }
+        for (String flag : List.of("-pairs", "-noadded")) {
+            assertEquals(2, reported("package", Dtx1.write(Example.table()),
+                    flag).exit(), "dtx-package " + flag + " of DTX1");
+        }
+        for (String one : List.of("\"16\",\"40\"\n20,36\n",
+                "\uFEFF# 1 rows, 1 columns, width 2, RR 0\r\nc0\r\n1\r\n",
+                "x;y\n16;40\n", "16\t40\n", "\"\"\n", "\"\n1\n")) {
+            reported("write", one.getBytes(StandardCharsets.UTF_8), "-text");
         }
     }
 
@@ -524,8 +561,8 @@ class ParityTest {
         Path seven = work.resolve("n7.dtx");
         Files.write(seven, Rig.write(work, nested(), 7, 1, null, 1, 64, false));
         same("DTX7, calls inside calls", each("package", seven, List.of(), "p"));
-        // -pairs has the image of two rings a page for a DTX7 table with an N
-        // of at most 128, and for any other table the image without it.
+        // -pairs has the image of two rings a page for a table with an N of at
+        // most 128, and for another DTX7 table the image without it.
         same("DTX7, calls inside calls, two rings a page",
                 each("package", seven, List.of("-pairs"), "p"));
         // -noadded has the shorter reader for a table without an added match.
@@ -541,7 +578,6 @@ class ParityTest {
             same("DTX7, -pairs -noadded", each("package", short_,
                     List.of("-pairs", "-noadded"), "p"));
         }
-        same("DTX5, -pairs", each("package", five, List.of("-pairs"), "p"));
         record Paired(String name, int columns, int width, int unit, int ring) {}
         for (Paired one : List.of(
                 new Paired("k of 1", 3, 1, 1, 0),
