@@ -58,10 +58,8 @@ class BlobTest {
 
     @Test
     void theReleaseFilesAndTheClasspathContainTheSameBytes() throws Exception {
-        // The build writes each file twice: into the classes a jar is made
-        // of, and into build/68k, which a release attaches and a port in
-        // another language builds from. A release that shipped other bytes
-        // than the jar would be two readers of one table.
+        // Compare the files in build/68k with the Java classpath.
+        // The Go image tests compare the embedded files with build/68k.
         Path loose = Path.of("build", "68k");
         Assumptions.assumeTrue(Files.isDirectory(loose),
                 "no build/68k: run mvn process-classes");

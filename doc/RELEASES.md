@@ -1,36 +1,45 @@
-# releases
+# DTX releases
 
-This file defines what a release contains, and each one published is listed
-below it.
+[Download the tools](https://github.com/odipar/DTX/releases) to
+[make a table](../README.md#getting-started). For the manual of an
+older release, select its `v` tag in the repository.
 
 ## What a release contains
 
-`release/publish.sh` writes `dist/release` (tools.md, Release), and
-`release/manifest.sh` the manifest in it:
+| File | When to use it |
+|---|---|
+| `dtx-tools-PLATFORM-vVERSION.zip` | Write, inspect and package tables. Select `win`, `osx` or `linux` and `x64` or `arm64`. |
+| `dtx-images-vVERSION.zip` | Combine a table with a [68000 reader](BINARIES.md) in another packager. |
+| `MANIFEST.txt` | Check the source commit, file sizes and SHA-256 hashes. |
 
-- one zip a platform, over six: Windows, macOS and Linux, each on x64 and
-  arm64. A zip contains the three tools as executables, and each executable
-  contains the 115 68000 images, so a caller who unpacks one has the
-  whole of what packaging needs
-- one zip of the 115 images, one file a build inside it, for a caller
-  who needs an image and no tool (BINARIES.md)
-- the licence, `LICENSE.txt`, in each of these zips
-- `MANIFEST.txt`: every file's size and sha256 beside what identifies it - a
-  variant, a width, a unit, copies, a refill, `pairs` and `added` for an
-  image, what it contains for a zip - and the source commit the release was
-  built from
+Both archives include `LICENSE.txt`. The tools archive includes
+`dtx-write`, `dtx-package` and `dtx-blobs`. Only rebuilding the 115 reader
+images with `dtx-blobs` requires rmac and the [templates](../68k).
+See [building a release](tools.md#release).
 
-The version names every file. It is read out of `pom.xml`, or named as the
-script's one argument. The pom names the release being cut, and moves to
-the next `-SNAPSHOT` once it is.
+## File compatibility
 
-The images are built from `68k/` by rmac on the machine that cuts the
-release, so the caller's machine has an assembler to install or not as it
-pleases. They are committed under `go/image/data`: a Go module fetched by
-its import path contains the files a commit has in it, and an executable
-built from one embeds these. `ImageTest` reads them against a fresh
-assembly, so an image that does not match what rmac writes today fails the
-build.
+A [DTX header](SPEC.md#1-the-header) identifies the variant in byte 3.
+It does not record the tool version. To inspect a file, run
+`dtx-write -text < table.dtx`. For an image, read the variant in the
+[format block](abi.md#1-what-the-image-contains).
+
+| Feature | Release | Effect on older tools |
+|---|---|---|
+| DTX5 depth per slot | [0.15.0](#0150-2026-12-07) | DTX5 files from 0.14.0 need the 0.14.0 reader. |
+| DTX5 shared call frames | [0.16.0](#0160-2026-12-07) | A 0.15.0 reader can run out of stack space. |
+| DTX3 to DTX5 period multiple | [0.17.0](#0170-2026-12-08) | A 0.16.0 packager ignores the multiple. |
+| DTX6 | [0.18.0](#0180-2026-12-21) | Earlier tools reject the variant. |
+| DTX7 | [0.19.0](#0190-2026-12-22) | Earlier tools reject the variant. |
+| DTX3 to DTX7 slots in any order | [0.19.5](#0195-2026-12-25) | Earlier tools require column order. |
+
+To convert an old DTX5 table, run `dtx-write -text` from the release
+that wrote it. Save the output as CSV. Use the current `dtx-write -v5`
+to read the CSV, including the first comment with the width and repeat.
+
+The DTX7 options [`-pairs`](#0194-2026-12-23) and
+[`-noadded`](#0198-2026-12-30) select reader builds. They do not change
+the variant. Use the stride and state block size of the packaged image.
 
 ## Published
 

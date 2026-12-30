@@ -1,5 +1,5 @@
 ; -----------------------------------------------------------------------------
-; DTX2.S - a DTX2 table read on the 68000: four calls, one table, PC relative
+; DTX2.S - DTX2 reader for the 68000
 ;
 ; By Robbert van Dalen. Written by Claude (Anthropic's Claude Code) under
 ; Robbert's direction. Use it freely, including commercially, as long as your
@@ -10,25 +10,16 @@
 ; variant it contains. dtx-blobs assembles this once a width and a decoder,
 ; and a packager combines that code with the table (doc/abi.md 5).
 ;
-; DTX2 packs a column with ST4, and this reader follows YMX. Every column
-; decodes through its ring; init fills every ring with P rows; and after
-; that one column is refilled a row, the one whose turn it is. So a read finds
-; one value in each ring and never enters a decoder. ST4_wrap.S, the copy
-; carried into this repository, is the decoder, built at the unit the payload
-; defines.
-;
-; THE CODE DOES NOT MOVE WITH THE TABLE. R, C, RR, P and N reach it at run
-; time and are in the state block.
+; Each column has an ST4 data set and a ring. Init fills each ring with
+; up to P rows. The first C turns of each period refill one column each,
+; in order. The remaining turns are idle.
 ;
 ; A READ IS THE CALLER'S. An advance leaves the pointer at column 0's value
 ; for the row, and every ring is N bytes, so column i's value is i rings
 ; further on. DTX_metadata reports that stride, and nothing here copies a row
 ; anywhere.
 ;
-; WHAT MOVES THE CODE is the width and the decoder: the width every value is
-; written in (R6.3) and k and the copy code are assembly-time constants, so a
-; table of another width, or packed at another unit, or with copies, contains
-; other instructions. That costs one build a width a unit.
+; Each width and unit has two builds, with and without ST4 copy code.
 ;
 ; ONE FILL AND ONE REFILL FOR EVERY COLUMN. Every ring is N bytes and every
 ; decoder state 48, so the ring, the state and the stream record of column i

@@ -1,10 +1,9 @@
 # research
 
-The bench of [doc/research.md](../doc/research.md): packed bytes and 68000
-cycles of ST4, of MinYMiser and of MAAT on YM2149 register dumps, at rings
-of 32 to 1024 bytes a column. It is not part of a DTX reader or of the
-build. It also measures DTX5 to DTX7 on the same dumps for the last section
-of [doc/performance.md](../doc/performance.md).
+The scripts measure packed sizes and 68000 cycles on YM2149 register
+dumps. See [the comparison of ST4, MinYMiser and MAAT](../doc/research.md)
+and [the DTX5 to DTX7 results](../doc/performance.md). The test suite
+checks the documents against saved results in `results/`.
 
 | file | what it is |
 |---|---|
@@ -20,12 +19,13 @@ of [doc/performance.md](../doc/performance.md).
 
 ## Running it
 
-    YM_CORPUS=<directory of .ym dumps> MINYMISER=<clone> \
-        python3 research/bench.py run
-    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py wide
-    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py delta
-    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py nest
-    YM_CORPUS=<directory of .ym dumps> python3 research/bench.py dtx [variant ..]
+    export YM_CORPUS=/path/to/dumps
+    export MINYMISER=/path/to/minymiser
+    python3 research/bench.py run
+    python3 research/bench.py wide
+    python3 research/bench.py delta
+    python3 research/bench.py nest
+    python3 research/bench.py dtx
     python3 research/bench.py tables
     python3 research/bench.py claims
     python3 research/bench.py check

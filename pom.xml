@@ -94,10 +94,8 @@
                 <version>3.5.0</version>
                 <executions>
                     <execution>
-                        <!-- A table, out of text or a DTX file, into a DTX
-                             file or text:
-                               mvn -q compile exec:exec@write \
-                                   -Dargs="in.csv out.dtx -v2 -k1 -m960 -pst4" -->
+                        <!-- Write reads standard input and writes standard output.
+                             bin/dtx-write -v2 -k1 -m960 < in.csv > out.dtx -->
                         <id>write</id>
                         <goals>
                             <goal>exec</goal>

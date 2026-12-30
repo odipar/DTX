@@ -8,27 +8,14 @@ import java.util.List;
 import org.st4.St4Format;
 
 /**
- * The code in this repository, one file a build.
+ * Assembles the 68000 readers with rmac and writes one file per build.
+ * {@link Packager#blank} clears the fields filled at packaging time.
  *
- * <p>A build assembles to one code for any table it reads, so the packager
- * combines rather than assembles: it reads the file for the build the table
- * needs, writes the six fields the table defines into the format block, and
- * appends the column table and the table's bytes. This writes those files,
- * and it is the one step rmac is needed for.
- *
- * <p>115 of them. DTX0 reads a row as one run of bytes, so its
- * code does not move with the width and one file is every DTX0 table's. DTX1
- * moves a value a column, so it has one a width. DTX2 and DTX3 each have one
- * a width and a build of the decoder built into it, a unit of 1, 2 or 4 with
- * the copy code and without. DTX4, DTX5 and DTX6 each have one a width and
- * a unit: MAAT has one build a unit, DTX5's keeps a stack of open calls, and
- * DTX6's is MAAT_fast.S. DTX7 has two a width, a unit of 1 or 2 and a refill
- * of 16 or 32 bytes: MAAT_rows.S with one ring a page, and with two.
- *
- * <p>The table each is assembled from fixes only the figures the assembler
- * reads, so it is made here rather than read: the columns do not contain
- * bytes that decode, and {@link Packager#blank} zeroes the six fields the
- * a package fills. What comes out is a function of the template alone.
+ * <p>One DTX0 reader covers all widths. DTX1 has one per width.
+ * For each width and unit, DTX2 and DTX3 each have two builds, with
+ * and without ST4 copy code. DTX4, DTX5 and DTX6 each have one.
+ * For each width, unit and refill size, DTX7 has four builds. Each
+ * stride has a reader with the MAAT added match and one without it.
  */
 public final class Blobs {
 
@@ -36,10 +23,9 @@ public final class Blobs {
     }
 
     /**
-     * One build of the code: a variant, the width its values are in, under
-     * DTX2 to DTX7 the unit its decoder decodes at, under DTX2 and DTX3
-     * whether that decoder has the copy code, and under DTX7 the bytes of a
-     * refill, 0 under every other variant, and its reader.
+     * The variant and width select the plain readers. Packed readers
+     * also use the decoder unit. DTX2 and DTX3 select ST4 copy support.
+     * DTX7 selects the refill size, stride and added match support.
      */
     public record Build(int variant, int width, int unit, boolean copies,
             int refill, Packager.Reader reader) {

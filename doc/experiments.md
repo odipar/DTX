@@ -1,13 +1,14 @@
-# experiments
+# ST4 file sizes and decoder costs
 
-What was measured against real tables, and what came out. A test reads the
-three tables of figures back: `ExperimentsTest` checks the two of bytes
-against the writer and the packager, and `StabilityTest` checks the
-decoder's against rmac. Every other figure here was measured once, at the
-change that wrote the sentence it is in: ST4_ring's bytes, out of a
-repository this one does not contain; the code sizes before and after the
-read tested every value; the row a wrong flag read wrong; and the cycles,
-which performance.md records and the rig `68k/test/emu/test_dtx.py` counts.
+Compare [plain and packed tables](#where-dtx2-becomes-the-smaller-of-the-two)
+or [copies at a small ring](#copies-from-the-literal-stream-at-a-small-ring).
+For MAAT, see [the DTX4 experiments](research.md) and
+[DTX5 to DTX7 measurements](performance.md#dtx5-to-dtx7-on-twelve-tunes).
+
+`ExperimentsTest` checks the file and image sizes against the writer
+and packager. `StabilityTest` checks the decoder sizes against rmac.
+The remaining figures describe the builds at the time of each
+experiment. See [performance](performance.md) for current cycle counts.
 
 The numbers table is the rig's: row `r`, column `i` is `r` times (`i` plus
 one), modulo 251, at the width named. Every value of a table is one

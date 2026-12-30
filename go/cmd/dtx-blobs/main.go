@@ -1,20 +1,11 @@
-// Command dtx-blobs builds the 68000 images the packager combines from, one
-// file a build. doc/tools.md defines the tool.
+// Command dtx-blobs assembles the 68000 readers with rmac and writes
+// one file per build. See doc/BINARIES.md for the file names.
 //
-// 115 of them. DTX0 reads a row as one run of bytes, so its code
-// does not move with the width and one file is every DTX0 table's. DTX1
-// moves a value a column, so it has one a width. DTX2 and DTX3 each have one
-// a width and a build of the decoder built into it: a unit of 1, 2 or 4,
-// with the copy code and without. DTX4, DTX5 and DTX6 each have one a width
-// and a unit: MAAT has one build a unit, DTX5's keeps a stack of open
-// calls, and DTX6's is MAAT_fast.S. DTX7 has two a width, a unit of 1 or 2
-// and a refill of 16 or 32 bytes: MAAT_rows.S with one ring a page, and with
-// two.
-// This is the one step an assembler is needed for.
-//
-// The table each is assembled from is made here rather than read: the code
-// does not move with a table's shape, and pack.Blank zeroes the six fields
-// a package fills, so what comes out is a function of the template alone.
+// One DTX0 reader covers all widths. DTX1 has one per width.
+// For each width and unit, DTX2 and DTX3 each have two builds, with
+// and without ST4 copy code. DTX4, DTX5 and DTX6 each have one.
+// For each width, unit and refill size, DTX7 has four builds. Each
+// stride has a reader with the MAAT added match and one without it.
 //
 //	dtx-blobs DIR [DIR..] [-aRMAC] [-tTEMPLATES]
 package main

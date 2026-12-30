@@ -324,9 +324,8 @@ func TestADtx2FileReadsBackToTheTableItWasWrittenFrom(t *testing.T) {
 	}
 }
 
-// R5.11: every data set loops. Where RR is below R it loops at that row, and
-// where the table does not repeat it loops at its last unit. Row RR begins a
-// unit of the column, so RR times the width divides by k.
+// R5.11. A repeating table loops at row RR on a unit boundary.
+// A table with RR equal to R ends after the last row.
 func TestEveryDataSetLoopsAtTheRowTheTableRepeatsAt(t *testing.T) {
 	for _, one := range []struct {
 		name         string
@@ -366,9 +365,8 @@ func TestEveryDataSetLoopsAtTheRowTheTableRepeatsAt(t *testing.T) {
 	}
 }
 
-// A loop longer than a back reference reaches is replayed: the set records
-// the loop's first unit at byte 20 rather than the $FFFFFFFF of a set its end
-// code loops, and it reads back to the same table.
+// A replayed loop records the byte offset of its first row at +20
+// in the ST4 header. Check that offset and read the table back.
 func TestALoopLongerThanABackReferenceReachesIsReplayed(t *testing.T) {
 	// 512 rows of two byte values are 1024 units at k of 1, and a ring of
 	// 960 reaches 960 of them, so the pass from row 0 is replayed.

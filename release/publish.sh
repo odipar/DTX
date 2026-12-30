@@ -1,8 +1,6 @@
 #!/bin/sh
-# The standalone DTX executables: one set per platform, each containing the
-# 115 68000 images, so a machine with neither this repository nor a
-# toolchain can write a table and package it for a 68000. The images go
-# beside them in one zip, for a caller who needs an image and no tool.
+# Build one archive of DTX tools per platform. The packager embeds
+# all 115 readers. A separate archive contains the 68000 readers alone.
 #
 #   release/publish.sh [version]      # the six platforms below
 #   TARGETS="linux-x64" release/publish.sh

@@ -1,14 +1,9 @@
-The 68000 images a standalone build contains.
+The Go packager embeds the 68000 readers in this directory. The repository
+includes the files so a Go module build can use them without rmac.
 
-The Maven build writes the 115 here, as it writes them to build/68k
-and into the classes the jar is made of, and they are committed: a module
-fetched by its import path contains the files a commit has in it, so a
-caller who runs `go get github.com/odipar/dtx/go` has the images an
-executable embeds.
+Maven writes the same readers here, in build/68k and on the Java classpath.
+BlobTest compares the classpath files with a fresh assembly. The Go image
+tests compare the embedded files with build/68k.
 
-ImageTest reads them against a fresh assembly of 68k/, so an image that
-does not match what rmac writes today fails the build.
-
-A tree without them does not contain one, and Read then gives nil back: a
-caller resolves an image as it otherwise would, out of build/68k beside
+If a reader is absent, Build.Code checks build/68k beside
 the templates DTX_68K names.

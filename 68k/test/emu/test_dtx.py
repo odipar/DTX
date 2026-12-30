@@ -827,12 +827,8 @@ def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
         assert values(got) == want[r], \
             "row %d reads %s, not %s" % (r, values(got).hex(), want[r].hex())
 
-    # A table that repeats, under DTX2 to DTX7: every data set loops at RR (R5.11),
-    # so the rows come round from there and nothing is decoded twice. Where
-    # the table does not repeat the set loops on its last unit, which is a
-    # row only where the unit divides the width, so what is past the
-    # last row is not defined and the caller stops (abi.md 7). Under DTX0
-    # and DTX1 an advance past the last row reads past the table.
+    # Check two more passes from RR for packed tables that repeat.
+    # For plain tables and tables that end at R, the caller stops at R.
     if kind >= 2 and rr < rows:
         for pass_ in range(2):
             for r in range(rr, rows):
@@ -840,9 +836,8 @@ def check(name, csv, variant, width=None, repeat=None, unit=1, ring=960,
                 assert values(got) == want[r], \
                     "the rows past the last, pass %d row %d" % (pass_, r)
 
-    # a jump to every row, forward and backward. Under DTX7 a jump runs init
-    # and an advance a row at every unit, the calls every row above came out
-    # of, so a table of more than 100 rows has a jump to every seventh.
+    # Check jumps in both directions. For long DTX7 tables, sample
+    # every seventh row because each jump starts again at row 0.
     jumps = range(0, rows, 7 if kind == 7 and rows > 100 else 1)
     for r in list(jumps) + list(reversed(jumps)):
         got = m.call("jump", d0=r)

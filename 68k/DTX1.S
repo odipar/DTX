@@ -1,37 +1,16 @@
 ; -----------------------------------------------------------------------------
-; DTX1.S - a DTX1 table read on the 68000: four calls, one table, PC relative
+; DTX1.S - DTX1 reader for the 68000
 ;
 ; By Robbert van Dalen. Written by Claude (Anthropic's Claude Code) under
 ; Robbert's direction. Use it freely, including commercially, as long as your
 ; documentation says you used DTX (see LICENSE).
 ;
-; doc/abi.md defines the calls, the format block and the state block. One
-; template a variant: this file reads only DTX1, so no call in it tests which
-; variant it contains.
+; DTX_init writes only to the state block. The image may be in ROM.
+; The width is an assembly constant. Each build reads tables of that width.
 ;
-; THE CODE DOES NOT MOVE WITH THE TABLE. R, C and RR reach it at run time
-; rather than at assembly time, so every DTX1 image of one width contains the
-; same instructions and the table behind them differs. That costs a read-only
-; image: the code writes to itself at init, so it is in RAM and a 68030
-; caller flushes the instruction cache after DTX_init.
-;
-; THE WIDTH DOES MOVE THE CODE. Every value of a table is one width (R6.3),
-; and it reaches the assembler as an equate, so a read moves a value in one
-; instruction. That costs one build a width, and the packager reads the build
-; the table's header names.
-;
-; DTX1 lays a column's values together and every column is the same length,
-; so the columns are at one stride: the value of column i for the row the
-; cursor is on is the pointer an advance leaves plus i strides. The image
-; does not have a column table or an entry a column, and it does not copy a
-; row anywhere: the caller reads the values where they are.
-;
-; DTX_metadata reports the stride, R times the width rounded up to a word
-; (R4.3). It is in the format block, so a caller that builds against
-; one image reads it out of the file instead.
-;
-; NOTHING IS CHECKED. No call checks the table, the state block, the row
-; number or the address a row goes to.
+; DTX_advance returns a pointer to the first column's value. Read column i
+; at i strides from that pointer. The stride is R times the width rounded
+; up to a word. DTX_metadata reports the first table's stride (doc/abi.md 2).
 ; -----------------------------------------------------------------------------
 
         .68000

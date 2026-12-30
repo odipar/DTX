@@ -5,15 +5,10 @@
 ; Robbert's direction. Use it freely, including commercially, as long as your
 ; documentation says you used DTX (see LICENSE).
 ;
-; Included by DTX0.S to DTX4.S and DTX7.S, and by DTX5.S and DTX6.S through
-; DTX4.S, never assembled alone. It contains the four slots, the format block,
-; DTX_metadata and DTX_payload, which doc/abi.md 1 defines for every image
-; and no variant changes, and the macro DTX0 and DTX1 install a long with.
-;
-; An image contains one table or several (doc/abi.md 1). Init reads the
-; header of the one to read, so nothing here reaches a table by a separate
-; figure: the format block's fields below record the first table's, for a
-; caller that has only the image.
+; Every variant uses the same four entry points, format block,
+; DTX_metadata and DTX_payload (doc/abi.md 1). The state block must
+; fit the largest requirement among the tables in the image. Metadata
+; describes the first table. DTX_init reads the selected table's header.
 ;
 ; A template includes this after DTX_table.i, invokes DTX_IMAGE where the
 ; image begins, and DTX_TABLE_FOLLOWS where its code ends.
@@ -47,7 +42,7 @@ _base:
 
 _fmt:
         dc.b    'D','T','X',\variant
-        dc.l    0                       ; the first table's state block bytes
+        dc.l    0                       ; maximum state block size in bytes
         dc.l    0                       ; where the first table is
         dc.w    0                       ; the first table's row bytes
         .if     \variant=7
@@ -61,11 +56,9 @@ _fmt:
         dc.b    \unit,\width
         dc.l    _columns-_base          ; the first table's column table
         .if     \variant=7
-        dc.l    MAAT_STRIDE             ; the stride from one column's value
-                                        ; to the next, which the build defines
+        dc.l    MAAT_STRIDE             ; bytes between slot values
         .else
-        dc.l    0                       ; the stride from one column's value
-                                        ; to the next
+        dc.l    0                       ; stride for the first table
         .endif
 
 ; DTX_metadata. The format block is at a fixed place in the image, so one

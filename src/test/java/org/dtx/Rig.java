@@ -175,12 +175,9 @@ final class Rig {
      * A DTX3 to DTX7 file of {@code table} whose slots are in the order of the
      * live columns in {@code order}.
      *
-     * <p>A writer numbers the slots in the order of the columns. So
-     * {@code write} writes the table with its live columns exchanged, and a
-     * column then has the byte of the map at its place in that table. The
-     * constant columns are in their places, and the rest of the file is in the
-     * order of the slots. The columns of a group are in column order in
-     * {@code order} as well, and {@code write} names them by their places.
+     * <p>These tests use a writer that assigns slots in column order.
+     * Permute the live columns before writing, then restore the original
+     * column order in the map. Keep each group's columns in order.
      */
     static byte[] inAnyOrder(Table table, int[] order,
             Function<Table, byte[]> write) {

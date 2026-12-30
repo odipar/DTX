@@ -1,22 +1,27 @@
-# performance
+# 68000 cycle counts
 
-What each call of a packaged reader costs, in 68000 cycles, measured.
+For the [sprite path](../README.md#make-a-path-for-a-sprite), count
+one [advance](#what-a-call-costs) per frame plus the instructions in
+the caller. Count metadata and init once at the start. For a packed
+table, check the most expensive row as well as the mean.
 
-The figures are cycle counts read out of the rig
-`68k/test/emu/test_dtx.py`. It runs each image under emulation and counts
-every instruction the machine runs at the cycles the M68000 user's manual's
-tables list for it, out of the opcode and, for a branch or a loop, out of
-where the machine went next; the rig checks every section but the last
-against its totals and fails where a figure here differs from its count.
-Before it counts, it checks its tables against the manual on a set of
-encodings. The cycles are the processor's, with no wait state: a machine
-whose bus rounds an access up, as an Atari ST's does, runs longer.
+| Comparison | Measurements |
+|---|---|
+| Plain tables and ST4 | [DTX0 to DTX2](#what-a-call-costs) |
+| The cost of ST4 copies | [Copy code](#what-the-copy-code-costs) |
+| Constant columns | [DTX3](#dtx3) |
+| MAAT refills | [DTX7](#dtx7) |
+| File size, RAM and cycles on the same tunes | [DTX5 to DTX7](#dtx5-to-dtx7-on-twelve-tunes) |
 
-The last section is on twelve tunes, which are not in this repository. The
-same rig counts them, `research/bench.py dtx` records the counts in
-`research/results/dtx.tsv`, and `research/bench.py check`, which
-`ResearchTest` runs, fails where a figure of that section differs from
-them.
+The [emulator tests](../68k/test/emu/test_dtx.py) count instructions
+using the timings in the M68000 user's manual. These are processor
+cycles with zero wait time. Bus timing on the Atari ST can increase
+the cost.
+
+The tests check the example tables against the emulator. For the last
+section, `ResearchTest` compares the figures with the
+[recorded counts](../research/results/dtx.tsv). The original tunes
+are outside this repository.
 
 ## The example tables
 
@@ -52,10 +57,8 @@ plus one), modulo 251, so the first rows of the three column table are:
 | jump to row 63 | 186 | 78 | 116648 | 92272 | 87812 |
 | code, bytes | 132 | 80 | 1400 | 1396 | 1404 |
 
-There are four calls (abi.md 2), and none of them moves a value: an advance
-leaves the pointer at the row's first value and the caller reads from there.
-So a read costs the image nothing, and the table below has what it costs
-the caller.
+The tables count [reader calls](abi.md#2-the-four-calls). The caller
+loads the values from the returned address. Count those loads separately.
 
 An advance under DTX2 is a range where the columns differ in what their
 refills decode, and one figure where they do not: a row refills one column
@@ -74,8 +77,9 @@ grows with `C` and with `P`: the init rows of the two tables.
 
 ## What a value costs the caller
 
-An advance leaves the pointer in `a1` and `DTX_metadata` reports the stride,
-so column `i` of the row is one move at `i` strides off `a1`:
+For DTX0 to DTX2, column `i` is at `i` strides from `a1`. These costs
+apply to a fixed word displacement `d`. An indexed load, as in the
+sprite example, uses a different addressing mode.
 
 | width | the move | cycles |
 |---|---|---|

@@ -1,11 +1,13 @@
-# research
+# Packing experiments for DTX4
 
-A second coding for DTX4, beside ST4: what was asked, what other packers
-of sound chip registers do, what a candidate, MAAT, measures on twelve
-tunes, and what is proposed. The bench is [research/](../research), and
-`python3 research/bench.py check` fails where a table of this document, or
-a sentence with a figure of the results, is not the one the bench prints.
-`ResearchTest` runs it.
+These experiments preceded DTX4. They compare ST4 with a proposed
+MAAT encoding on twelve tunes. For the format as released, see
+[DTX4](SPEC.md#25-dtx4-dtx3s-layout-with-every-live-column-a-maat-stream).
+For later variants, see [DTX5 to DTX7 on the same tunes](performance.md#dtx5-to-dtx7-on-twelve-tunes).
+
+The [benchmark guide](../research) describes the inputs and commands.
+`ResearchTest` runs `python3 research/bench.py check` to compare the
+figures with the recorded results.
 
 ## The question
 

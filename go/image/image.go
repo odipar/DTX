@@ -1,13 +1,6 @@
-// Package image contains the 68000 images a DTX table is packaged behind.
-//
-// One build is one code, so the 115 are built once and a program that
-// packages a table contains them rather than assembling one. doc/tools.md
-// defines how they are built and doc/abi.md what each of them does.
-//
-// The files are build output. The Maven build writes them into data/, which
-// go:embed reads only inside its module. A tree built without them does
-// not contain one: Read returns nil and the caller resolves an image as it
-// otherwise would.
+// Package image embeds the 68000 readers from data/. The repository
+// includes these files so a Go module build can use them directly.
+// If a reader is absent, Build.Code checks build/68k beside the templates.
 package image
 
 import (
@@ -117,13 +110,9 @@ func (b Build) Code() ([]byte, error) {
 	return code, nil
 }
 
-// Builds returns every build, in the order the Maven build writes them.
+// Builds returns all 115 readers in build order.
 //
-// 115: one DTX0, one DTX1 a width, one DTX2 and one DTX3 a width
-// and a build of the decoder built into it, a unit of 1, 2 or 4, with the
-// copy code and without, one DTX4, one DTX5 and one DTX6 a width and a
-// unit: MAAT has one build a unit, and two DTX7 a width, a unit of 1 or 2
-// and a refill of 16 or 32 bytes: one of one ring a page, and one of two.
+// See doc/BINARIES.md for file names and build options.
 func Builds() []Build {
 	out := []Build{{Variant: 0, Width: 1}}
 	for _, width := range []int{1, 2, 4} {
