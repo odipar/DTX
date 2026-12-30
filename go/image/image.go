@@ -18,8 +18,8 @@ import (
 //go:embed data
 var data embed.FS
 
-// Name returns the file one build of DTX0 to DTX6 is in: Build.Name.
-func Name(variant, width, unit int, copies bool) string {
+// nameOf returns the file one build of DTX0 to DTX6 is in: Build.nameOf.
+func nameOf(variant, width, unit int, copies bool) string {
 	return Build{variant, width, unit, copies, 0, false, false}.Name()
 }
 

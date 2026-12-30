@@ -59,7 +59,7 @@ func TestAStreamThatDoesNotRepeatAsTheTableDoesIsAnError(t *testing.T) {
 		wrong(name+", streams that end in a table that repeats",
 			repeat(write(600), 500), ends(500))
 		replayed := write(100)
-		if replayed[HeaderLength+3] != ReplayedDtx3 {
+		if replayed[HeaderLength+3] != replayedDtx3 {
 			t.Fatalf("%s: a loop of 500 rows is not replayed", name)
 		}
 		replayed[HeaderLength+3] = 0

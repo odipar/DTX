@@ -57,7 +57,7 @@ func TestADtx3PayloadDefinesTheMapAndTheValues(t *testing.T) {
 		file[p+3] != 0 || GetWord(file, p+4) != 2 || GetWord(file, p+6) != 0 {
 		t.Fatalf("the payload opens % x", file[p:p+8])
 	}
-	if !bytes.Equal(file[p+8:p+11], []byte{0, Constant, 1}) {
+	if !bytes.Equal(file[p+8:p+11], []byte{0, constantColumn, 1}) {
 		t.Fatalf("the map is % x", file[p+8:p+11])
 	}
 	if !bytes.Equal(file[p+11:p+13], []byte{3, 3}) {
@@ -112,7 +112,7 @@ func TestADtx3FileReadsBackToTheTableItWasWrittenFrom(t *testing.T) {
 			t.Fatalf("%s: %v", one.name, err)
 		}
 		sameTable(t, one.name, want, got)
-		replayed := file[HeaderLength+3]&ReplayedDtx3 != 0
+		replayed := file[HeaderLength+3]&replayedDtx3 != 0
 		if replayed != (one.name == "a replayed loop") {
 			t.Fatalf("%s: the replayed bit is %v", one.name, replayed)
 		}

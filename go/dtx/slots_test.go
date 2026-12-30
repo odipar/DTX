@@ -125,7 +125,7 @@ func TestTheSlotsOfGroupsAreInAnyOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []int{3, 3, Constant, 1, 1, 1, 2, 0}; !slices.Equal(payload.Map,
+	if want := []int{3, 3, constantColumn, 1, 1, 1, 2, 0}; !slices.Equal(payload.Map,
 		want) {
 		t.Errorf("the map is %v, not %v", payload.Map, want)
 	}
