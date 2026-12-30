@@ -82,13 +82,13 @@ file with the copy of MAAT.
 
 `-k` and `-m` reach a DTX2 to DTX7 file alone, `-p` and `-copies` a DTX2 or
 DTX3 file, `-period` a DTX3 to DTX6 file, `-t` a DTX4 or DTX5 file, `-d` a
-DTX5 to DTX7 file, and `-f`, `-g`, `-pairs`, `-noadded`, `-extra` and `-busy` a
-DTX7 file: the other variants leave every column as it is. Every ST4 column is packed
-with `-l65535` as well (abi.md 5). Under DTX3 to DTX7 the writer finds the
-constant columns itself, a column whose values are equal, and writes each as
-its value (SPEC.md 2.4 to 2.8). It numbers the slots in the order of the
-columns, and those of a DTX7 table in the order of their first columns, or as
-`-busy` needs them. A DTX4 live column is packed by MAAT with copies of the
+DTX5 to DTX7 file, and `-f`, `-g`, `-pairs`, `-noadded`, `-extra` and `-busy`
+a DTX7 file: the other variants leave every column as it is. Every ST4 column
+is packed with `-l65535` as well (abi.md 5). Under DTX3 to DTX7 the writer
+finds the constant columns itself, a column whose values are equal, and writes
+each as its value (SPEC.md 2.4 to 2.8). It numbers the slots in the order of
+the columns, and those of a DTX7 table in the order of their first columns, or
+as `-busy` needs them. A DTX4 live column is packed by MAAT with copies of the
 stream and calls of earlier tokens, which its one decoder a unit reads, a DTX5
 live column the same with calls inside a call, and a DTX6 live column the same
 in MAAT's jump form, at format version 4. The DTX7 live columns are packed as

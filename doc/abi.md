@@ -714,8 +714,8 @@ and DTX3 each assemble to one a width a decoder, `k` of 1, 2 or 4 with the
 copy code and without: eighteen each. DTX4, DTX5 and DTX6 each assemble to
 one a width a `k`, nine each. DTX7 assembles to one a width, a `k` of 1 or 2,
 a refill of 16 or 32 bytes, one ring a page or two, and with the added match
-or without it, forty-eight. 115 in all. `StabilityTest` builds the thirty-six of DTX2 and DTX3 and
-checks that no two are the same bytes.
+or without it, forty-eight. 115 in all. `StabilityTest` builds the thirty-six
+of DTX2 and DTX3 and checks that no two are the same bytes.
 
 Which a table needs is its width, in the header at +14, under DTX2 to DTX7
 `k`, under DTX2 and DTX3 the copies flag, and under DTX7 the bytes of a

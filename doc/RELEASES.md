@@ -16,8 +16,9 @@ below it.
   who needs an image and no tool (BINARIES.md)
 - the licence, `LICENSE.txt`, in each of these zips
 - `MANIFEST.txt`: every file's size and sha256 beside what identifies it - a
-  variant, a width, a unit, copies, a refill, `pairs` and `added` for an image, what it
-  contains for a zip - and the source commit the release was built from
+  variant, a width, a unit, copies, a refill, `pairs` and `added` for an
+  image, what it contains for a zip - and the source commit the release was
+  built from
 
 The version names every file. It is read out of `pom.xml`, or named as the
 script's one argument. The pom names the release being cut, and moves to
