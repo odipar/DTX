@@ -14,28 +14,9 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
- * The calls {@code 68k/test/emu/test_dtx.py} makes, against the tools it
- * makes them to.
- *
- * <p>The rig runs the reader under emulation over every variant and every
- * width, and the misaligned access it watches for proves that a word or a
- * long is never at an odd address. It costs minutes, so no build runs
- * it; that left its calls unread, and when the two tools became filters
- * (tools.md) the rig went on naming files and stopped at its first table.
- * The check was in the rig and the rig was not run.
- *
- * <p>So this makes the rig's calls, out of the rig's code: it
- * imports the module and runs the two helpers that reach a tool, over a
- * table of two rows. No emulator runs and no assembler, and it runs in
- * under a second. It catches a tool's interface moving under the rig, the fault
- * that broke it.
- *
- * <p>It also runs the rig whole: every variant and width against the
- * 68000 reader, the round trip from the text to the 68000 and back, several
- * tables in one image, copies at a small ring, and the cells of
- * performance.md the rig counts. That is about an hour of emulation, close
- * to half of it in the tables of DTX6, so up to four processes share it.
- * The workflow leaves this test out and runs the rig in five jobs.
+ * Checks the commands used by {@code 68k/test/emu/test_dtx.py} on a
+ * two-row table, then runs the full 68000 rig in a separate test.
+ * The workflow runs the full rig in parallel jobs.
  */
 final class RigCallsTest {
 

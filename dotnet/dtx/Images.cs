@@ -3,23 +3,10 @@ namespace Dtx;
 using System.Reflection;
 
 /// <summary>
-/// The 68000 images a DTX table is packaged behind.
+/// The 68000 readers embedded from build/68k. If a reader is absent,
+/// Read returns null and the packager checks the path set by DTX_68K.
 ///
-/// <para>115 of them. DTX0 reads a row as one run of bytes, so its
-/// code does not move with the width and one file is every DTX0 table's.
-/// DTX1 moves a value a column, so it has one a width. DTX2 and DTX3 each
-/// have one a width and a build of the decoder built into it: a unit of 1,
-/// 2 or 4, with the copy code and without. DTX4, DTX5 and DTX6 each have
-/// one a width and a unit: MAAT has one build a unit, DTX5's keeps a stack
-/// of open calls, and DTX6's is MAAT_fast.S. DTX7 has two a width, a unit of
-/// 1 or 2 and a refill of 16 or 32 bytes: MAAT_rows.S with one ring a page,
-/// and with two. They are built once and an assembly that packages a table
-/// contains them rather than assembling one. doc/tools.md defines how they
-/// are built and doc/abi.md what each of them does.</para>
-///
-/// <para>They are build output, embedded from build/68k. An assembly built
-/// without them does not contain one: Read returns null and the caller
-/// resolves an image as it otherwise would, through DTX_68K.</para>
+/// See doc/BINARIES.md for the file names and build options.
 /// </summary>
 public static class Images
 {

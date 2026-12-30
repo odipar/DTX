@@ -11,18 +11,12 @@ import org.maat.RowDecoder;
 import org.maat.RowFile;
 
 /**
- * A DTX file as a standalone 68000 image: the code, then the table's bytes,
- * reached PC relative.
+ * Combines one or more DTX tables with a 68000 reader. The packager
+ * fills the format block and appends the tables, each preceded by a
+ * column table under DTX2. See {@code doc/abi.md} for the image layout.
  *
- * <p>The code is the variant's template under {@code 68k/}: DTX0.S, DTX1.S
- * or DTX2.S, which rmac assembles. This class does not write an instruction:
- * it defines the figures of one table, as equates in {@code DTX_table.i}. The
- * column table and the table's bytes follow the code, appended to what rmac
- * writes, so {@code _columns} is the last label of the template and the code
- * ends on a long to put them there.
- *
- * <p>{@code doc/abi.md} defines the four calls, the format block and the
- * state block.
+ * <p>Building the readers from the templates in {@code 68k/} requires
+ * rmac. Packaging with an existing reader requires only its bytes.
  */
 public final class Packager {
 
@@ -284,14 +278,12 @@ public final class Packager {
     }
 
     /**
-     * The state block a packaged DTX2 to DTX7 reader needs, in bytes. A
-     * replayed payload adds a copy of the registers a column with a ring
-     * behind the rings, where the reader puts them at the row its loop
-     * begins (abi.md 4). DTX2 has a ring for every column; DTX3 to DTX6 for
-     * their live columns alone. DTX5 and DTX6 add a stack of {@code D} open
-     * calls a live column, before the rings, and DTX6 the {@link #ALIGNED}
-     * bytes its rings move on. DTX7's is {@link #stateBytes7}, with one ring
-     * a page.
+     * The state block size in bytes for DTX2 to DTX7.
+     * DTX2 uses a ring per column and DTX3 to DTX6 a ring per live
+     * column. A replayed loop needs space for saved decoder registers.
+     * DTX5 and DTX6 reserve four bytes per frame of each slot's depth.
+     * DTX6 also needs space to align the rings. For DTX7 this overload
+     * uses one ring per page.
      */
     static int stateBytes(Dtx.Header header, Packed packed) {
         return stateBytes(header, packed, Dtx7.STRIDE);
@@ -529,11 +521,8 @@ public final class Packager {
     }
 
     /**
-     * The file the code for one build is in. A build assembles to one
-     * code for any table it reads: DTX0 one, DTX1 one a width, DTX2 and DTX3
-     * one a width, a unit and the copy code or not, DTX4, DTX5 and DTX6
-     * one a width and a unit, and DTX7 one a width, a unit, a refill and one
-     * ring a page or two.
+     * The reader filename for DTX0 to DTX6. For DTX7 use the overload
+     * with the refill size and reader options.
      */
     public static String carriedName(int variant, int width, int unit,
             boolean copies) {
@@ -675,18 +664,8 @@ public final class Packager {
     }
 
     /**
-     * One image: this code, then a column table and a table's bytes for
-     * each file, and the format block written to define the code and the
-     * first of them.
-     *
-     * <p>The code is the same bytes any table that follows it, so a
-     * combine writes the six fields the first table defines. It checks
-     * the ones it cannot write: the variant, the width the code reads
-     * values at, under DTX2 to DTX7 the unit the decoder built into the code
-     * decodes at, and under DTX7 the period and that {@code N} is at most the
-     * stride. Every table past the first meets the first as well, on the
-     * figures an image defines once (doc/abi.md 1): the variant, the width,
-     * the unit and, under DTX2, {@code P} and {@code N}.
+     * Combines the supplied reader with one table. Only DTX2 needs
+     * a column table between the code and the header (doc/abi.md 1).
      *
      * @throws IllegalStateException where the code is for another variant,
      *     another width or another unit, where it and its format block
@@ -819,12 +798,7 @@ public final class Packager {
         return new Packaged(image, headers);
     }
 
-    /** One image defines the variant, the width, the unit and, under DTX2
-     *  to DTX7, {@code P} once, and under DTX2 {@code N} and the copies
-     *  flag (doc/abi.md 1), so every table past the first meets what the
-     *  first defines. Under DTX3 to DTX7 each table defines its ring, under
-     *  DTX5 to DTX7 its {@code D}, and under DTX3 a table without copies
-     *  reads through the copy code.
+    /** Checks the fields common to all tables in the image (doc/abi.md 1).
      *
      *  @throws IllegalStateException naming the figure two tables differ on
      */
@@ -856,29 +830,21 @@ public final class Packager {
     }
 
     /**
-     * The image, combined from the code in this repository.
-     *
-     * <p>The file defines which of the 115 it needs: the variant,
-     * the width every value is written in, under DTX2 to DTX7 the unit its
-     * columns are packed at, under DTX2 and DTX3 whether they contain copies
-     * from the literal stream (R5.10, R8.7), and under DTX7 the bytes of a
-     * refill. No word from a caller enters it, so no word can differ from
-     * the bytes. A DTX7 image has one ring a page: {@link #pairedImage} is
-     * the other choice.
+     * Packages one table with the default reader for its layout.
+     * For DTX7 the default is one ring per page with the added match.
      */
     public static byte[] image(byte[] file) {
         return packaged(List.of(file)).image();
     }
 
     /**
-     * The same, of one table or several: the code every one of them needs,
-     * then a column table and a table's bytes for each, in the order named.
-     * What comes back names where each table's header is, the address
-     * a caller hands {@code DTX_init} (doc/abi.md 2).
+     * Packages the tables in order and returns the image and the header
+     * offsets for {@code DTX_init}. The format block records the largest
+     * state block size among the tables.
      *
-     * <p>The first file names the code, and every other meets it: an image
-     * defines the variant, the width, the unit and, under DTX2, the period
-     * and the ring once.
+     * <p>All tables share a variant. DTX1 to DTX7 share the width. DTX2 to
+     * DTX7 also share the unit and period. DTX2 requires the same ring size
+     * and copies flag. DTX3 uses the copy code if any table needs it.
      */
     public static Packaged packaged(List<byte[]> files) {
         return assembledFrom(files, Reader.PLAIN);

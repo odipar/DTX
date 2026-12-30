@@ -1,9 +1,7 @@
-// Package pack combines a DTX table with the 68000 image that reads it.
-//
-// One build is one code, so nothing here assembles: it reads the image for
-// the build the table needs, writes the six fields the table defines into
-// the format block, and appends the column table and the table's bytes.
-// doc/abi.md defines the image, the format block and the column table.
+// Package pack combines one or more DTX tables with a 68000 reader.
+// CombineMany fills the format block and appends the tables, each preceded
+// by a column table under DTX2. CodeWith assembles a reader with rmac.
+// See doc/abi.md for the image layout.
 package pack
 
 import (
@@ -176,13 +174,12 @@ func StateBytes() int {
 	return Plain
 }
 
-// PackedStateBytes returns the state block a packaged DTX2 to DTX7 reader
-// needs. A replayed payload adds a copy of the registers a column with a
-// ring behind the rings, where the reader puts them at the row its loop
-// begins (abi.md 4). DTX2 has a ring for every column; DTX3 to DTX6 for
-// their live columns alone. DTX5 and DTX6 add a stack of D open calls a
-// live column, before the rings, and DTX6 the Aligned bytes its rings move
-// on. DTX7's is StateBytes7, with one ring a page.
+// PackedStateBytes returns the state block size in bytes for DTX2 to DTX7.
+// DTX2 uses a ring per column and DTX3 to DTX6 a ring per live
+// column. A replayed loop needs space for saved decoder registers.
+// DTX5 and DTX6 reserve four bytes per frame of each slot's depth.
+// DTX6 also needs space to align the rings. For DTX7 this function
+// uses one ring per page.
 func PackedStateBytes(header dtx.Header, given Packed) (int, error) {
 	return stateBytes(header, given, dtx.StrideDtx7)
 }
@@ -326,28 +323,17 @@ func ColumnTable(file []byte, header dtx.Header) ([]byte, error) {
 	return out, nil
 }
 
-// Combine returns one image: this code, the column table, the table's bytes,
-// and the format block written to define the three.
-//
-// The code is the same bytes any table that follows it, so a combine
-// writes the six fields the table defines. It checks the ones it cannot
-// write: the variant, the width the code reads values at, under every variant
-// but DTX0, the unit the decoder decodes at, zero under the plain variants,
-// and under DTX7 the period and that N is at most the stride.
+// Combine packages a table with the supplied reader. Only DTX2 needs
+// a column table between the code and the header (doc/abi.md 1).
 func Combine(code, file []byte, header dtx.Header) ([]byte, error) {
 	out, _, err := CombineMany(code, [][]byte{file}, header)
 	return out, err
 }
 
-// CombineMany returns the image of one table or several, and where each
-// table's header is in it: the code once, then a column table and a
-// table's bytes for each, every pair on a long. What comes back names the
-// address a caller hands DTX_init (doc/abi.md 2).
-//
-// The first file names the code and every other meets it on what an image
-// defines once (doc/abi.md 1): the variant, the width, the unit and, under
-// DTX2 to DTX7, the period, and under DTX2 the ring and the copies flag.
-// The code has the copy code where the first table has copies.
+// CombineMany packages the tables in order with the supplied reader
+// and returns the header offsets for DTX_init. It uses the copies flag
+// of the first table. For a DTX3 reader with copy code and a first
+// table without copies, use CombineWith.
 func CombineMany(code []byte, files [][]byte, header dtx.Header) ([]byte, []int, error) {
 	if len(files) == 0 {
 		return nil, nil, fmt.Errorf("no table: an image contains one at least")
@@ -531,24 +517,17 @@ func boolAsInt(of bool) int {
 	return 0
 }
 
-// Image returns the image for this table, from the code this build contains.
-//
-// The file defines which of the 115 it needs: the variant, the
-// width every value is written in, under DTX2 to DTX7 the unit its columns
-// are packed at, under DTX2 and DTX3 whether they contain copies from the
-// literal stream (R5.10, R8.7), and under DTX7 the bytes of a refill. No word
-// from a caller enters it, so no word can differ from the bytes. A DTX7 image
-// has one ring a page: PairedImage is the other choice.
+// Image packages one table with the default reader for its layout.
+// For DTX7 the default is one ring per page with the added match.
 func Image(file []byte) ([]byte, error) {
 	out, _, err := Images([][]byte{file})
 	return out, err
 }
 
-// Images returns the image of one table or several, and where each table's
-// header is in it. The first file names the code and every other meets
-// it: an image defines the variant, the width, the unit and, under DTX2, the
-// period and the ring once. Under DTX3 the code has the copy code where any
-// table has copies.
+// Images packages the tables in order and returns the header offsets.
+// All tables share a variant. DTX1 to DTX7 share the width. DTX2 to
+// DTX7 also share the unit and period. DTX2 requires the same ring size
+// and copies flag. DTX3 uses the copy code if any table needs it.
 func Images(files [][]byte) ([]byte, []int, error) {
 	return imagesOf(files, Reader{})
 }

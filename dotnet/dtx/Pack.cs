@@ -5,14 +5,10 @@ using System.Text;
 using Maat;
 
 /// <summary>
-/// Combines a DTX table with the 68000 image that reads it.
-///
-/// <para>One build is one code, so packaging combines rather than
-/// assembles: it reads the image for the build the table needs, writes the
-/// six fields the table defines into the format block, and appends the
-/// column table and the table's bytes. Code assembles a template with rmac,
-/// which is the one step an assembler is needed for. doc/abi.md defines the
-/// image, the format block and the column table.</para>
+/// Combines one or more DTX tables with a 68000 reader. The packager
+/// fills the format block and appends the tables, each preceded by a
+/// column table under DTX2. Code assembles a reader with rmac.
+/// See doc/abi.md for the image layout.
 /// </summary>
 public static class Pack
 {
@@ -204,13 +200,12 @@ public static class Pack
     public static int StateBytes(Header header) => Plain;
 
     /// <summary>
-    /// The state block a packaged DTX2 to DTX7 reader needs, in bytes. A
-    /// replayed payload adds a copy of the registers a column with a ring
-    /// behind the rings, where the reader puts them at the row its loop
-    /// begins (abi.md 4). DTX2 has a ring for every column; DTX3 to DTX6 for
-    /// their live columns alone. DTX5 and DTX6 add a stack of D open calls a
-    /// live column, before the rings, and DTX6 the Aligned bytes its rings
-    /// move on. DTX7's is StateBytes7, with one ring a page.
+    /// The state block size in bytes for DTX2 to DTX7.
+    /// DTX2 uses a ring per column and DTX3 to DTX6 a ring per live
+    /// column. A replayed loop needs space for saved decoder registers.
+    /// DTX5 and DTX6 reserve four bytes per frame of each slot's depth.
+    /// DTX6 also needs space to align the rings. For DTX7 this overload
+    /// uses one ring per page.
     /// </summary>
     public static int PackedStateBytes(Header header, Packed given) =>
             PackedStateBytes(header, given, Dtx7.Stride);
@@ -397,23 +392,15 @@ public static class Pack
     }
 
     /// <summary>
-    /// One image: this code, the column table, the table's bytes, and the
-    /// format block written to define the three.
-    ///
-    /// <para>The code is the same bytes any table that follows it, so a
-    /// combine writes the six fields the table defines. It checks the
-    /// ones it cannot write: the variant, the width, under DTX2 to DTX7 the
-    /// unit the decoder built into the code decodes at, and under DTX7 the
-    /// period and that N is at most the stride.</para>
+    /// Combines the supplied reader with one table. Only DTX2 needs
+    /// a column table between the code and the header (doc/abi.md 1).
     /// </summary>
     public static byte[] Combine(byte[] code, byte[] file, Header header) =>
             Combine(code, new List<byte[]> { file }, header, out _);
 
     /// <summary>
-    /// The same, of one table or several: the code once, then a column
-    /// table and a table's bytes for each. <paramref name="headers"/> comes
-    /// back naming where each table's header is, the address a caller
-    /// hands DTX_init (doc/abi.md 2).
+    /// Combines the supplied reader with the tables in order. The
+    /// header offsets for DTX_init are in <paramref name="headers"/>.
     /// </summary>
     public static byte[] Combine(byte[] code, List<byte[]> files, Header header,
             out int[] headers)
@@ -540,12 +527,7 @@ public static class Pack
     }
 
     /// <summary>
-    /// One image defines the variant, the width, the unit and, under DTX2
-    /// to DTX7, P once, and under DTX2 N and the copies flag (doc/abi.md
-    /// 1), so every table past the first meets what the first defines.
-    /// Under DTX3 to DTX7 each table defines its ring, under DTX5 to DTX7
-    /// its D, and under DTX3 a table without copies reads through the copy
-    /// code.
+    /// Checks the fields common to all tables in the image (doc/abi.md 1).
     /// </summary>
     private static void Same(Header first, Packed given, byte[] file,
             Header header)
@@ -580,24 +562,17 @@ public static class Pack
     }
 
     /// <summary>
-    /// The image for this table, from the code this build contains.
-    ///
-    /// <para>Which of the 115 it needs is the file's to define: the
-    /// variant, the width every value is written in, under DTX2 to DTX7 the
-    /// unit its columns are packed at, under DTX2 and DTX3 whether they
-    /// contain copies from the literal stream (R5.10, R8.7), and under DTX7
-    /// the bytes of a refill. No word from a caller enters it, so no word can
-    /// differ from the bytes. A DTX7 image has one ring a page: PairedImage
-    /// is the other choice.</para>
+    /// Packages one table with the default reader for its layout.
+    /// For DTX7 the default is one ring per page with the added match.
     /// </summary>
     public static byte[] Image(byte[] file) =>
             Image(new List<byte[]> { file }, out _);
 
     /// <summary>
-    /// The same, of one table or several: the first file names the code and
-    /// every other meets it on what an image defines once, the variant, the
-    /// width, the unit and, under DTX2, the period and the ring. Under DTX3
-    /// the code has the copy code where any table has copies.
+    /// Packages the tables in order and returns the header offsets.
+    /// All tables share a variant. DTX1 to DTX7 share the width. DTX2 to
+    /// DTX7 also share the unit and period. DTX2 requires the same ring size
+    /// and copies flag. DTX3 uses the copy code if any table needs it.
     /// </summary>
     public static byte[] Image(List<byte[]> files, out int[] headers) =>
             Image(files, false, false, out headers);

@@ -1,5 +1,5 @@
 ; -----------------------------------------------------------------------------
-; DTX3.S - a DTX3 table read on the 68000: four calls, one table, PC relative
+; DTX3.S - DTX3 reader for the 68000
 ;
 ; By Robbert van Dalen. Written by Claude (Anthropic's Claude Code) under
 ; Robbert's direction. Use it freely, including commercially, as long as your
@@ -10,17 +10,11 @@
 ; variant it contains. dtx-blobs assembles this once a width and a decoder,
 ; and a packager combines that code with the table (doc/abi.md 5).
 ;
-; DTX3 has a constant column as its value and packs every other with ST4,
-; and this reader is DTX2.S's for the live columns alone. The live columns
-; have the slots 0 to L minus 1, in any order: every slot decodes through its
-; ring; init fills every ring with P rows; and after that one slot is
-; refilled a row, the one whose turn it is. So a read finds one value in
-; each ring and never enters a decoder. ST4_wrap.S, the copy carried into
-; this repository, is the decoder, built at the unit the payload defines.
+; Each live column has a slot and a ring. Init fills each ring with up to
+; P rows. The first L turns of each period refill one slot each, in order.
+; The remaining turns are idle. Tables in one image may differ in N.
 ;
-; THE CODE DOES NOT MOVE WITH THE TABLE. R, C, RR, L, P and N reach it at
-; run time and are in the state block. Each table defines its N, so the
-; tables of one image differ in their rings.
+; ST4_wrap.S decodes the live columns. Constant values are in the payload.
 ;
 ; A READ IS THE CALLER'S. An advance leaves the pointer at slot 0's value
 ; for the row, and every ring is N bytes, so slot j's value is j rings
@@ -29,10 +23,7 @@
 ; DTX_metadata reports the stride and the first table's map, and nothing
 ; here copies a row anywhere.
 ;
-; WHAT MOVES THE CODE is the width and the decoder: the width every value is
-; written in (R6.3) and k and the copy code are assembly-time constants, so a
-; table of another width, or packed at another unit, or with copies, contains
-; other instructions. That costs one build a width a unit.
+; Each width and unit has two builds, with and without ST4 copy code.
 ;
 ; ONE FILL AND ONE REFILL FOR EVERY SLOT. Every ring is N bytes and every
 ; decoder state 48, so the ring, the state and the stream record of slot j

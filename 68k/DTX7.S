@@ -1,5 +1,5 @@
 ; -----------------------------------------------------------------------------
-; DTX7.S - a DTX7 table read on the 68000: four calls, one table, PC relative
+; DTX7.S - DTX7 reader for the 68000
 ;
 ; By Robbert van Dalen. Written by Claude (Anthropic's Claude Code) under
 ; Robbert's direction. Use it freely, including commercially, as long as your
@@ -12,16 +12,11 @@
 ; instructions that find the file, a jump is its MAAT_rows_seek, and an
 ; advance is its MAAT_rows_next.
 ;
-; WHAT MOVES THE CODE is the width, the unit, the refill and the stride, each
-; an assembly-time constant, so there is one build a width a unit a refill a
-; stride. The stride, MAAT_STRIDE, is the distance from one ring to the next:
-; 256, one ring a page of 256 bytes, or 128, two rings a page, for tables with
-; an N of at most 128. DTX_table.i defines it for two rings a page, and it is
-; 256 where that file does not. DTX_PERIOD, the rows of a refill, and
-; MAAT_STRIDE are the build's and are assembled into the format block; a
-; packager checks the first against the table and computes the state from the
-; second (doc/abi.md 5). L, N and D are fields of the MAAT file, so the tables
-; of one image differ in all three.
+; For each width, unit and refill size, the reader has four builds.
+; Each stride has a build with the MAAT added match and one without it.
+; MAAT_STRIDE is 256 bytes for one ring per page or 128 for two rings
+; per page. The latter requires N at most 128. The format block records
+; the stride and DTX_PERIOD, the rows per refill (doc/abi.md 5).
 ;
 ; A READ IS THE CALLER'S. An advance leaves the pointer at slot 0's value for
 ; the row, and slot j's value is MAAT_STRIDE times j bytes further on, at

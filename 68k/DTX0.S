@@ -1,38 +1,16 @@
 ; -----------------------------------------------------------------------------
-; DTX0.S - a DTX0 table read on the 68000: four calls, one table, PC relative
+; DTX0.S - DTX0 reader for the 68000
 ;
 ; By Robbert van Dalen. Written by Claude (Anthropic's Claude Code) under
 ; Robbert's direction. Use it freely, including commercially, as long as your
 ; documentation says you used DTX (see LICENSE).
 ;
-; doc/abi.md defines the calls, the format block and the state block. One
-; template a variant: this file reads only DTX0, so no call in it tests which
-; variant it contains.
+; DTX_init computes the row size from the selected table's header and
+; writes it into DTX_advance and DTX_jump. The code must be in RAM. On a
+; 68030, flush the instruction cache after DTX_init.
 ;
-; THE CODE DOES NOT MOVE WITH THE TABLE. R, RR and the row's bytes reach it at
-; run time rather than at assembly time: DTX_init reads them out of the format
-; block and the table's header and writes them into the instructions that
-; read them. Every DTX0 image contains the same instructions, byte for byte;
-; the table behind them differs.
-;
-; That costs a read-only image. The code writes to itself at init, so it
-; is in RAM rather than ROM, and a 68030 caller flushes the instruction
-; cache after DTX_init. A 68000 writes to its code freely.
-;
-; DTX0 lays the rows one after another, so one pointer walks them and a read is
-; one run of bytes. The width every value is written in does not reach this
-; file: a row is a run either way, so one build reads a DTX0 table of any
-; width.
-;
-; THE TABLE'S BYTES FOLLOW THE CODE. Nothing here contains them: _columns is the
-; last label and the code ends on a long, so the packager appends the .dtx
-; file to what rmac writes and _columns is where it lands. DTX0 does not have
-; a column table, so under this variant the table's header is the first
-; byte there.
-;
-; NOTHING IS CHECKED. No call checks the table, the state block, the row
-; number or the address a row goes to. doc/abi.md 7 lists what each call
-; assumes without checking.
+; Each row is a run of C times W bytes. One build reads every width.
+; The first table begins at _columns. See doc/abi.md for the four calls.
 ; -----------------------------------------------------------------------------
 
         .68000
@@ -56,15 +34,9 @@
         .endm
 
 ; -----------------------------------------------------------------------------
-; DTX_init. a1 the header of the table to read (doc/abi.md 2). It writes
-; that table's figures into the instructions below, parks its payload for a
-; jump to reach, and leaves the pointer a row below row 0, so the advance
-; into row 0 steps like any other advance.
-;
-; The row's bytes come out of the table's header and not out of the
-; format block, which records the first table's: an image contains several
-; tables, and the figure below is in three instructions, so it is this
-; table's or the reads are another's.
+; DTX_init. a1 points at the selected header. Save the payload address
+; for jumps and set the pointer one row before row 0. The format block
+; records only the first table's row size.
 
 DTX_init:
         clr.w   DTX_TURN(a6)
