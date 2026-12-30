@@ -579,6 +579,20 @@ func ImagesWith(files [][]byte, reader Reader) ([]byte, []int, error) {
 	return imagesOf(files, reader)
 }
 
+// Shorter returns how many bytes the code of a DTX7 reader is shorter without
+// the added match, at this unit and refill and one ring a page. With two rings
+// a page it is up to 8 bytes more.
+func Shorter(unit, refill int) (int, error) {
+	build := image.Build{Variant: dtx.DTX7, Width: 1, Unit: unit, Refill: refill}
+	long, err := build.Code()
+	if err != nil {
+		return 0, err
+	}
+	build.NoAdded = true
+	short, err := build.Code()
+	return len(long) - len(short), err
+}
+
 // Added reports whether a table needs the reader with the added match: it is
 // of another variant than DTX7, or a stream of it has that token. It decodes
 // the tables.

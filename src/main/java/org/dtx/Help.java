@@ -39,7 +39,7 @@ final class Help {
 
     static final String WRITE = """
             dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]
-                      [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-noadded]
+                      [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-noadded[N]]
                       [-extraN] [-busyN,N,...] [-text]
 
             Writes the table on standard input to standard output. The input is a DTX
@@ -77,9 +77,11 @@ final class Help {
                            ring found without -m is the one of the least price
                            with the bytes of the state block in it (one ring a
                            page, and the least price of the file)
-              -noadded     DTX7: leaves the added match out of the streams, for
-                           dtx-package -noadded and its shorter reader (the added
-                           match where it is the cheapest token)
+              -noadded[N]  DTX7: leaves the added match out of the streams, for
+                           dtx-package -noadded and its shorter reader. With an N,
+                           the bytes of that difference, only where the file and
+                           its reader are smaller together (the added match where
+                           it is the cheapest token)
               -extraN      DTX7: a shorter longest advance, for streams that are
                            at most N thousandths longer, 0 to 1000 (0)
               -busyN,N,... DTX7: the cycles of the player in each row beside the

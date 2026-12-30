@@ -220,6 +220,11 @@ class BlobTest {
             int bytes = Integer.parseInt(m.group(
                     build.unit() + (build.refill() == 32 ? 2 : 0)));
             int init = 2 + Dtx.getWord(code, 2);
+            assertEquals(Packager.carriedCode(Dtx.DTX7, 1, build.unit(), false,
+                    build.refill(), new Packager.Reader(false, false)).length
+                    + Packager.shorter(build.unit(), build.refill()),
+                    Packager.carriedCode(Dtx.DTX7, 1, build.unit(), false,
+                    build.refill(), Packager.Reader.PLAIN).length);
             assertEquals(code.length, (init + bytes + 3) / 4 * 4,
                     build.name());
         }

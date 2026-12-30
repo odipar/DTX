@@ -106,7 +106,7 @@ public static class Tools
         var groups = new List<int[]>();
         string width = "", packer = "", copies = "";
         bool pairs = false, noAdded = false, toText = false;
-        int extra = 0;
+        int extra = 0, shorter = 0;
         int[]? busy = null;
         foreach (string arg in args)
         {
@@ -131,6 +131,8 @@ public static class Tools
             else if (arg == "-pairs") pairs = true;
             // DTX7: streams for the reader without the added match
             else if (arg == "-noadded") noAdded = true;
+            // the same where the file and its reader are smaller
+            else if (arg.StartsWith("-noadded", StringComparison.Ordinal)) shorter = Number(arg, 8);
             else if (arg.StartsWith("-p", StringComparison.Ordinal)) packer = arg[2..];
             // DTX7: the bytes of a refill, and the columns that share a slot
             else if (arg.StartsWith("-f", StringComparison.Ordinal)) refill = Number(arg);
@@ -241,7 +243,7 @@ public static class Tools
             Console.Error.WriteLine("-pairs: two rings a page go with DTX7");
             return 2;
         }
-        else if (noAdded)
+        else if (noAdded || shorter != 0)
         {
             Console.Error.WriteLine("-noadded: streams without the added match"
                     + " go with DTX7");
@@ -277,7 +279,8 @@ public static class Tools
             Format.Dtx5 => Dtx4.Write5(table, unit, ring, cap, depth, multiple),
             Format.Dtx6 => Dtx4.Write6(table, unit, depth, multiple),
             Format.Dtx7 => Dtx7.Write(table, new Dtx7.Options(unit, ring, refill,
-                    depth, groups, pairs, extra, rows, noAdded)),
+                    depth, groups, pairs, extra, rows, noAdded,
+                    shorter)),
             _ => throw new ArgumentException(
                     $"the variant is 0 to 7, not {variant}"),
         };

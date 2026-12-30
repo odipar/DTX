@@ -916,6 +916,17 @@ public final class Packager {
     }
 
     /**
+     * How many bytes the code of a DTX7 reader is shorter without the added
+     * match, at this unit and refill and one ring a page. With two rings a
+     * page it is up to 8 bytes more.
+     */
+    public static int shorter(int unit, int refill) {
+        return carriedCode(Dtx.DTX7, 1, unit, false, refill, Reader.PLAIN).length
+                - carriedCode(Dtx.DTX7, 1, unit, false, refill,
+                        new Reader(false, false)).length;
+    }
+
+    /**
      * Whether a table needs the reader with the added match: it is of another
      * variant than DTX7, or a stream of it has that token. It decodes the
      * tables.

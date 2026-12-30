@@ -435,6 +435,9 @@ func TestTheShorterReaderIsForTablesWithoutTheAddedMatch(t *testing.T) {
 		}
 		files = append(files, file)
 	}
+	if by, err := Shorter(1, 32); err != nil || by != 520 {
+		t.Errorf("the code is %d bytes shorter: %v", by, err)
+	}
 	for _, c := range []struct {
 		files [][]byte
 		short int

@@ -74,7 +74,7 @@ file with the copy of MAAT.
 | `-fF` | under DTX7, the bytes of a refill: 16 or 32 (R12.4). The default is 16 where `L` times the width is at most 16, and 32 above |
 | `-gGROUPS` | under DTX7, the groups of columns behind one slot (R12.2): the columns of a group joined by `+`, and the groups by a comma, as `-g0+1,2+3+4`. The default is a slot a live column |
 | `-pairs` | under DTX7, pack for two rings in a page of 256 bytes, the image of `dtx-package -pairs`. The default is one ring a page |
-| `-noadded` | under DTX7, streams without the added match, for the shorter reader of `dtx-package -noadded`. The default is the added match where it is the cheapest token |
+| `-noadded[N]` | under DTX7, streams without the added match, for the shorter reader of `dtx-package -noadded`. With an N, the bytes of that difference, only where the file and its reader are smaller together. The default is the added match where it is the cheapest token |
 | `-extraN` | under DTX7, a shorter longest advance: the streams are at most N thousandths longer than without the flag, 0 to 1000. The default is 0 |
 | `-busyN,N,...` | under DTX7, the cycles of the player in each row beside the advance to it, 0 to 1,000,000 each, and over again from the first where the table has more rows: the writer selects the order of the slots for the shortest longest row. The default is the order of the columns |
 | `-pPACKER` | an ST4 executable to pack with, instead of the copy in this repository. Nothing needs one: name it to pack with a build newer than the copy |
@@ -144,8 +144,11 @@ written as well, and some of its rows have more than one turn (abi.md 4).
 
 `-noadded` is for a table whose reader plays that table alone. A stream then
 has other tokens in place of the added match, so the file is usually longer,
-and the reader is 280 to 528 bytes shorter. To find the smaller total, write
-the table both ways and add the image of each.
+and the reader is 280 to 528 bytes shorter. `-noaddedN` finds the smaller
+total: the writer packs the table with the added match, packs it again without
+it at the same ring, and keeps the file with the fewest bytes together with
+its state block, where a file with the token counts N bytes more. At a unit of
+1 and a refill of 32 bytes N is 520.
 
 ### The text
 

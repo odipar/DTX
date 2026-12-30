@@ -24,7 +24,7 @@ public static class Help
 
     public const string Write =
               "dtx-write [-vV] [-wW] [-rRR] [-kK] [-mN] [-tT] [-dD] [-pPACKER]\n"
-            + "          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-noadded]\n"
+            + "          [-periodQ] [-copies[S]] [-fF] [-gGROUPS] [-pairs] [-noadded[N]]\n"
             + "          [-extraN] [-busyN,N,...] [-text]\n"
             + "\n"
             + "Writes the table on standard input to standard output. The input is a DTX\n"
@@ -62,9 +62,11 @@ public static class Help
             + "               ring found without -m is the one of the least price\n"
             + "               with the bytes of the state block in it (one ring a\n"
             + "               page, and the least price of the file)\n"
-            + "  -noadded     DTX7: leaves the added match out of the streams, for\n"
-            + "               dtx-package -noadded and its shorter reader (the added\n"
-            + "               match where it is the cheapest token)\n"
+            + "  -noadded[N]  DTX7: leaves the added match out of the streams, for\n"
+            + "               dtx-package -noadded and its shorter reader. With an N,\n"
+            + "               the bytes of that difference, only where the file and\n"
+            + "               its reader are smaller together (the added match where\n"
+            + "               it is the cheapest token)\n"
             + "  -extraN      DTX7: a shorter longest advance, for streams that are\n"
             + "               at most N thousandths longer, 0 to 1000 (0)\n"
             + "  -busyN,N,... DTX7: the cycles of the player in each row beside the\n"

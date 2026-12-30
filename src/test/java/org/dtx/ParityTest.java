@@ -304,6 +304,8 @@ class ParityTest {
                 List.of("-v7", "-w1", "-m96", "-g1+3,2+4", "-pairs"),
                 List.of("-v7", "-w1", "-m160", "-pairs"),
                 List.of("-v7", "-w1", "-noadded"),
+                List.of("-v7", "-w1", "-pairs", "-noadded520"),
+                List.of("-v7", "-w2", "-k2", "-noadded1"),
                 List.of("-v7", "-w2", "-k2", "-r100", "-pairs", "-noadded"),
                 List.of("-v7", "-w1", "-extra10"),
                 List.of("-v7", "-w2", "-r100", "-g1+3", "-busy900,0,5,1400"),
