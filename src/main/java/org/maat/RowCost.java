@@ -242,7 +242,7 @@ final class RowCost {
             if (kind == SKIP) {
                 cycles = 124 * whole;
             } else if (kind == LITERALS) {
-                cycles = (188 + 12 * r) * whole;
+                cycles = (188 + (bytes ? 12 : 10) * r) * whole;
             } else {
                 cycles = turns(off, q, whole);
             }

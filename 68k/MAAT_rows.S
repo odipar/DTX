@@ -589,7 +589,7 @@ maat_skip_ends:                         ; 32 + 46 + 90, k = 1: 98
         bra.w   maat_token              ; 10
 
 ; A literal run in hand.
-maat_literals:                          ; whole 32 + 156 + 12 MAAT_MOVES
+maat_literals:                          ; a full refill of literals
         MAAT_LINK                       ; 20
         addi.w  #MAAT_BUDGET,(a3)       ; 16
         bgt.s   maat_literals_end       ; 8
@@ -597,9 +597,16 @@ maat_literals:                          ; whole 32 + 156 + 12 MAAT_MOVES
         move.l  MAAT_F_RING(a3),d5      ; 16
         MAAT_AT d5                      ; 12
         movea.l d5,a1                   ; 4
+        .if MAAT_UNIT=2
+; Both addresses are even and the refill is a multiple of four bytes.
+        .rept   MAAT_REFILL/4
+        move.l  (a0)+,(a1)+             ; 20
+        .endr
+        .else
         .rept   MAAT_MOVES
         MAAT_LITERAL
         .endr
+        .endif
         move.l  a0,MAAT_F_A0(a3)        ; 16
         MAAT_STEP                       ; 48
 

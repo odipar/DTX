@@ -40,10 +40,10 @@ In this order, from the image's first byte:
 | .. | 310, 314 or 316, and 340, 346 or 352 with the copy code | under DTX2 and DTX3, ST4's wrap decoder at `k` |
 | .. | 308, 292 or 300 | under DTX4 and DTX5, MAAT's wrap decoder at `k`, one size under both |
 | .. | 1024, 746 or 750 | under DTX6, MAAT's decoder of the jump form at `k`, with `DTX_resume` behind it |
-| .. | 1880 or 1524, and 2296 or 1782 where a refill is 32 bytes | under DTX7 with one ring a page, MAAT's reader of format version 5 at `k` of 1 or 2, one size at every width |
-| .. | 1940 or 1582, and 2356 or 1840 where a refill is 32 bytes | under DTX7 with two rings a page, the same reader at a stride of 128 |
-| .. | 1506 or 1246, and 1778 or 1406 where a refill is 32 bytes | under DTX7 with one ring a page and without the added match, for tables without that token |
-| .. | 1558 or 1296, and 1830 or 1456 where a refill is 32 bytes | under DTX7 with two rings a page and without the added match |
+| .. | 1880 or 1516, and 2296 or 1766 where a refill is 32 bytes | under DTX7 with one ring a page, MAAT's reader of format version 5 at `k` of 1 or 2, one size at every width |
+| .. | 1940 or 1574, and 2356 or 1824 where a refill is 32 bytes | under DTX7 with two rings a page, the same reader at a stride of 128 |
+| .. | 1506 or 1238, and 1778 or 1390 where a refill is 32 bytes | under DTX7 with one ring a page and without the added match, for tables without that token |
+| .. | 1558 or 1288, and 1830 or 1440 where a refill is 32 bytes | under DTX7 with two rings a page and without the added match |
 | .. | .. | the tables, the pair below repeated one a table |
 
 One table, in this order:
