@@ -45,7 +45,7 @@ plus one), modulo 251, so the first rows of the three column table are:
 | advance | 70 | 66 | 634-862 | 598-826 | 406-602 |
 | jump to row 0 | 186 | 78 | 7834 | 6430 | 6432 |
 | jump to row 63 | 186 | 78 | 54824 | 51316 | 42598 |
-| code, bytes | 132 | 80 | 1416 | 1412 | 1420 |
+| code, bytes | 132 | 80 | 1244 | 1240 | 1248 |
 
 ### Twenty columns
 
@@ -55,7 +55,7 @@ plus one), modulo 251, so the first rows of the three column table are:
 | advance | 70 | 66 | 1078 | 820 | 762 |
 | jump to row 0 | 186 | 78 | 55102 | 41284 | 39706 |
 | jump to row 63 | 186 | 78 | 116600 | 92224 | 87764 |
-| code, bytes | 132 | 80 | 1416 | 1412 | 1420 |
+| code, bytes | 132 | 80 | 1244 | 1240 | 1248 |
 
 The tables count [reader calls](abi.md#2-the-four-calls). The caller
 loads the values from the returned address. Count those loads separately.
@@ -126,7 +126,7 @@ turns past the last slot that do not end a period.
 | an idle turn | - | - | - |
 | jump to row 0 | 7844 | 6440 | 6402 |
 | jump to row 63 | 55074 | 51566 | 42296 |
-| code, bytes | 1432 | 1428 | 1436 |
+| code, bytes | 1256 | 1252 | 1260 |
 
 ### Twenty columns
 
@@ -137,7 +137,7 @@ turns past the last slot that do not end a period.
 | an idle turn | - | - | - |
 | jump to row 0 | 55112 | 41294 | 39716 |
 | jump to row 63 | 116766 | 92390 | 87930 |
-| code, bytes | 1432 | 1428 | 1436 |
+| code, bytes | 1256 | 1252 | 1260 |
 
 ### Thirty columns, seventeen constant
 
@@ -148,7 +148,7 @@ turns past the last slot that do not end a period.
 | an idle turn | 154 | 154 | 154 |
 | jump to row 0 | 28884 | 25956 | 25406 |
 | jump to row 63 | 58874 | 52966 | 45958 |
-| code, bytes | 1420 | 1432 | 1432 |
+| code, bytes | 1244 | 1256 | 1256 |
 
 An advance that refills is DTX2's and 4 cycles more: the branch past the
 refill and the step is a word branch, which costs 12 cycles where it falls
@@ -159,9 +159,9 @@ costs more.
 
 **Init under DTX3** is `L` decoder seeds and `L` refills, so the table of
 thirty columns, thirteen of them live, initialises in about half the cycles
-of the twenty column table. The code is 16 bytes larger than DTX2's at a
-width and a unit: init works out where the stream records are behind the
-map and the constant values.
+of the twenty column table. For the two tables with every column live,
+the DTX3 code is 12 bytes larger than the DTX2 code at each unit. Init
+locates the stream records after the map and the constant values.
 
 ## DTX7
 

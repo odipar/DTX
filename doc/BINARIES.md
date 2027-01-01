@@ -34,9 +34,9 @@ The width `W` and unit `K` are 1, 2 or 4 bytes. DTX7 limits `K` to 1
 or 2 and the refill `F` to 16 or 32 bytes.
 
 Each build has four entry points, a format block and reader code with
-no table behind it: 176 bytes for DTX0, 124 for a DTX1 image, 1452 to 1500
-for a DTX2 image, 1464 to 1516 for a DTX3 image, 1428 to 1452 for a DTX4
-image, 1540 to 1564 for a DTX5 image, 2012 to 2296 for a DTX6 image and 1324
+no table behind it: 176 bytes for DTX0, 124 for a DTX1 image, 1280 to 1328
+for a DTX2 image, 1288 to 1340 for a DTX3 image, 1252 to 1276 for a DTX4
+image, 1364 to 1388 for a DTX5 image, 1836 to 2120 for a DTX6 image and 1324
 to 2436 for a DTX7 image. `bin/dtx-blobs` prints each figure as it writes
 the file.
 

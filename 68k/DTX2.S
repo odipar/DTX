@@ -439,8 +439,7 @@ DTX_init:
 ; refill writes (doc/abi.md 4), and a1 comes out of the step the pointer
 ; an advance leaves.
 ;
-; A macro rather than a subroutine: the advance runs it in line, and a jump
-; runs it through DTX_step once a row.
+; A jump calls DTX_advance once per row.
 
         .macro  DTX_ROW
         movea.l DTX_NEXT(a6),a3
@@ -518,13 +517,6 @@ DTX_remaining:
         rts
 
 ; -----------------------------------------------------------------------------
-; DTX_step: one row for a jump, which runs it once a row.
-
-DTX_step:
-        DTX_ROW
-        rts
-
-; -----------------------------------------------------------------------------
 ; DTX_jump. ST4_resume clobbers d3, d4, d5 and a3, so nothing but a6 and the
 ; stack survives a step: the target is on the stack.
 
@@ -532,7 +524,7 @@ DTX_jump:
         move.l  d0,-(a7)                ; the rows still to step
         bsr     DTX_seed                ; the cursor a row below row 0
 .run:
-        bsr     DTX_step
+        bsr     DTX_advance
         subq.l  #1,(a7)
         bpl.s   .run
         addq.l  #4,a7
