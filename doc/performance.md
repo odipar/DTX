@@ -180,7 +180,7 @@ the next (abi.md 4).
 | an idle turn | 102 | 102 |
 | jump to row 0 | 4574 | 4574 |
 | jump to row 63 | 24022 | 20138 |
-| code, bytes | 1916 | 1560 |
+| code, bytes | 1916 | 1552 |
 | ring, bytes | 64 | 128 |
 | refill, bytes | 16 | 16 |
 
@@ -193,7 +193,7 @@ the next (abi.md 4).
 | an idle turn | - | - |
 | jump to row 0 | 30730 | 27614 |
 | jump to row 63 | 91588 | 75850 |
-| code, bytes | 2332 | 1816 |
+| code, bytes | 2332 | 1800 |
 | ring, bytes | 64 | 128 |
 | refill, bytes | 32 | 32 |
 
@@ -206,7 +206,7 @@ the next (abi.md 4).
 | an idle turn | 102 | 102 |
 | jump to row 0 | 18654 | 14890 |
 | jump to row 63 | 57498 | 43546 |
-| code, bytes | 1916 | 1560 |
+| code, bytes | 1916 | 1552 |
 | ring, bytes | 64 | 80 |
 | refill, bytes | 16 | 16 |
 
