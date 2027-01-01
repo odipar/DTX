@@ -241,7 +241,7 @@ internal sealed partial class RowCost
         {
             int whole = Math.Min(left / r, (Last - q) / r);
             cycles = kind == RowKind.Skip ? 124 * whole
-                    : kind == RowKind.Literals ? (188 + (Bytes ? 12 : 10) * r) * whole
+                    : kind == RowKind.Literals ? (188 + 12 * r) * whole
                     : Turns(off, q, whole);
             q += whole * r;
             left -= whole * r;

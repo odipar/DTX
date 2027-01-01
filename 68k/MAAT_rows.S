@@ -599,6 +599,8 @@ maat_literals:                          ; a full refill of literals
         movea.l d5,a1                   ; 4
         .if MAAT_UNIT=2
 ; Both addresses are even and the refill is a multiple of four bytes.
+; The writers use the MAAT 1.0.0 cost of 12 cycles per word for the
+; same parse in all three languages. The longword moves cost 10 per word.
         .rept   MAAT_REFILL/4
         move.l  (a0)+,(a1)+             ; 20
         .endr
