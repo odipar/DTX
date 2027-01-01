@@ -259,17 +259,7 @@ DTX_state:
         moveq   #0,d5
         move.w  d3,d5
         sub.l   d5,d4                   ; the mark past this refill
-        ble.s   .split\~
-        move.l  d4,DTX_D_MARK(a3)
-.whole\~:
-        movem.l (a3),d0-d2/a0-a2/a4-a5
-        .if     DTX_VARIANT=6
-        bsr     DTX_resume
-        .else
-        bsr     MAAT_resume
-        .endif
-        bra.s   .filled\~
-.split\~:
+        bgt.s   .ahead\~
         neg.l   d4                      ; the rest, past the mark
         move.w  d4,-(a7)
         sub.w   d4,d3                   ; up to the mark
@@ -283,15 +273,16 @@ DTX_state:
         tst.w   DTX_D_PHASE(a3)
         bne.s   .back\~
         move.w  #1,DTX_D_PHASE(a3)
+        move.l  a3,d5                   ; save the state address
         movea.l DTX_D_SAVED(a3),a3
         movem.l d0-d2/a0-a2/a4-a5,(a3)
+        movea.l d5,a3
         bra.s   .rest\~
 .back\~:
         movea.l DTX_D_SAVED(a3),a4
         movem.l (a4),d0-d2/a0
         movem.l 20(a4),a2/a4-a5
 .rest\~:
-        movea.l DTX_NEXT(a6),a3
         moveq   #0,d3
         move.w  (a7)+,d3
         move.l  DTX_LOOPFIG(a6),d4
@@ -299,6 +290,12 @@ DTX_state:
         move.l  d4,DTX_D_MARK(a3)       ; the next mark, the loop on
         tst.w   d3
         beq.s   .filled\~
+        bra.s   .resume\~
+.ahead\~:
+        move.l  d4,DTX_D_MARK(a3)
+.whole\~:
+        movem.l (a3),d0-d2/a0-a2/a4-a5
+.resume\~:
         .if     DTX_VARIANT=6
         bsr     DTX_resume
         .else

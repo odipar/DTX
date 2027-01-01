@@ -41,21 +41,21 @@ plus one), modulo 251, so the first rows of the three column table are:
 
 | call | DTX0 | DTX1 | DTX2 k=1 | DTX2 k=2 | DTX2 k=4 |
 |---|---|---|---|---|---|
-| init | 248 | 128 | 7724 | 6356 | 6354 |
-| advance | 70 | 66 | 634-862 | 598-826 | 406-602 |
-| jump to row 0 | 186 | 78 | 7834 | 6430 | 6432 |
-| jump to row 63 | 186 | 78 | 54824 | 51316 | 42598 |
-| code, bytes | 132 | 80 | 1244 | 1240 | 1248 |
+| init | 248 | 128 | 7694 | 6326 | 6324 |
+| advance | 70 | 66 | 624-852 | 588-816 | 406-592 |
+| jump to row 0 | 186 | 78 | 7794 | 6390 | 6392 |
+| jump to row 63 | 186 | 78 | 54164 | 50656 | 42118 |
+| code, bytes | 132 | 80 | 1236 | 1232 | 1240 |
 
 ### Twenty columns
 
 | call | DTX0 | DTX1 | DTX2 k=1 | DTX2 k=2 | DTX2 k=4 |
 |---|---|---|---|---|---|
-| init | 248 | 128 | 54548 | 40988 | 39468 |
-| advance | 70 | 66 | 1078 | 820 | 762 |
-| jump to row 0 | 186 | 78 | 55102 | 41284 | 39706 |
-| jump to row 63 | 186 | 78 | 116600 | 92224 | 87764 |
-| code, bytes | 132 | 80 | 1244 | 1240 | 1248 |
+| init | 248 | 128 | 54348 | 40788 | 39268 |
+| advance | 70 | 66 | 1068 | 810 | 752 |
+| jump to row 0 | 186 | 78 | 54892 | 41074 | 39496 |
+| jump to row 63 | 186 | 78 | 115800 | 91424 | 86964 |
+| code, bytes | 132 | 80 | 1236 | 1232 | 1240 |
 
 The tables count [reader calls](abi.md#2-the-four-calls). The caller
 loads the values from the returned address. Count those loads separately.
@@ -101,9 +101,9 @@ three column table at each unit.
 
 | k | without | with | more |
 |---|---|---|---|
-| 1 | 52954 | 53158 | 204 |
-| 2 | 49446 | 49602 | 156 |
-| 4 | 40728 | 40884 | 156 |
+| 1 | 52294 | 52498 | 204 |
+| 2 | 48786 | 48942 | 156 |
+| 4 | 40248 | 40404 | 156 |
 
 The two decoders differ at init, where the one with the copy code writes
 the ring's size into two of its instructions, and not in a row.
@@ -121,34 +121,34 @@ turns past the last slot that do not end a period.
 
 | call | DTX3 k=1 | DTX3 k=2 | DTX3 k=4 |
 |---|---|---|---|
-| init | 7756 | 6388 | 6346 |
-| advance | 638-866 | 602-830 | 382-606 |
+| init | 7726 | 6358 | 6316 |
+| advance | 628-856 | 592-820 | 382-596 |
 | an idle turn | - | - | - |
-| jump to row 0 | 7844 | 6440 | 6402 |
-| jump to row 63 | 55074 | 51566 | 42296 |
-| code, bytes | 1256 | 1252 | 1260 |
+| jump to row 0 | 7804 | 6400 | 6362 |
+| jump to row 63 | 54414 | 50906 | 41816 |
+| code, bytes | 1248 | 1244 | 1252 |
 
 ### Twenty columns
 
 | call | DTX3 k=1 | DTX3 k=2 | DTX3 k=4 |
 |---|---|---|---|
-| init | 54580 | 41020 | 39500 |
-| advance | 1082 | 824 | 766 |
+| init | 54380 | 40820 | 39300 |
+| advance | 1072 | 814 | 756 |
 | an idle turn | - | - | - |
-| jump to row 0 | 55112 | 41294 | 39716 |
-| jump to row 63 | 116766 | 92390 | 87930 |
-| code, bytes | 1256 | 1252 | 1260 |
+| jump to row 0 | 54902 | 41084 | 39506 |
+| jump to row 63 | 115966 | 91590 | 87130 |
+| code, bytes | 1248 | 1244 | 1252 |
 
 ### Thirty columns, seventeen constant
 
 | call | DTX3 k=1 | DTX3 k=2 | DTX3 k=4 |
 |---|---|---|---|
-| init | 28482 | 25752 | 25154 |
-| advance | 944 | 746 | 794 |
+| init | 28352 | 25622 | 25024 |
+| advance | 934 | 736 | 784 |
 | an idle turn | 154 | 154 | 154 |
-| jump to row 0 | 28884 | 25956 | 25406 |
-| jump to row 63 | 58874 | 52966 | 45958 |
-| code, bytes | 1244 | 1256 | 1256 |
+| jump to row 0 | 28744 | 25816 | 25266 |
+| jump to row 63 | 58484 | 52576 | 45698 |
+| code, bytes | 1236 | 1248 | 1248 |
 
 An advance that refills is DTX2's and 4 cycles more: the branch past the
 refill and the step is a word branch, which costs 12 cycles where it falls
