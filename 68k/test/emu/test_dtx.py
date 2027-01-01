@@ -2342,6 +2342,27 @@ def several():
               % (tag, both, alone, alone - both))
 
 
+def long_repeat(version):
+    """Compare a fresh loop with one near each limit of the row count."""
+    blob = write_table(numbers(128, 3), version, 1, 0, 1, 256)
+    image = package(blob)[0]
+    state, header = struct.unpack_from(">II", image, 20)
+    period, ring = struct.unpack_from(">HH", image, 30)
+    stride, = struct.unpack_from(">I", image, 40)
+    read = caller(image, header, stride)
+    for limit in (0x7fffffff, 0xffffffff):
+        fresh, late = (Machine(image, state) for _ in range(2))
+        for m in (fresh, late):
+            m.call("init", a1=IMAGE + header)
+        # Change only DTX_DONE. Both readers start on the same row.
+        count = (limit // period - 1) * period
+        late.mu.mem_write(STATE + 36, struct.pack(">I", count))
+        for row in range(3 * ring + 2 * period):
+            expected = read(fresh, fresh.call("advance")["a1"])
+            got = read(late, late.call("advance")["a1"])
+            assert got == expected, (version, count, row, expected, got)
+
+
 def checks():
     """Every check in order: the heading above it, its name and its call."""
     for variant in (0, 1):
@@ -2441,6 +2462,9 @@ def checks():
         yield ("copies from the literal stream, at a small ring", name,
                partial(roundtrip, name, REPEATING, width, None, 1, ring,
                        copies))
+    for version in range(2, 7):
+        yield ("repeating tables near the row count limits", "DTX%d" % version,
+               partial(long_repeat, version))
     yield "68000 cycles", "", cycle_tables
     yield "doc/performance.md, read back", "", performance
 

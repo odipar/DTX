@@ -88,8 +88,7 @@ DTX_LEFTFIG         equ     40              ; what a period's budget counts
                                             ; sets end, so the last period is
                                             ; short and the one after it has
                                             ; no budget, and $7FFFFFFF where
-                                            ; they loop, which no count
-                                            ; reaches
+                                            ; they loop
 DTX_SAVEAT          equ     44              ; the units a slot decodes
                                             ; before the row its loop begins
                                             ; at, where a pass is replayed
@@ -408,7 +407,7 @@ DTX_init:
 
 ; What a period's budget counts its rows against, and where a pass that
 ; is replayed turns. Where RR is below R the sets loop at it (R5.11) and
-; no count is kept: $7FFFFFFF is a figure no count reaches, so every
+; the reader keeps a full budget past $7FFFFFFF decoded rows. Each
 ; refill runs a whole period. Where the table does not repeat the sets
 ; end at R: the count stops there, the last period of refills is short and
 ; the one after it gets a budget of 0. The two figures a replay turns on
@@ -418,6 +417,7 @@ DTX_init:
         move.l  10(a2),d4               ; RR
         cmp.l   d3,d4
         bcs.s   .loops
+        clr.l   DTX_LOOPFIG(a6)         ; the table plays once
         move.l  d3,DTX_LEFTFIG(a6)      ; the sets end at R
         bra.s   .counted
 .loops:
@@ -487,21 +487,28 @@ DTX_init:
 ; A period ended: every slot had its refill and those rows are decoded.
 ; The next turn is slot 0's, and the rows the period decoded go onto the
 ; count. Where the sets end the count stops at R, so the last period is
-; short and the one after it is empty; where they loop no count is kept.
+; short and the one after it is empty; a loop keeps a full budget.
 
 DTX_period:
         lea     DTX_DECODERS(a6),a3
         move.l  a3,DTX_NEXT(a6)
-        move.w  DTX_PERIODFIG+2(a6),DTX_TURN(a6)
+        move.l  DTX_PERIODFIG(a6),d4
+        move.w  d4,DTX_TURN(a6)
+        tst.l   DTX_LOOPFIG(a6)
+        beq.s   .finite
+        add.l   d4,DTX_DONE(a6)         ; the count can wrap on a loop
+        rts
+.finite:
         move.l  DTX_LEFTFIG(a6),d3
         sub.l   DTX_DONE(a6),d3
-        ble.s   .over                   ; every row decoded already
-        cmp.l   DTX_PERIODFIG(a6),d3
-        ble.s   .grew
-        move.l  DTX_PERIODFIG(a6),d3
-.grew:
-        add.l   d3,DTX_DONE(a6)
-        bra.s   DTX_next
+        ble.s   .over
+        sub.l   d4,d3                   ; rows past this period
+        bge.s   .full
+        add.l   d3,d4                   ; rows in the short period
+        moveq   #0,d3
+.full:
+        add.l   d4,DTX_DONE(a6)
+        bra.s   DTX_remaining
 .over:
         rts
 
@@ -513,6 +520,7 @@ DTX_period:
 DTX_next:
         move.l  DTX_LEFTFIG(a6),d3
         sub.l   DTX_DONE(a6),d3
+DTX_remaining:
         cmp.l   DTX_PERIODFIG(a6),d3
         bge.s   .kept
         tst.l   d3

@@ -332,10 +332,10 @@ refills columns and uses `C`. DTX3 to DTX6 refill slots and use `L`.
 | +24 | 4 | where the rings begin, from the block's first byte; under DTX6 on a boundary of 256 bytes |
 | +28 | 4 | `P` |
 | +32 | 4 | `N` |
-| +36 | 4 | the rows every column has produced |
-| +40 | 4 | what a period's budget counts those rows against: `R` where the sets end, $7FFFFFFF where they loop |
+| +36 | 4 | the rows each column has produced, modulo 2³² |
+| +40 | 4 | `R` for a finite table, $7FFFFFFF for a loop |
 | +44 | 4 | the units a column decodes before the row its loop begins at, where a pass is replayed |
-| +48 | 4 | the units of the loop, `RR` to `R`, where a pass is replayed |
+| +48 | 4 | the units of the loop from `RR` to `R`, or 0 for a finite table |
 | +52 | 4 | where the decoders' registers go at the loop's row, or 0 where none go anywhere |
 | +56 | 4 | the decoder state whose turn the next row is |
 | +60 | 4 | column 0's ring, the pointer ring |
@@ -343,9 +343,11 @@ refills columns and uses `C`. DTX3 to DTX6 refill slots and use `L`.
 | +68 | 4 | under DTX5 and DTX6 the bytes of the stacks of the slots a seed has seeded, 0 between seeds; unused under DTX2 to DTX4 |
 | +70 | 2 | unused |
 
-The rows produced grow at each period's end, by `P` or by what is left to
-`R`, once a period rather than once a row. Where a back reference reaches
-the loop's first unit the set loops by its end code and +52 reads zero.
+At the end of each period the reader adds the number of decoded rows
+to +36. A finite table stops at `R`. A nonzero loop length at +48
+keeps the budget at `P` even when the count wraps. Where a back
+reference reaches the loop's first unit the set loops by its end code
+and +52 reads zero.
 Where the pass is replayed, each column's decoder state has a mark: the
 units it has left before the row its registers are put away at, or put back
 at, and the refill that mark falls inside is split there. The first mark
